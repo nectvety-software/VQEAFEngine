@@ -6,5 +6,5 @@ CXX_DEFINES =
 
 CXX_INCLUDES = @CMakeFiles\vxpe_toon3d_regression.dir\includes_CXX.rsp
 
-CXX_FLAGS = 
+CXX_FLAGS = -O3 -DNDEBUG
 

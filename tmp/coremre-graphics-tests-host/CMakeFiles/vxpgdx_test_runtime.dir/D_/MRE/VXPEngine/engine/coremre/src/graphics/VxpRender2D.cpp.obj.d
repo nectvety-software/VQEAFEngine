@@ -8,4 +8,11 @@ CMakeFiles/vxpgdx_test_runtime.dir/D_/MRE/VXPEngine/engine/coremre/src/graphics/
  C:/msys64/mingw64/include/_mingw_secapi.h \
  C:/msys64/mingw64/include/vadefs.h \
  C:/msys64/mingw64/lib/gcc/x86_64-w64-mingw32/16.1.0/include/stddef.h \
- C:/msys64/mingw64/include/stddef.h
+ C:/msys64/mingw64/include/stddef.h \
+ D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpAnim2D.h \
+ D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpBlend2D.h \
+ D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpDitherPattern.h \
+ D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpPalette2D.h \
+ C:/msys64/mingw64/include/string.h \
+ C:/msys64/mingw64/include/corecrt_memory.h \
+ C:/msys64/mingw64/include/sec_api/string_s.h

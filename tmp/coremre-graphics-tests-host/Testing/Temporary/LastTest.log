@@ -1,50 +1,913 @@
-Start testing: Oct 08 20:46 SE Asia Standard Time
+Start testing: Oct 28 06:13 SE Asia Standard Time
 ----------------------------------------------------------
-4/17 Testing: vxpe_toon3d_runtime
-4/17 Test: vxpe_toon3d_runtime
-Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_toon3d_regression.exe"
+1/55 Testing: vxpe_palette2d_runtime
+1/55 Test: vxpe_palette2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_palette2d_regression.exe"
 Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
-"vxpe_toon3d_runtime" start time: Oct 08 20:46 SE Asia Standard Time
+"vxpe_palette2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
 Output:
 ----------------------------------------------------------
-PASS: toon bands, yaw, depth, depth-only clear, frustum reject, quad seams, clipping, alpha, perspective UV, urban style and buffer guards
+vxpe_palette2d_regression: OK
 <end of output>
-Test time =   0.02 sec
+Test time =   0.05 sec
 ----------------------------------------------------------
 Test Passed.
-"vxpe_toon3d_runtime" end time: Oct 08 20:46 SE Asia Standard Time
+"vxpe_palette2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_palette2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/55 Testing: vxpe_palette2d_c_api
+2/55 Test: vxpe_palette2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_palette2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_palette2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_palette2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_palette2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/55 Testing: vxpe_dither2d_runtime
+3/55 Test: vxpe_dither2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_dither2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_dither2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+vxpe_dither2d_regression: OK
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_dither2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_dither2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/55 Testing: vxpe_dither2d_c_api
+4/55 Test: vxpe_dither2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_dither2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_dither2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_dither2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_dither2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+5/55 Testing: vxpe_blend2d_runtime
+5/55 Test: vxpe_blend2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_blend2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_blend2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+  separable sweep: 87040 channel pairs, worst error 1 LSB
+modes: 21 of the editor's blend set ported; erase, intersection and match-colours need destination alpha an RGB565 target does not have
+PASS_ALL vxpe_blend2d_regression
+<end of output>
+Test time =   0.11 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_blend2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_blend2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+6/55 Testing: vxpe_blend2d_c_api
+6/55 Test: vxpe_blend2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_blend2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_blend2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_blend2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_blend2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+7/55 Testing: vxpe_dither_pattern_runtime
+7/55 Test: vxpe_dither_pattern_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_dither_pattern_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_dither_pattern_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+PASS_ALL vxpe_dither_pattern_regression
+<end of output>
+Test time =   0.07 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_dither_pattern_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_dither_pattern_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+8/55 Testing: vxpe_dither_pattern_c_api
+8/55 Test: vxpe_dither_pattern_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_dither_pattern_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_dither_pattern_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_dither_pattern_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_dither_pattern_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+9/55 Testing: vxpe_tonemap2d_runtime
+9/55 Test: vxpe_tonemap2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_tonemap2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_tonemap2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+  luma vs exact weights: max delta 1 at 0x0006 (ref 4, got 3)
+  indexed map: 602 palette/ramp/hole combos checked, 32 distinct destination entries at most
+  ramp luma order over all 65536 bases (default preset): 722 unsorted at n=8, 2270 at n=16, 10096 at n=32; 2868 with an equal neighbour at n=32
+  black->white ramps: worst channel spread 4 (5-bit step is 8)
+PASS_ALL vxpe_tonemap2d_regression
+<end of output>
+Test time =   0.25 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_tonemap2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_tonemap2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+10/55 Testing: vxpe_tonemap2d_c_api
+10/55 Test: vxpe_tonemap2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_tonemap2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_tonemap2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.09 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_tonemap2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_tonemap2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+11/55 Testing: vxpe_outline2d_runtime
+11/55 Test: vxpe_outline2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_outline2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_outline2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+PASS_ALL vxpe_outline2d_regression
+<end of output>
+Test time =   0.21 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_outline2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_outline2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+12/55 Testing: vxpe_outline2d_c_api
+12/55 Test: vxpe_outline2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_outline2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_outline2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.15 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_outline2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_outline2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+13/55 Testing: vxpe_replace2d_runtime
+13/55 Test: vxpe_replace2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_replace2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_replace2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+PASS_ALL vxpe_replace2d_regression
+<end of output>
+Test time =   0.13 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_replace2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_replace2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+14/55 Testing: vxpe_replace2d_c_api
+14/55 Test: vxpe_replace2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_replace2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_replace2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+PASS_ALL vxpe_replace2d_c_api
+<end of output>
+Test time =   0.08 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_replace2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_replace2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+15/55 Testing: vxpe_anim2d_runtime
+15/55 Test: vxpe_anim2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_anim2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_anim2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+  cursor sweep: 2488 arms compared against the reference, 28 refused, 200 skipped because the reference hit the step guard
+  invariant sweep: 2758 cursor observations, 0 outside a region, 0 overfull accumulators, 0 leaks past a stop
+PASS_ALL vxpe_anim2d_regression
+<end of output>
+Test time =   0.09 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_anim2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_anim2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+16/55 Testing: vxpe_anim2d_c_api
+16/55 Test: vxpe_anim2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_anim2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_anim2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+PASS_ALL vxpe_anim2d_c_api
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_anim2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_anim2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+17/55 Testing: vxpe_subpix2d_runtime
+17/55 Test: vxpe_subpix2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_subpix2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_subpix2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+vxpe_subpix2d_regression: OK
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_subpix2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_subpix2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+18/55 Testing: vxpe_subpix2d_c_api
+18/55 Test: vxpe_subpix2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_subpix2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_subpix2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_subpix2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_subpix2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+19/55 Testing: vxpe_surface2d_runtime
+19/55 Test: vxpe_surface2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_surface2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_surface2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+PASS: VxpSurface2D clip, span, vector primitives, alpha/blend and stride
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_surface2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_surface2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+20/55 Testing: vxpe_surface2d_c_api
+20/55 Test: vxpe_surface2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_surface2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_surface2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_surface2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_surface2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+21/55 Testing: vxpe_story2d_runtime
+21/55 Test: vxpe_story2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_story2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_story2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+PASS: perspective, foot depth/lift, capacity, crop validation, dialogue paging/typewriter/truncation/clipping
+<end of output>
+Test time =   0.05 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_story2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_story2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+22/55 Testing: vxpe_story2d_c_api
+22/55 Test: vxpe_story2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_story2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_story2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_story2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_story2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+23/55 Testing: vxpe_sprite_fast_runtime
+23/55 Test: vxpe_sprite_fast_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_sprite_fast_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_sprite_fast_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+PASS: fast A8 parity across alpha, padded strides, scale, flips, crop and clipping
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_sprite_fast_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_sprite_fast_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+24/55 Testing: vxpe_toon3d_runtime
+24/55 Test: vxpe_toon3d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_toon3d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_toon3d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+dithered gradient: rows identical to the row above  plain=24 dithered=0
+PASS: toon bands, yaw, depth, depth-only clear, frustum reject, quad seams, fill rule, depth bias, dithered gradient, gouraud quad, clipping, alpha, perspective UV, textured gouraud, urban style and buffer guards
+<end of output>
+Test time =   0.19 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_toon3d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
 "vxpe_toon3d_runtime" time elapsed: 00:00:00
 ----------------------------------------------------------
 
-5/17 Testing: vxpe_toon3d_c_api
-5/17 Test: vxpe_toon3d_c_api
+25/55 Testing: vxpe_toon3d_c_api
+25/55 Test: vxpe_toon3d_c_api
 Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_toon3d_c_api.exe"
 Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
-"vxpe_toon3d_c_api" start time: Oct 08 20:46 SE Asia Standard Time
+"vxpe_toon3d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.07 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_toon3d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_toon3d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+26/55 Testing: vxpe_raycast3d_runtime
+26/55 Test: vxpe_raycast3d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_raycast3d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_raycast3d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+PASS: raycast DDA, RGB565 wall/floor texture, distance fog+dither, billboard depth occlusion and buffer guards
+<end of output>
+Test time =   0.05 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_raycast3d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_raycast3d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+27/55 Testing: vxpe_superscaler_runtime
+27/55 Test: vxpe_superscaler_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_superscaler_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_superscaler_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+SuperScaler fixed-point road spans, curve, scrolling stripes, and bounds passed
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_superscaler_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_superscaler_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+28/55 Testing: vxpe_actor_sprite_runtime
+28/55 Test: vxpe_actor_sprite_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_actor_sprite_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_actor_sprite_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_actor_sprite_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_actor_sprite_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+29/55 Testing: vxpe_color_grade_runtime
+29/55 Test: vxpe_color_grade_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_color_grade_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_color_grade_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_color_grade_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_color_grade_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+30/55 Testing: vxpgdx_vxtm3_runtime
+30/55 Test: vxpgdx_vxtm3_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpgdx_vxtm3_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpgdx_vxtm3_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+VXPGDX_VXTM3_REGRESSION_PASS
+<end of output>
+Test time =   0.25 sec
+----------------------------------------------------------
+Test Passed.
+"vxpgdx_vxtm3_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpgdx_vxtm3_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+31/55 Testing: vxpgdx_ui_runtime
+31/55 Test: vxpgdx_ui_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpgdx_ui_arm_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpgdx_ui_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+VXPGDX_UI_ARM_REGRESSION_PASS
+<end of output>
+Test time =   0.06 sec
+----------------------------------------------------------
+Test Passed.
+"vxpgdx_ui_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpgdx_ui_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+32/55 Testing: vxpe_scene25d_runtime
+32/55 Test: vxpe_scene25d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_scene25d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_scene25d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+VXPE_SCENE25D_REGRESSION_PASS
+<end of output>
+Test time =   0.15 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_scene25d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_scene25d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+33/55 Testing: vxpe_scene25d_c_api
+33/55 Test: vxpe_scene25d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_scene25d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_scene25d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_scene25d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_scene25d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+34/55 Testing: vxpe_stage2d_runtime
+34/55 Test: vxpe_stage2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_stage2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_stage2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+VXPE_STAGE2D_REGRESSION_PASS
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_stage2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_stage2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+35/55 Testing: vxpe_artstyle_runtime
+35/55 Test: vxpe_artstyle_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_artstyle_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_artstyle_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+VXPE_ARTSTYLE_PASS
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_artstyle_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_artstyle_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+36/55 Testing: vxpgdx_strategy_rpg_runtime
+36/55 Test: vxpgdx_strategy_rpg_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpgdx_strategy_rpg_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpgdx_strategy_rpg_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+VXPGDX_STRATEGY_RPG_PASS
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"vxpgdx_strategy_rpg_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpgdx_strategy_rpg_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+37/55 Testing: vxpgdx_vxtm3_packer
+37/55 Test: vxpgdx_vxtm3_packer
+Command: "D:/Program/Python/python.exe" "D:/MRE/VXPEngine/engine/coremre/tests/test_vxtm3_packer.py" "D:/MRE/VXPEngine/engine/coremre/tests/../../../tools/vxpgdx_pack_tiled.py"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpgdx_vxtm3_packer" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+Packed diag.tmj: 1 tile layers, 0 object layers, 1 tilesets, 0 animations, 0 objects -> C:\Users\DOXUAN~1\AppData\Local\Temp\tmpblp5mbg1\diag.vxtm (76 bytes)
+VXPGDX_VXTM3_PACKER_REGRESSION_PASS
+<end of output>
+Test time =   0.15 sec
+----------------------------------------------------------
+Test Passed.
+"vxpgdx_vxtm3_packer" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpgdx_vxtm3_packer" time elapsed: 00:00:00
+----------------------------------------------------------
+
+38/55 Testing: vxpe_dungeonfx_runtime
+38/55 Test: vxpe_dungeonfx_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_dungeonfx_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_dungeonfx_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+PASS: coloured light falloff, range/extreme guards, animated sky, buffer guards and dungeon preset
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_dungeonfx_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_dungeonfx_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+39/55 Testing: vxpe_pixel_font_runtime
+39/55 Test: vxpe_pixel_font_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_pixel_font_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_pixel_font_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+PASS: three faces, width/height, tabular digits, multiline, limits/fallback, effect clipping and guards
+<end of output>
+Test time =   0.06 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_pixel_font_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_pixel_font_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+40/55 Testing: vxpe_scatter_runtime
+40/55 Test: vxpe_scatter_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_scatter_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_scatter_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_scatter_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_scatter_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+41/55 Testing: vxpe_soft3d_runtime
+41/55 Test: vxpe_soft3d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_soft3d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_soft3d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+soft3d regression OK
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_soft3d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_soft3d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+42/55 Testing: vxpe_action2d_runtime
+42/55 Test: vxpe_action2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_action2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_action2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+blit identity ok
+tilemap ok
+camera ok
+camera subpixel mapping ok
+body ok
+action2d regression passed
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_action2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_action2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+43/55 Testing: vxpe_action2d_c_api
+43/55 Test: vxpe_action2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_action2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_action2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_action2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_action2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+44/55 Testing: vxpe_combat2d_runtime
+44/55 Test: vxpe_combat2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_combat2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_combat2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+  windows: 3 live frames of 9, windup and end events once
+  facing: hitbox mirrors about the body box
+  melee: one hit per swing, i-frames, hit-stop, stun cancel
+  teams: friendly fire off, pierce on, over-kill clamped
+  bodies: stun keeps gravity, hit-stop freezes, death stops
+  projectiles: exact Q8 motion, tiles, lifetime, pierce, pool cap
+  timers: saturating decay, dt=0 and 60 s steps both safe
+  null safety: every entry point is a no-op or a documented zero
+  determinism: two 120-frame melees byte-identical (5 events)
+combat2d regression passed
+<end of output>
+Test time =   0.05 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_combat2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_combat2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+45/55 Testing: vxpe_combat2d_c_api
+45/55 Test: vxpe_combat2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_combat2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_combat2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+combat2d C API ok
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_combat2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_combat2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+46/55 Testing: vxpe_input2d_runtime
+46/55 Test: vxpe_input2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_input2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_input2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+vxpe_input2d_regression: all assertions passed
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_input2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_input2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+47/55 Testing: vxpe_input2d_c_api
+47/55 Test: vxpe_input2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_input2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_input2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+input2d C API ok
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_input2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_input2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+48/55 Testing: vxpe_hud2d_runtime
+48/55 Test: vxpe_hud2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_hud2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_hud2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+hud: composed frame ink 6965 px, ghost hp=55/91
+vxpe_hud2d_regression: all assertions passed
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_hud2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_hud2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+49/55 Testing: vxpe_hud2d_c_api
+49/55 Test: vxpe_hud2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_hud2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_hud2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+hud2d C API ok
+<end of output>
+Test time =   0.05 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_hud2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_hud2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+50/55 Testing: vxpe_sprite_forge_c_api
+50/55 Test: vxpe_sprite_forge_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_sprite_forge_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_sprite_forge_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+sprite-forge import C API ok
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_sprite_forge_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_sprite_forge_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+51/55 Testing: vxpe_sprite_forge_importer
+51/55 Test: vxpe_sprite_forge_importer
+Command: "D:/Program/Python/python.exe" "D:/MRE/VXPEngine/engine/coremre/tests/test_sprite_forge_importer.py" "D:/MRE/VXPEngine/engine/coremre/tests/../../../tools/vxp_import_sprite_forge.py" "D:/MRE/VXPEngine/engine/coremre/tests"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_sprite_forge_importer" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+  ok   fixture_loose.h reproduces the committed fixture
+  ok   fixture_atlas.h reproduces the committed fixture
+  ok   two runs are byte-identical
+  ok   mask array matches an independent packer
+  ok   fully opaque frame emits no mask
+  ok   collapse gate names the shared 565 value
+  ok   manifest sha256 mismatch is refused
+  ok   atlas mode refuses mixed frame sizes
+  ok   --variant cannot silently ignore a manifest
+  ok   alpha below the threshold is reported as dropped
+  ok   partial alpha warns instead of blending
+  ok   a lower threshold keeps the fainter pixels
+  ok   --clip emits only the chosen clip
+  ok   --json prints one parseable line
+  ok   json summary counts frames and clips
+sprite-forge importer ok
+<end of output>
+Test time =   3.42 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_sprite_forge_importer" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_sprite_forge_importer" time elapsed: 00:00:03
+----------------------------------------------------------
+
+52/55 Testing: vxpe_posterize2d_runtime
+52/55 Test: vxpe_posterize2d_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_posterize2d_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_posterize2d_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+posterize_scene_fnv1a=C40F45E5
+vxpe_posterize2d_regression: OK
+<end of output>
+Test time =   0.11 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_posterize2d_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_posterize2d_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+53/55 Testing: vxpe_posterize2d_c_api
+53/55 Test: vxpe_posterize2d_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_posterize2d_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_posterize2d_c_api" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+vxpe_posterize2d_c_api: OK (palette 3)
+<end of output>
+Test time =   0.09 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_posterize2d_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_posterize2d_c_api" time elapsed: 00:00:00
+----------------------------------------------------------
+
+54/55 Testing: vxpe_q14_runtime
+54/55 Test: vxpe_q14_runtime
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_q14_regression.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_q14_runtime" start time: Oct 28 06:13 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+q14 sin: interpolated max error 2.30/16384, entry max error 0.76/16384 (three-term variant 48.74/16384)
+q14 sin: longest run of equal outputs 103 angles (0.57 deg), resolution limit at the peak is 163
+q14 rot_y(90) maps (1000,0,0) to (0,0,-1000)
+q14 matrices: worst |m*m^T - I| 4/16384, worst length drift 1 unit
+q14 vs SpinCube3D's table: 124 of 256 entries differ, largest gap 48/16384, core closer or equal at every index
+PASS_ALL vxpe_q14_regression
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"vxpe_q14_runtime" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_q14_runtime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+55/55 Testing: vxpe_q14_c_api
+55/55 Test: vxpe_q14_c_api
+Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_q14_c_api.exe"
+Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
+"vxpe_q14_c_api" start time: Oct 28 06:13 SE Asia Standard Time
 Output:
 ----------------------------------------------------------
 <end of output>
 Test time =   0.01 sec
 ----------------------------------------------------------
 Test Passed.
-"vxpe_toon3d_c_api" end time: Oct 08 20:46 SE Asia Standard Time
-"vxpe_toon3d_c_api" time elapsed: 00:00:00
+"vxpe_q14_c_api" end time: Oct 28 06:13 SE Asia Standard Time
+"vxpe_q14_c_api" time elapsed: 00:00:00
 ----------------------------------------------------------
 
-10/17 Testing: vxpe_scene25d_runtime
-10/17 Test: vxpe_scene25d_runtime
-Command: "D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host/vxpe_scene25d_regression.exe"
-Directory: D:/MRE/VXPEngine/tmp/coremre-graphics-tests-host
-"vxpe_scene25d_runtime" start time: Oct 08 20:46 SE Asia Standard Time
-Output:
-----------------------------------------------------------
-VXPE_SCENE25D_REGRESSION_PASS
-<end of output>
-Test time =   0.02 sec
-----------------------------------------------------------
-Test Passed.
-"vxpe_scene25d_runtime" end time: Oct 08 20:46 SE Asia Standard Time
-"vxpe_scene25d_runtime" time elapsed: 00:00:00
-----------------------------------------------------------
-
-End testing: Oct 08 20:46 SE Asia Standard Time
+End testing: Oct 28 06:13 SE Asia Standard Time

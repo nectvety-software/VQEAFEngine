@@ -1,4 +1,4 @@
-"""Font icon helpers for VXPEngine.
+"""Font icon helpers for VQEAFEngine.
 
 QtAwesome supplies Font Awesome as a Python dependency, so the project does
 not bundle or distribute any font file itself.
@@ -38,8 +38,13 @@ def icon(name: str, color: str = "#9AA8BD", color_active: str = "#FFFFFF") -> QI
 
 @lru_cache(maxsize=1)
 def app_icon() -> QIcon:
-    """Return the bundled VXPEngine application icon."""
-    path = Path(__file__).resolve().parent.parent / "resources" / "app-icon.ico"
-    if not path.exists():
-        path = path.with_suffix(".png")
-    return QIcon(str(path)) if path.exists() else icon("fa5s.gamepad", "#6D9FFF")
+    """Return the bundled VQEAFEngine application icon."""
+    resources = Path(__file__).resolve().parent.parent / "resources"
+    candidates = (
+        resources / "app-icon.ico",
+        resources / "app-icon.png",
+    )
+    for path in candidates:
+        if path.is_file():
+            return QIcon(str(path))
+    return icon("fa5s.gamepad", "#6D9FFF")

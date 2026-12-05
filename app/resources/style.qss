@@ -59,3 +59,41 @@ QToolTip { background:#1E2636; color:#E6E8EC; border:1px solid #2A3445; border-r
 #TitleBarText { color:#E6E8EC; font-weight:600; }
 #TitleBarProject { color:#8A95AD; font-size:11px; }
 QGraphicsDropShadowEffect { }
+/* UI Designer QEAPP */
+#DesignerRoot { background:#0F1115; }
+#DesignerHeader { background:#151A23; border-bottom:1px solid #2A3445; }
+#DesignerTitle { color:#E6E8EC; font-weight:700; font-size:12px; letter-spacing:1px; }
+#DesignerDeviceBar { background:#111722; border-bottom:1px solid #1E2636; }
+#DesignerDeviceBar QLabel { color:#8A95AD; font-size:11px; }
+#DesignerPanel, #DesignerInspector { background:#11151F; }
+#DesignerCanvasPanel { background:#0B0E14; }
+#DesignerScroll { background:#0B0E14; border:none; }
+#DesignerSurface { background:#0B0E14; }
+#DesignerCanvas { background:#0B0E14; border:1px solid #2A3445; border-radius:8px; }
+#DesignerSection { color:#7C8BA5; font-size:10px; font-weight:700; letter-spacing:1px; padding-top:5px; }
+#DesignerInspectorTitle { color:#E6E8EC; font-size:14px; font-weight:700; }
+#DesignerMuted { color:#7C8BA5; font-size:11px; }
+#DesignerHint { color:#6F7C93; font-size:10px; line-height:1.35; }
+#DesignerFieldLabel { color:#8A95AD; font-size:11px; }
+#DesignerTypeBadge { background:#173B32; color:#6EE7B7; padding:3px 8px; border-radius:5px; font-size:10px; font-weight:700; }
+#DesignerStatus { color:#7C8BA5; font-size:10px; }
+#DesignerStatus[state="saved"] { color:#6EE7B7; }
+#DesignerStatus[state="dirty"] { color:#FBBF24; }
+#DesignerStatus[state="error"] { color:#F87171; }
+#DesignerSaveButton { background:#2563EB; color:#FFFFFF; border:1px solid #3B82F6; border-radius:5px; padding:2px 8px; }
+#DesignerSaveButton:hover { background:#1D4ED8; }
+#DesignerPaletteItem { background:#151A23; color:#C7D0E0; border:1px solid #1E2636; border-radius:5px; text-align:left; padding:2px 6px; }
+#DesignerPaletteItem:hover { background:#1E2A3D; border-color:#2A3445; }
+#DesignerLayers { background:#0B0E14; color:#C7D0E0; border:1px solid #1E2636; border-radius:5px; }
+#DesignerLayers::item { padding:3px 5px; }
+#DesignerLayers::item:selected { background:#1E2A3D; color:#FFFFFF; }
+#DesignerZoomLabel { color:#C7D0E0; font-size:10px; }
+#DesignerDeleteButton { color:#FCA5A5; }
+#DesignerSplitter::handle { background:#1E2636; }
+#DesignerScreenCombo, #DesignerPresetCombo { min-height:22px; }
+#DesignerPreviewDialog { background:#0F1115; }
+#DesignerRuntimePreview { background:#05070B; border:1px solid #2A3445; border-radius:8px; }
+#DesignerPaletteGroup { color:#5B6B85; font-size:9px; font-weight:700; letter-spacing:1px; padding:5px 2px 1px 2px; }
+#DesignerPaletteScroll QScrollBar:vertical { width:6px; background:transparent; margin:0; }
+#DesignerPaletteScroll QScrollBar::handle:vertical { background:#2A3445; border-radius:3px; min-height:24px; }
+#DesignerPaletteScroll QScrollBar::add-line:vertical, #DesignerPaletteScroll QScrollBar::sub-line:vertical { height:0; }

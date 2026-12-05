@@ -225,7 +225,7 @@ function Assert-WizardUi {
     if ($absent.Count -gt 0) {
         throw ("Installer has no wizard: $name carries no $($absent -join ', ') table. The MSI is the " +
             'shipped artifact, so it must run the setup UI itself - check that light links with ' +
-            '-ext WixUIExtension and that VXPEngine.wxs still references the VXPEngineWizard fragment.')
+            '-ext WixUIExtension and that VQEAFEngine.wxs still references the VQEAFEngineWizard fragment.')
     }
 
     $dialogs = @(Read-MsiTable -Package $package -Sql 'SELECT `Dialog` FROM `Dialog`' |

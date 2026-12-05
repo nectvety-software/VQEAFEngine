@@ -66,7 +66,7 @@ class ProjectTemplateManager:
                 raise ValueError(f"Target bị lặp trong manifest: {target}")
             source_path = (self.template_root / source).resolve()
             if not source_path.is_relative_to(self.template_root):
-                raise ValueError(f"Source template nằm ngoài template_blank: {source}")
+                raise ValueError(f"Source template nằm ngoài thư mục template: {source}")
             if not source_path.is_file():
                 raise FileNotFoundError(source_path)
             seen.add(target)

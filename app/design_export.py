@@ -18,34 +18,6 @@ MANIFEST_NAME = ".design_export.json"
 
 # main.c trống của bản template cũ — không nạp scene_bindings.h nên thiết bị
 # chỉ vẽ màn mặc định, trong khi giả lập vẽ bảng thiết kế.
-LEGACY_BLANK_MARKER = "MRE VXP TRỐNG do VXPEngine sinh ra"
-
-
-def refresh_legacy_main_c(project_root: Path) -> bool:
-    """Thay main.c trống bản cũ bằng bản vẽ theo bảng thiết kế của template.
-
-    Chỉ thay khi tệp đúng là boilerplate trống cũ nguyên vẹn (có marker và
-    không include scene_bindings.h) — code người dùng tự viết giữ nguyên.
-    Trả về True nếu đã thay.
-    """
-    project_root = Path(project_root)
-    target = project_root / "src" / "main.c"
-    template = Path(__file__).resolve().parent.parent / "template_blank" / "src" / "main.c"
-    try:
-        if not target.is_file() or not template.is_file():
-            return False
-        current = target.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return False
-    if LEGACY_BLANK_MARKER not in current or "scene_bindings.h" in current:
-        return False
-    try:
-        target.write_text(template.read_text(encoding="utf-8"), encoding="utf-8")
-    except OSError:
-        return False
-    return True
-
-
 def _read_manifest(gen_dir: Path) -> list[str]:
     manifest = gen_dir / MANIFEST_NAME
     if not manifest.exists():

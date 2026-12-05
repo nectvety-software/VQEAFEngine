@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -38,6 +39,8 @@ from environment_setup import (
 from .custom_dialog import CustomDialog
 from .icons import icon
 
+# Persisted settings identity, not visible branding. Renaming these makes an
+# upgraded install forget that setup was completed and run it again.
 SETTINGS_ORG = "VXPEngine"
 SETTINGS_APP = "VXPEngine"
 SETTINGS_KEY_DONE = "setup/firstRunCompleted"
@@ -76,9 +79,13 @@ class _RequirementRow(QFrame):
         self.requirement = requirement
         self.setObjectName("SetupRow")
         self.setProperty("satisfied", "true" if satisfied else "false")
+        # A requirement is one compact line. Without this the row inherits the
+        # list's stretch and grows to ~300px, leaving the text floating in a
+        # mostly empty box instead of sitting in a tidy list.
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 7, 10, 7)
+        layout.setContentsMargins(10, 9, 10, 9)
         layout.setSpacing(10)
 
         self.check = QCheckBox()
@@ -86,11 +93,22 @@ class _RequirementRow(QFrame):
         self.check.setEnabled(not satisfied and requirement.is_installable)
         self.check.setToolTip("Chọn để cài tự động")
         self.check.toggled.connect(self.toggled.emit)
+        # A component that is already present has nothing to tick. Hiding the
+        # box keeps the row a clean one-line description instead of showing a
+        # greyed-out control that can never be used. setVisible() before the
+        # widget has a parent is a no-op, so drive it through the layout item.
         layout.addWidget(self.check)
+        self.check.setVisible(not satisfied)
 
         name = QLabel(requirement.name)
         name.setObjectName("SetupRowName")
-        name.setWordWrap(True)
+        # A list row is a single line. With word-wrap enabled the label reports
+        # a two-line sizeHint while its minimumSizeHint stays one line, so the
+        # row got squeezed to 30px and the text looked cramped. Elide instead.
+        name.setWordWrap(False)
+        name.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        name.ensurePolished()
         layout.addWidget(name, 1)
 
         if satisfied:
@@ -116,7 +134,7 @@ class FirstRunDialog(CustomDialog):
 
     def __init__(self, parent=None, *, force: bool = False) -> None:
         super().__init__(
-            "Thiết lập VXPEngine lần đầu",
+            "Thiết lập VQEAFEngine lần đầu",
             parent=parent,
             width=640,
             height=560,
@@ -139,9 +157,9 @@ class FirstRunDialog(CustomDialog):
 
     def _build_body(self) -> None:
         intro = QLabel(
-            "VXPEngine cần một số công cụ để build và chạy ứng dụng MRE VXP.\n"
+            "VQEAFEngine cần một số công cụ để build và chạy ứng dụng QEAPP.\n"
             "Dưới đây là kết quả kiểm tra máy của bạn. Những mục có thể cài tự động "
-            "đã được chọn sẵn — bấm “Tự động cài đặt” để VXPEngine chạy trình cài "
+            "đã được chọn sẵn — bấm “Tự động cài đặt” để VQEAFEngine chạy trình cài "
             "cho bạn (có thể mất vài phút và cần quyền quản trị)."
         )
         intro.setObjectName("SetupIntro")
@@ -165,6 +183,11 @@ class FirstRunDialog(CustomDialog):
         self.list_layout = QVBoxLayout(self.list_widget)
         self.list_layout.setContentsMargins(0, 6, 0, 6)
         self.list_layout.setSpacing(6)
+        # Rows are fixed-height and stack from the top. Aligning the layout to
+        # the top (rather than adding a stretch item) keeps each row at its
+        # natural height: a stretch item competes for space and squeezes rows
+        # down to their minimumSizeHint.
+        self.list_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.add_body_widget(self.list_widget, 1)
 
         self.log_label = QLabel("Nhật ký")
@@ -202,17 +225,20 @@ class FirstRunDialog(CustomDialog):
 
     def _scan(self) -> None:
         for row in self._rows:
+            self.list_layout.removeWidget(row)
             row.setParent(None)
             row.deleteLater()
         self._rows.clear()
 
         missing = detect_missing()
         missing_keys = {item.key for item in missing}
-        for requirement in _ordered_requirements():
+        ordered = _ordered_requirements()
+        # Insert above the trailing stretch so the rows stay top-aligned.
+        for index, requirement in enumerate(ordered):
             row = _RequirementRow(requirement, requirement.key not in missing_keys)
             row.toggled.connect(self._refresh_footer)
             self._rows.append(row)
-            self.list_layout.addWidget(row)
+            self.list_layout.insertWidget(index, row)
 
         installable_count = len(installable(missing))
         if not missing:
@@ -258,7 +284,7 @@ class FirstRunDialog(CustomDialog):
         self.progress.setValue(self.progress.maximum())
         failed = [name for name, code in results if code != 0]
         if ok:
-            self.status_label.setText("Đã cài xong mọi thành phần. Mở lại VXPEngine để PATH mới có hiệu lực.")
+            self.status_label.setText("Đã cài xong mọi thành phần. Mở lại VQEAFEngine để PATH mới có hiệu lực.")
         elif failed:
             self.status_label.setText(
                 f"Hoàn tất nhưng {len(failed)} mục lỗi: {', '.join(failed)}. Xem nhật ký bên dưới."

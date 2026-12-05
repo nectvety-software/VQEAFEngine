@@ -6,5 +6,5 @@ C_DEFINES =
 
 C_INCLUDES = @CMakeFiles\vxpe_story2d_c_api.dir\includes_C.rsp
 
-C_FLAGS = -std=gnu99
+C_FLAGS = -O3 -DNDEBUG -std=gnu99
 

@@ -1,4 +1,4 @@
-"""Qt-based installer cho môi trường VXPEngine.
+"""Qt-based installer cho môi trường VQEAFEngine.
 
 Detection & danh sách thành phần nằm ở :mod:`app.environment_spec` (không phụ
 thuộc Qt) — file này chỉ chứa :class:`EnvironmentInstaller` chạy các lệnh cài
@@ -24,7 +24,6 @@ from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
 # Thử relative trước, rớt xuống absolute để chạy được cả hai kiểu.
 try:  # package context: app.environment_setup
     from .environment_spec import (  # noqa: F401  (re-export)
-        MSYS2_ROOT,
         REQUIREMENTS,
         Requirement,
         all_requirements,
@@ -34,7 +33,6 @@ try:  # package context: app.environment_setup
     )
 except ImportError:  # script context: top-level environment_setup
     from environment_spec import (  # type: ignore[no-redef]  # noqa: F401
-        MSYS2_ROOT,
         REQUIREMENTS,
         Requirement,
         all_requirements,

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
+    QFileSystemModel,
     QFormLayout,
     QFrame,
     QHBoxLayout,
@@ -34,6 +35,7 @@ from PySide6.QtWidgets import (
     QTabBar,
     QTabWidget,
     QToolButton,
+    QTreeView,
     QVBoxLayout,
     QWidget,
 )
@@ -42,6 +44,8 @@ from shiboken6 import isValid
 from environment_setup import EnvironmentInstaller, detect_missing, installable
 from feature_audit import audit_engine_source, format_audit_summary, summarize_findings
 from vxp_runner import VxpRunner
+from qeapp_runner import QeappRunner
+import qeapp_sdk
 from project_store import ENGINE_VERSION, ProjectInfo, ProjectStore
 from widgets import panels
 from widgets.asset_editor import AssetEditorDialog
@@ -57,6 +61,7 @@ from widgets.keyframe_editor import KeyframeEditorWindow
 from widgets.library_import import LibraryImportDialog
 from widgets.panel_frame import PanelFrame
 from widgets.task_progress import BottomTaskProgress
+from widgets.ui_designer import UIDesignerPanel
 from widgets.vxpemu_window import VxpEmuWindow
 _SIM_DIR = Path(__file__).resolve().parent.parent / "simulator"
 if str(_SIM_DIR) not in sys.path:
@@ -70,6 +75,13 @@ from update_installer import UpdateInstaller
 from window_state import WindowStateController
 from widgets.toast import AppToast
 from ui_language import LANGUAGES, text as ui_text
+from theme import apply_dark_theme, ensure_dark_theme
+from font_manager import (
+    SYSTEM_FONT_LABEL,
+    apply_ui_font,
+    available_font_families,
+    load_bundled_fonts,
+)
 
 
 RESIZE_MARGIN = 6
@@ -81,6 +93,12 @@ BUILD_TARGETS = (
     ("Build ARM (.vxp)", "fa5s.microchip", "arm"),
     ("Build ARM Signed", "fa5s.certificate", "arm_signed"),
     ("Run VXPEmu", "fa5s.play", "run_vxpemu"),
+    ("Clean", "fa5s.broom", "clean"),
+)
+QEAPP_BUILD_TARGETS = (
+    ("Build .qeapp", "fa5s.box", "qeapp_build"),
+    ("Run máy ảo QEAPP", "fa5s.play", "qeapp_run"),
+    ("Validate .qeapp", "fa5s.check-circle", "qeapp_validate"),
     ("Clean", "fa5s.broom", "clean"),
 )
 
@@ -519,6 +537,7 @@ class MapTransitionDialog(CustomDialog):
 class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
+        ensure_dark_theme(QApplication.instance())
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
         self.setWindowIcon(app_icon())
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -530,6 +549,8 @@ class MainWindow(QWidget):
         self.project_store = ProjectStore()
         self.current_project: ProjectInfo | None = None
         self.editor_page: QWidget | None = None
+        self.ui_designer: UIDesignerPanel | None = None
+        self.ui_design_action: QAction | None = None
         self.code_editors: dict[Path, CodeEditor] = {}
         self.image_previews: dict[Path, QWidget] = {}
         self.console_log: QPlainTextEdit | None = None
@@ -582,22 +603,26 @@ class MainWindow(QWidget):
         self.task_progress: BottomTaskProgress | None = None
         self.asset_editor_windows: list[AssetEditorDialog] = []
         self.keyframe_editor_windows: list[KeyframeEditorWindow] = []
-        self.runner = VxpRunner(self)
-        self.runner.output.connect(self._append_console)
-        self.runner.started.connect(self._on_runner_started)
-        self.runner.running_changed.connect(self._runner_state_changed)
-        self.runner.project_structure_changed.connect(self._project_structure_changed)
-        self.runner.diagnostic.connect(self._on_diagnostic)
-        self.runner.artifact_found.connect(self._on_artifact_found)
-        self.runner.phase_changed.connect(self._on_phase_changed)
-        self.runner.debugger_output.connect(self._append_debugger)
-        self.runner.debugger_state.connect(self._on_debugger_state)
-        self.runner.finished.connect(self._on_runner_finished)
-        self.runner.environment_checked.connect(self._on_environment_checked)
-        self.runner.environment_install_completed.connect(self._on_environment_install_completed)
-        self.runner.vxpemu_output.connect(self._on_vxpemu_output)
-        self.runner.vxpemu_started.connect(self._on_vxpemu_started)
-        self.runner.vxpemu_stopped.connect(self._on_vxpemu_stopped)
+        self.vxp_runner = VxpRunner(self)
+        self.qeapp_runner = QeappRunner(self)
+        self.runner = self.vxp_runner
+        self._build_targets = BUILD_TARGETS
+        for runner in (self.vxp_runner, self.qeapp_runner):
+            runner.output.connect(self._append_console)
+            runner.started.connect(self._on_runner_started)
+            runner.running_changed.connect(self._runner_state_changed)
+            runner.project_structure_changed.connect(self._project_structure_changed)
+            runner.diagnostic.connect(self._on_diagnostic)
+            runner.artifact_found.connect(self._on_artifact_found)
+            runner.phase_changed.connect(self._on_phase_changed)
+            runner.debugger_output.connect(self._append_debugger)
+            runner.debugger_state.connect(self._on_debugger_state)
+            runner.finished.connect(self._on_runner_finished)
+            runner.environment_checked.connect(self._on_environment_checked)
+            runner.environment_install_completed.connect(self._on_environment_install_completed)
+            runner.vxpemu_output.connect(self._on_vxpemu_output)
+            runner.vxpemu_started.connect(self._on_vxpemu_started)
+            runner.vxpemu_stopped.connect(self._on_vxpemu_stopped)
         self._resizing = False
         self._resize_edge: str | None = None
         self._drag_start_geo = None
@@ -791,7 +816,12 @@ class MainWindow(QWidget):
         open_folder = QAction(icon("fa5s.folder-open"), "Open Project Folder", self)
         open_folder.triggered.connect(self._open_current_project_folder)
         project_menu.addAction(open_folder)
-
+        project_menu.addSeparator()
+        self.ui_design_action = QAction(icon("fa5s.pen-ruler"), "Thiết kế giao diện QEAPP", self)
+        self.ui_design_action.setShortcut("Ctrl+Shift+D")
+        self.ui_design_action.setEnabled(False)
+        self.ui_design_action.triggered.connect(self._show_ui_designer)
+        project_menu.addAction(self.ui_design_action)
         scene_menu = menu_bar.addMenu(ui_text("menu.scene", self.ui_language))
         self._top_menus["menu.scene"] = scene_menu
         for label, tool, icon_name in (
@@ -895,6 +925,34 @@ class MainWindow(QWidget):
             self.language_group.addAction(language_action)
             self.language_menu.addAction(language_action)
 
+        settings_menu.addSeparator()
+        self.font_menu = settings_menu.addMenu(icon("fa5s.font"), "Font giao diện")
+        self.font_group = QActionGroup(self)
+        self.font_group.setExclusive(True)
+        current_font = str(self._settings.value("ui/font_family", "system") or "system")
+        available_fonts = available_font_families()
+        if current_font not in available_fonts:
+            current_font = "system"
+        system_font_action = QAction(SYSTEM_FONT_LABEL, self)
+        system_font_action.setCheckable(True)
+        system_font_action.setData("system")
+        system_font_action.setChecked(current_font == "system")
+        system_font_action.triggered.connect(
+            lambda _checked=False: self._set_ui_font("system")
+        )
+        self.font_group.addAction(system_font_action)
+        self.font_menu.addAction(system_font_action)
+        for family in available_fonts:
+            font_action = QAction(family, self)
+            font_action.setCheckable(True)
+            font_action.setData(family)
+            font_action.setChecked(family == current_font)
+            font_action.triggered.connect(
+                lambda _checked=False, value=family: self._set_ui_font(value)
+            )
+            self.font_group.addAction(font_action)
+            self.font_menu.addAction(font_action)
+
         help_menu = menu_bar.addMenu(ui_text("menu.help", self.ui_language))
         self._top_menus["menu.help"] = help_menu
         docs_action = QAction(icon("fa5s.book-open"), "VXPEngine Documentation", self)
@@ -914,7 +972,7 @@ class MainWindow(QWidget):
     def _apply_menu_contrast(self, menu_bar: QMenuBar) -> None:
         """Keep title/menu text readable even when Windows uses a light palette."""
         palette = menu_bar.palette()
-        for role, color in (
+        colours = (
             (QPalette.ColorRole.Window, "#0F1115"),
             (QPalette.ColorRole.Base, "#151A23"),
             (QPalette.ColorRole.Button, "#151A23"),
@@ -923,8 +981,13 @@ class MainWindow(QWidget):
             (QPalette.ColorRole.ButtonText, "#E6E8EC"),
             (QPalette.ColorRole.Highlight, "#27446A"),
             (QPalette.ColorRole.HighlightedText, "#FFFFFF"),
-        ):
-            palette.setColor(role, QColor(color))
+        )
+        for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive):
+            for role, color in colours:
+                palette.setColor(group, role, QColor(color))
+        for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.Text,
+                     QPalette.ColorRole.ButtonText):
+            palette.setColor(QPalette.ColorGroup.Disabled, role, QColor("#667085"))
         menu_bar.setPalette(palette)
         for menu in menu_bar.findChildren(QMenu):
             menu.setPalette(palette)
@@ -939,6 +1002,17 @@ class MainWindow(QWidget):
         self.ui_tips_action.setText(ui_text("tips", self.ui_language))
         self._apply_menu_contrast(self.menu_bar)
         self.app_toast.show_message(ui_text("language.changed", self.ui_language))
+
+    def _set_ui_font(self, family: str) -> None:
+        family = family if family in available_font_families() else "system"
+        self._settings.setValue("ui/font_family", family)
+        self._settings.sync()
+        app = QApplication.instance()
+        if app is not None:
+            apply_ui_font(app, family)
+        self.app_toast.show_message(
+            "Đã lưu font giao diện. Khởi động lại VQEAFEngine để áp dụng hoàn toàn."
+        )
 
     def _show_ui_design_tips(self) -> None:
         if self.tileset_panel is not None:
@@ -1010,6 +1084,7 @@ class MainWindow(QWidget):
                     viewport_width=dialog.viewport_width,
                     viewport_height=dialog.viewport_height,
                     aspect_ratio=dialog.aspect_ratio,
+                    template_key=dialog.template_key,
                 )
             except (OSError, ValueError) as error:
                 NoticeDialog("Không thể tạo dự án", str(error), self, error=True).exec()
@@ -1046,6 +1121,28 @@ class MainWindow(QWidget):
             return
         self._open_project(project)
 
+    def _show_ui_designer(self) -> None:
+        project = self.current_project
+        if project is None or project.kind != "qeapp":
+            return
+        if self.editor_page is not None:
+            self.stack.setCurrentWidget(self.editor_page)
+        if self.center_tabs is None:
+            return
+        if self.ui_designer is None:
+            try:
+                self.ui_designer = UIDesignerPanel(Path(project.path), project.name, self)
+            except Exception as error:  # noqa: BLE001
+                NoticeDialog("Không thể mở thiết kế UI", str(error), self, error=True).exec()
+                return
+            index = self.center_tabs.insertTab(0, self.ui_designer, icon("fa5s.pen-ruler"), "Thiết kế UI")
+            self._install_center_tab_close_button(index)
+        index = self.center_tabs.indexOf(self.ui_designer)
+        if index >= 0:
+            self.center_tabs.setCurrentIndex(index)
+            self.ui_designer.setFocus()
+            QTimer.singleShot(0, self.ui_designer._fit_canvas)
+
     def _remove_project_from_list(self, project: ProjectInfo) -> None:
         self.project_store.remove(project.path)
         self.home_page.set_projects(self.project_store.load())
@@ -1062,27 +1159,41 @@ class MainWindow(QWidget):
             self.home_page.set_projects(self.project_store.load())
             return
 
-        runtime_message = ""
-        try:
-            _changed, runtime_message = ProjectStore.ensure_dtfe_runtime(project.path)
-        except (OSError, ValueError) as error:
-            runtime_message = f"Không thể đồng bộ DTFE runtime: {error}"
+        if self.ui_designer is not None:
+            try:
+                if not self.ui_designer.flush_design():
+                    return
+            except RuntimeError:
+                self.ui_designer = None
 
-        # Ký ứng dụng là tài sản của engine: chứng thư không nằm trong project,
-        # project chỉ giữ App ID riêng do engine cấp.
+        is_qeapp = project.kind == "qeapp"
+        self.runner = self.qeapp_runner if is_qeapp else self.vxp_runner
+        self._build_targets = QEAPP_BUILD_TARGETS if is_qeapp else BUILD_TARGETS
+
+        runtime_message = ""
         project_notices = []
-        for removed in self.project_store.purge_signing(project):
-            project_notices.append(f"[Bảo mật] Đã xóa khóa ký lọt vào project: {removed}")
-        try:
-            self.project_store.sync_app_id(project)
-        except (OSError, ValueError) as error:
-            project_notices.append(f"[Bảo mật] Không thể cấp App ID: {error}")
-        # Project tạo trước khi gộp hai core cũ: đưa về layout engine/coremre duy nhất.
-        project_notices.extend(self.project_store.migrate_core(project))
-        try:
-            project_notices.extend(self.project_store.sync_template(project))
-        except (OSError, ValueError) as error:
-            project_notices.append(f"[Template] Không thể đồng bộ layout dự án: {error}")
+        if not is_qeapp:
+            try:
+                _changed, runtime_message = ProjectStore.ensure_dtfe_runtime(project.path)
+            except (OSError, ValueError) as error:
+                runtime_message = f"Không thể đồng bộ DTFE runtime: {error}"
+
+            # Ký ứng dụng là tài sản của engine: chứng thư không nằm trong project,
+            # project chỉ giữ App ID riêng do engine cấp.
+            for removed in self.project_store.purge_signing(project):
+                project_notices.append(f"[Bảo mật] Đã xóa khóa ký lọt vào project: {removed}")
+            try:
+                self.project_store.sync_app_id(project)
+            except (OSError, ValueError) as error:
+                project_notices.append(f"[Bảo mật] Không thể cấp App ID: {error}")
+        else:
+            cli = qeapp_sdk.resolve_sdk_cli(project.path)
+            if cli is None:
+                project_notices.append(
+                    "[QEAPP] Chưa tìm thấy SDK VQEAF — đặt VQEAF_SDK tới sdk/cli/qeaf.py để build .qeapp."
+                )
+            else:
+                project_notices.append(f"[QEAPP] SDK: {cli}")
 
         self.current_project = self.project_store.touch(project)
         self._pending_emulator_load = False
@@ -1111,6 +1222,9 @@ class MainWindow(QWidget):
             self._console_backlog.append(f"[Runtime] {runtime_message}")
         for notice in project_notices:
             self._console_backlog.append(notice)
+        self.ui_designer = None
+        if self.ui_design_action is not None:
+            self.ui_design_action.setEnabled(False)
         if self.editor_page is not None:
             try:
                 self.stack.removeWidget(self.editor_page)
@@ -1132,10 +1246,12 @@ class MainWindow(QWidget):
         self.stack.addWidget(self.editor_page)
         self.stack.setCurrentWidget(self.editor_page)
         self.title_bar.set_home_mode(False)
-        self.title_bar.set_project_name(f"{self.current_project.name} • VXP")
+        self.title_bar.set_project_name(f"{self.current_project.name} • {'QEAPP' if is_qeapp else 'VXP'}")
         self._apply_responsive_layout(self.width())
 
     def _build_editor_page(self, project: ProjectInfo) -> QWidget:
+        if project.kind == "qeapp":
+            return self._build_qeapp_editor_page(project)
         page = QWidget()
         page.setObjectName("EditorPage")
         layout = QVBoxLayout(page)
@@ -1145,6 +1261,213 @@ class MainWindow(QWidget):
         layout.addWidget(self._build_content_area(project), 1)
         layout.addWidget(self._build_status_bar(project))
         return page
+
+    def _build_qeapp_editor_page(self, project: ProjectInfo) -> QWidget:
+        """Trang biên tập cho dự án QEAPP: cây tệp, code, console, Build/Run máy ảo."""
+        self._selected_build_target_index = 0
+        self._build_menu_actions = []
+        self.scene_panel = None
+        self.inspector_panel = None
+        self.tileset_panel = None
+        page = QWidget()
+        page.setObjectName("EditorPage")
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self._build_qeapp_tool_bar())
+        layout.addWidget(self._build_qeapp_content_area(project), 1)
+        layout.addWidget(self._build_status_bar(project))
+        return page
+
+    def _build_qeapp_tool_bar(self) -> QWidget:
+        bar = QWidget()
+        bar.setObjectName("MainToolBar")
+        layout = QHBoxLayout(bar)
+        layout.setContentsMargins(8, 3, 10, 3)
+        layout.setSpacing(2)
+
+        home = QToolButton()
+        home.setObjectName("ToolbarHome")
+        home.setIcon(icon("fa5s.home"))
+        home.setIconSize(QSize(14, 14))
+        home.setFixedSize(29, 29)
+        home.setToolTip("Về màn hình Home")
+        home.clicked.connect(self._show_home)
+        layout.addWidget(home)
+        layout.addWidget(self._toolbar_separator())
+        layout.addStretch()
+
+        self.run_button = self._command_button(
+            "RunBtn", "Run", "fa5s.play", "Build .qeapp rồi chạy máy ảo QEAPP (F6)",
+            lambda: self._build_target("qeapp_run"),
+        )
+        layout.addWidget(self.run_button)
+        self.stop_button = self._command_button(
+            "StopBtn", "Stop", "fa5s.stop", "Dừng build/máy ảo QEAPP", self.runner.stop
+        )
+        self.stop_button.setEnabled(False)
+        layout.addWidget(self.stop_button)
+        self.check_button = self._command_button(
+            "CheckBtn", "Check", "fa5s.check-circle", "Kiểm tra SDK VQEAF và máy ảo qeaf-sim",
+            self._check_environment,
+        )
+        layout.addWidget(self.check_button)
+        layout.addWidget(self._toolbar_separator())
+
+        self.build_button = QToolButton()
+        self.build_button.setObjectName("BuildBtn")
+        self.build_button.setText("Build")
+        self.build_button.setProperty("responsiveText", "Build")
+        self.build_button.setIcon(icon("fa5s.box"))
+        self.build_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.build_button.setIconSize(QSize(14, 14))
+        self.build_button.setFixedHeight(29)
+        self.build_button.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        build_menu = QMenu(self.build_button)
+        self._build_menu_actions.clear()
+        for index, (label, icon_name, _command) in enumerate(self._build_targets):
+            action = QAction(icon(icon_name), label, build_menu)
+            action.setCheckable(True)
+            action.setChecked(index == self._selected_build_target_index)
+            action.triggered.connect(
+                lambda _checked=False, target_index=index: self._select_and_build_target(target_index)
+            )
+            build_menu.addAction(action)
+            self._build_menu_actions.append(action)
+        self.build_button.setMenu(build_menu)
+        self.build_button.clicked.connect(self._build_selected_target)
+        self._update_build_button_label()
+        layout.addWidget(self.build_button)
+        return bar
+
+    def _build_qeapp_content_area(self, project: ProjectInfo) -> QWidget:
+        workspace_split = QSplitter(Qt.Orientation.Horizontal)
+        self.workspace_split = workspace_split
+        workspace_split.setObjectName("WorkspaceSplitter")
+        workspace_split.setChildrenCollapsible(False)
+        workspace_split.setHandleWidth(4)
+
+        self.file_model = QFileSystemModel(self)
+        self.file_model.setRootPath(project.path)
+        self.file_model.setNameFilters(["*.qe", "*.qen", "*.c", "*.h", "*.json", "*.py", "*.md", "*.png", "*.rgba", "*.txt", "*.bat"])
+        self.file_model.setNameFilterDisables(False)
+        file_tree = QTreeView()
+        file_tree.setObjectName("QeappFileTree")
+        file_tree.setModel(self.file_model)
+        file_tree.setRootIndex(self.file_model.index(project.path))
+        for column in (1, 2, 3):
+            file_tree.hideColumn(column)
+        file_tree.setHeaderHidden(True)
+        file_tree.doubleClicked.connect(self._open_qeapp_file)
+        self.file_tree = file_tree
+
+        left_panel = PanelFrame("Tệp dự án")
+        left_panel.add_widget(file_tree)
+        left_panel.setMinimumWidth(190)
+
+        center_column = QSplitter(Qt.Orientation.Vertical)
+        self.center_workspace_column = center_column
+        center_column.setObjectName("CenterWorkspaceColumn")
+        center_column.setChildrenCollapsible(True)
+        center_column.setHandleWidth(4)
+
+        tabs_panel = PanelFrame("", show_header=False)
+        tabs_panel.set_content_margins(0, 0, 0, 0)
+        tabs = QTabWidget()
+        self.center_tabs = tabs
+        tabs.setDocumentMode(True)
+        tabs.setMovable(True)
+        tabs.setTabsClosable(False)
+        tabs.currentChanged.connect(self._center_tab_changed)
+        root = Path(project.path)
+        manifest = qeapp_sdk.read_manifest(root) or {}
+        entry = root / str(manifest.get("entry") or "src/main.qe")
+        design_index = -1
+        has_design_file = (root / "design" / "ui.json").is_file()
+        try:
+            self.ui_designer = UIDesignerPanel(root, project.name, self)
+            design_index = tabs.addTab(self.ui_designer, icon("fa5s.pen-ruler"), "Thiết kế UI")
+            self._install_center_tab_close_button(design_index)
+        except Exception as error:  # noqa: BLE001 - a broken design must not hide the code editor
+            self.ui_designer = None
+            self._append_console(f"[UI Designer] Không thể mở trang thiết kế: {error}")
+        if self.ui_design_action is not None:
+            self.ui_design_action.setEnabled(self.ui_designer is not None)
+        if entry.suffix.lower() == ".qen":
+            for source in sorted((root / "src").glob("*.c")):
+                self._add_code_tab(tabs, source, f"src/{source.name}", "fa5s.file-code", "")
+        else:
+            self._add_code_tab(tabs, entry, entry.name, "fa5s.file-code", "")
+        self._add_code_tab(tabs, root / "manifest.json", "manifest.json", "fa5s.cog", "")
+        libs_dir = root / "libs"
+        if libs_dir.is_dir():
+            for lib in sorted(libs_dir.glob("*.qe")):
+                self._add_code_tab(tabs, lib, f"libs/{lib.name}", "fa5s.file-code", "")
+        self._add_code_tab(tabs, root / "build.py", "build.py", "fa5s.python", "")
+        if design_index >= 0 and has_design_file:
+            tabs.setCurrentIndex(design_index)
+        elif design_index >= 0 and tabs.count() > design_index + 1:
+            tabs.setCurrentIndex(design_index + 1)
+        else:
+            tabs.setCurrentIndex(0)
+        tabs_panel.add_widget(tabs)
+
+        console_panel = panels.build_console_panel(project.name)
+        self.console_panel = console_panel
+        console_panel.setMinimumHeight(0)
+        self.console_log = getattr(console_panel, "console_output", None)
+        self.output_log = getattr(console_panel, "output_log", None)
+        self.debugger_panel = getattr(console_panel, "debugger_panel", None)
+        self.problems_panel = getattr(console_panel, "problems_panel", None)
+        self.console_tabs = getattr(console_panel, "console_tabs", None)
+        self.vxpemu_panel = getattr(console_panel, "vxpemu_panel", None)
+        if self.console_tabs is not None:
+            self.console_tabs.currentChanged.connect(self._on_bottom_tab_changed)
+        if self.problems_panel is not None:
+            self.problems_panel.diagnostic_open_requested.connect(self._open_diagnostic)
+            self.problems_panel.set_diagnostics(self._build_diagnostics)
+        if self.vxpemu_panel is not None:
+            self.vxpemu_panel.run_requested.connect(lambda: self._build_target("qeapp_run"))
+            self.vxpemu_panel.stop_requested.connect(self.runner.stop_vxpemu)
+        center_column.addWidget(tabs_panel)
+        center_column.addWidget(console_panel)
+        console_panel.hide()
+        center_column.setSizes([840, 0])
+        center_column.setStretchFactor(0, 1)
+        center_column.setStretchFactor(1, 0)
+        self._console_visible = False
+        if self.console_toggle_action is not None:
+            self.console_toggle_action.setChecked(False)
+
+        workspace_split.addWidget(left_panel)
+        workspace_split.addWidget(center_column)
+        workspace_split.setSizes([280, 1000])
+        workspace_split.setStretchFactor(0, 0)
+        workspace_split.setStretchFactor(1, 1)
+
+        if self.console_log is not None and self._console_backlog:
+            append_colored_log(self.console_log, "\n".join(self._console_backlog))
+            self._console_backlog.clear()
+
+        wrapper = QWidget()
+        layout = QVBoxLayout(wrapper)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(workspace_split)
+        return wrapper
+
+    def _open_qeapp_file(self, index) -> None:
+        path = Path(self.file_model.filePath(index))
+        if path.is_dir():
+            self.file_tree.setExpanded(index, not self.file_tree.isExpanded(index))
+            return
+        if path.suffix.lower() in {".qe", ".c", ".h", ".json", ".py", ".md", ".txt", ".bat"}:
+            tabs = self.center_tabs
+            if tabs is not None:
+                tab_index = self._add_code_tab(tabs, path, path.name, "fa5s.file-code", "")
+                tabs.setCurrentIndex(tab_index)
+        else:
+            self._append_console(f"[QEAPP] Tệp nhị phân/tài nguyên: {path.name} (mở bằng công cụ ngoài nếu cần).")
 
     def _build_tool_bar(self) -> QWidget:
         self._toolbar_tool_buttons = []
@@ -1298,7 +1621,7 @@ class MainWindow(QWidget):
         self.stop_button.setEnabled(False)
         layout.addWidget(self.stop_button)
         self.check_button = self._command_button(
-            "CheckBtn", "Check", "fa5s.check-circle", "Kiểm tra VXPEngine SDK, w64devkit, ARM GCC và VXPEmu", self._check_environment
+            "CheckBtn", "Check", "fa5s.check-circle", "Kiểm tra môi trường IDE và SDK QEAF", self._check_environment
         )
         layout.addWidget(self.check_button)
 
@@ -1534,10 +1857,6 @@ class MainWindow(QWidget):
             source_path = root / "src" / source_name
             if source_path.exists():
                 self._add_code_tab(tabs, source_path, source_name, "fa5s.file-code", "")
-
-        engine_header = root / "engine" / "coremre" / "include" / "core" / "Engine.h"
-        if engine_header.exists():
-            self._add_code_tab(tabs, engine_header, "Engine.h (coremre)", "fa5s.cogs", "")
 
         # Giả lập không còn là tab: cửa sổ FrameSimulator riêng mở theo yêu cầu
         # (Run → Mở cửa sổ giả lập) và đồng bộ scene từ Preview 2D.
@@ -1907,6 +2226,13 @@ class MainWindow(QWidget):
         index = tabs.indexOf(widget)
         if index < 0:
             return
+        if widget is self.ui_designer:
+            try:
+                if not self.ui_designer.flush_design():
+                    return
+            except RuntimeError:
+                pass
+            self.ui_designer = None
 
         # Closing a source tab performs a lightweight autosave so the larger
         # close control and context menu cannot silently discard edits.
@@ -2553,7 +2879,8 @@ class MainWindow(QWidget):
         ready_icon = QLabel()
         ready_icon.setPixmap(icon("fa5s.circle", "#4BD37B").pixmap(9, 9))
         layout.addWidget(ready_icon)
-        self.engine_state_label = QLabel("VXP Ready")
+        qeapp = project.kind == "qeapp"
+        self.engine_state_label = QLabel("QEAPP Ready" if qeapp else "VXP Ready")
         layout.addWidget(self.engine_state_label)
         layout.addSpacing(8)
         self.bottom_panel_button = QToolButton()
@@ -2574,10 +2901,11 @@ class MainWindow(QWidget):
         path_label.setObjectName("StatusPath")
         path_label.setToolTip(project.path)
         layout.addWidget(path_label, 1)
-        language_label = QLabel("C/C++17")
-        core_label = QLabel(f"coremre {project.framework_version}")
-        target_label = QLabel(f"MRE VXP {project.viewport_width}x{project.viewport_height}")
-        native_label = QLabel("ARM + VXPEmu")
+        language_label = QLabel("QE (.qe)" if qeapp and project.template_key != "qeapp-native"
+                                else "C (native .qen)" if qeapp else "C/C++17")
+        core_label = QLabel("VQEAF SDK" if qeapp else f"coremre {project.framework_version}")
+        target_label = QLabel("QEAPP" if qeapp else f"MRE VXP {project.viewport_width}x{project.viewport_height}")
+        native_label = QLabel("Máy ảo qeaf-sim" if qeapp else "ARM + VXPEmu")
         version_label = QLabel(f"v{ENGINE_VERSION}")
         app_id_label = QLabel(f"App ID {project.app_id}")
         app_id_label.setObjectName("StatusAppId")
@@ -2627,7 +2955,7 @@ class MainWindow(QWidget):
             return False
         if not self._save_open_files():
             return False
-        if flush_design:
+        if flush_design and self.current_project.kind != "qeapp":
             self._flush_design_to_code()
         self._clear_build_diagnostics()
         return True
@@ -2649,14 +2977,6 @@ class MainWindow(QWidget):
         self._generate_scene_bindings()
         if self.current_project is None:
             return
-        try:
-            from design_export import refresh_legacy_main_c
-            if refresh_legacy_main_c(Path(self.current_project.path)):
-                self._append_console(
-                    "[Design] src/main.c là bản trống cũ — đã cập nhật sang bản vẽ theo bảng thiết kế."
-                )
-        except OSError as error:
-            self._append_console(f"[Design] Không cập nhật được src/main.c: {error}")
         if self._design_export_timer is not None:
             self._design_export_timer.stop()
         try:
@@ -2674,6 +2994,33 @@ class MainWindow(QWidget):
         if not self._prepare_runner_task(flush_design=command != "clean"):
             return
         path = self.current_project.path
+        if self.current_project.kind == "qeapp":
+            command = {"arm": "qeapp_build", "arm_signed": "qeapp_build",
+                       "run_vxpemu": "qeapp_run"}.get(command, command)
+            try:
+                if command == "qeapp_build":
+                    ok = self.runner.build_qeapp(path)
+                elif command == "qeapp_run":
+                    ok = self.runner.run_qeapp(path)
+                elif command == "qeapp_validate":
+                    ok = self.runner.validate_qeapp(path)
+                elif command == "clean":
+                    ok = self.runner.clean(path)
+                else:
+                    return
+            except Exception as error:  # noqa: BLE001
+                traceback.print_exc()
+                NoticeDialog("Lỗi khi chạy tác vụ", str(error), self, error=True).exec()
+                return
+            if not ok and not self.runner.is_running:
+                detail = (self.runner.last_error or "").strip()
+                if not detail:
+                    detail = "Tác vụ dừng trước khi bắt đầu. Mở Bottom Panel (Ctrl+J) để xem log."
+                NoticeDialog("Build/Run thất bại", detail, self, error=True).exec()
+                toggle = getattr(self, "console_toggle_action", None)
+                if toggle is not None:
+                    toggle.trigger()
+            return
         try:
             if command == "arm":
                 ok = self.runner.build_arm(path)
@@ -2716,7 +3063,8 @@ class MainWindow(QWidget):
                 toggle.trigger()
 
     def _select_and_build_target(self, index: int) -> None:
-        self._selected_build_target_index = max(0, min(index, len(BUILD_TARGETS) - 1))
+        targets = getattr(self, "_build_targets", BUILD_TARGETS)
+        self._selected_build_target_index = max(0, min(index, len(targets) - 1))
         for action_index, action in enumerate(getattr(self, "_build_menu_actions", [])):
             action.setChecked(action_index == self._selected_build_target_index)
         self._update_build_button_label()
@@ -2725,10 +3073,15 @@ class MainWindow(QWidget):
     def _update_build_button_label(self) -> None:
         if not hasattr(self, "build_button"):
             return
-        label = BUILD_TARGETS[self._selected_build_target_index][0]
+        targets = getattr(self, "_build_targets", BUILD_TARGETS)
+        label = targets[self._selected_build_target_index][0]
         short_label = {
             "Build ARM (.vxp)": "ARM",
             "Build ARM Signed": "ARM Signed",
+            "Build .qeapp": ".qeapp",
+            "Run máy ảo QEAPP": "Run VM",
+            "Build .vqea": ".vqea",
+            "Validate .qeapp": "Validate",
             "Clean": "Clean",
         }.get(label, label)
         self.build_button.setText(f"Build · {short_label}")
@@ -2736,7 +3089,8 @@ class MainWindow(QWidget):
         self.build_button.setToolTip(f"Thực thi: {label}")
 
     def _build_selected_target(self) -> None:
-        _label, _icon_name, command = BUILD_TARGETS[self._selected_build_target_index]
+        targets = getattr(self, "_build_targets", BUILD_TARGETS)
+        _label, _icon_name, command = targets[self._selected_build_target_index]
         self._build_target(command)
 
     def _check_environment(self) -> None:
@@ -2762,6 +3116,15 @@ class MainWindow(QWidget):
             self.task_progress.finish(check_success, "Sẵn sàng" if check_success else "Thiếu môi trường")
         if not missing:
             self.app_toast.show_message("Môi trường lập trình và thư viện đã sẵn sàng.")
+            return
+        if not hasattr(self.runner, "environment_install_packages"):
+            NoticeDialog(
+                "Thiếu môi trường QEAPP",
+                "Còn thiếu: " + ", ".join(missing)
+                + ".\n\nCài SDK VQEAF (sdk/cli/qeaf.py) hoặc đặt biến môi trường VQEAF_SDK.",
+                self,
+                error=True,
+            ).exec()
             return
         packages = self.runner.environment_install_packages(report)
         details = ", ".join(missing)
@@ -3118,7 +3481,8 @@ class MainWindow(QWidget):
                 lambda: self._build_target("run_vxpemu")
             )
             self.vxpemu_window.stop_requested.connect(self.runner.stop_vxpemu)
-            self.vxpemu_window.load_requested.connect(self.runner.launch_vxpemu_artifact)
+            if hasattr(self.runner, "launch_vxpemu_artifact"):
+                self.vxpemu_window.load_requested.connect(self.runner.launch_vxpemu_artifact)
         return self.vxpemu_window
 
     def _load_artifact_into_emulator(self, artifact: Path) -> None:
@@ -3367,7 +3731,8 @@ class MainWindow(QWidget):
         if not running and getattr(self, "engine_state_label", None) is not None:
             current = self.engine_state_label.text()
             if current not in {"Lỗi", "Lỗi tiến trình"}:
-                self.engine_state_label.setText("VXP Ready")
+                qeapp = self.current_project is not None and self.current_project.kind == "qeapp"
+                self.engine_state_label.setText("QEAPP Ready" if qeapp else "VXP Ready")
 
     def _on_diagnostic(self, diagnostic: dict) -> None:
         normalized = dict(diagnostic)
@@ -3658,6 +4023,13 @@ class MainWindow(QWidget):
         controller = getattr(self, "window_state_controller", None)
         if controller is not None:
             controller.save_persisted_placement()
+        if self.ui_designer is not None:
+            try:
+                if not self.ui_designer.flush_design():
+                    self._append_console("[UI Designer] Không thể lưu thiết kế trước khi thoát.")
+            except RuntimeError:
+                pass
+            self.ui_designer = None
         # Dọn cửa sổ giả lập riêng trước khi thoát.
         if self._sim_sync_timer is not None:
             self._sim_sync_timer.stop()
@@ -3809,11 +4181,8 @@ def configure_crash_diagnostics() -> None:
 
 
 def load_stylesheet(app: QApplication) -> None:
-    path = Path(__file__).parent / "resources" / "dark_theme.qss"
-    try:
-        app.setStyleSheet(path.read_text(encoding="utf-8"))
-    except OSError:
-        app.setStyleSheet("")
+    """Load the single dark IDE theme (Fusion palette + shared QSS)."""
+    apply_dark_theme(app)
 
 
 def configure_windows_app_id() -> None:
@@ -3836,6 +4205,8 @@ def main() -> None:
     app.setOrganizationName("VXPEngine")
     app.setOrganizationDomain("vxpengine.local")
     app.setWindowIcon(app_icon())
+    load_bundled_fonts()
+    apply_ui_font(app, str(QSettings().value("ui/font_family", "system") or "system"))
     load_stylesheet(app)
     window = MainWindow()
     window.show_initial()

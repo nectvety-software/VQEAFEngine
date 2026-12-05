@@ -1,4 +1,4 @@
-"""Bảng kê thành phần môi trường & SDK của VXPEngine — không phụ thuộc Qt.
+"""Bảng kê thành phần môi trường của VQEAFEngine — không phụ thuộc Qt.
 
 Tách từ :mod:`app.environment_setup` để:
 
@@ -9,6 +9,11 @@ Tách từ :mod:`app.environment_setup` để:
 
 Mọi hàm ``detect()`` chỉ dùng :mod:`shutil`, :mod:`pathlib` và
 :mod:`importlib` — chạy được trên bất kỳ máy nào có Python 3.11+.
+
+VQEAFEngine chỉ cần bộ thư viện Python của IDE; SDK QEAF (`qeaf.py`, compiler,
+`qeaf-sim`, zig) đi kèm bản cài hoặc được trỏ tới bằng ``VQEAF_SDK``. Không
+còn yêu cầu w64devkit, ARM GCC, MRE SDK, packer `.vxp`, VXPEmu hay signer của
+VXPEngine.
 """
 from __future__ import annotations
 
@@ -21,11 +26,6 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-MSYS2_ROOT = Path("C:/msys64")
-try:
-    from .sdk_layout import status as sdk_status
-except ImportError:
-    from sdk_layout import status as sdk_status
 
 
 def winget_path() -> str:
@@ -67,14 +67,6 @@ def winget_install(package_id: str, *extra: str) -> list[str] | None:
 # Detect helpers
 # ---------------------------------------------------------------------------
 
-def _sdk_available(key: str) -> bool:
-    return sdk_status()[key][1]
-
-
-def _detect_arm_gcc() -> bool:
-    return _sdk_available("arm_gcc")
-
-
 def _detect_python_deps() -> bool:
     return all(importlib.util.find_spec(name) is not None for name in ("PySide6", "qtawesome", "cryptography"))
 
@@ -82,17 +74,6 @@ def _detect_python_deps() -> bool:
 # ---------------------------------------------------------------------------
 # Install helpers
 # ---------------------------------------------------------------------------
-
-def _install_arm_gcc() -> list[str] | None:
-    """Ưu tiên pacman của MSYS2 nếu đã có, nếu không thì dùng winget."""
-    bash = MSYS2_ROOT / "usr" / "bin" / "bash.exe"
-    if bash.exists():
-        return [
-            str(bash), "-lc",
-            "pacman -S --noconfirm --needed mingw-w64-x86_64-arm-none-eabi-toolchain",
-        ]
-    return winget_install("Arm.GNUArmEmbeddedToolchain")
-
 
 def _install_python_deps() -> list[str] | None:
     requirements = REPO_ROOT / "requirements.txt"
@@ -107,7 +88,7 @@ def _install_python_deps() -> list[str] | None:
 
 @dataclass(frozen=True)
 class Requirement:
-    """Một thành phần môi trường mà VXPEngine cần."""
+    """Một thành phần môi trường mà VQEAFEngine cần."""
 
     key: str
     name: str
@@ -134,49 +115,11 @@ class Requirement:
 
 REQUIREMENTS: tuple[Requirement, ...] = (
     Requirement(
-        key="w64devkit",
-        name="w64devkit (CMake/Make/Ninja/GCC host)",
-        detect=lambda: _sdk_available("w64devkit"),
-        hint="Đặt w64devkit trong engine/coremre/sdk/w64devkit hoặc khai báo VXPE_W64DEVKIT.",
-    ),
-    Requirement(
-        key="arm_gcc",
-        name="arm-none-eabi-gcc (MSYS2 MinGW)",
-        detect=_detect_arm_gcc,
-        command=_install_arm_gcc,
-        hint="Cần cho build ARM (.vxp chạy máy thật). MSYS2: "
-             "pacman -S mingw-w64-x86_64-arm-none-eabi-toolchain",
-    ),
-    Requirement(
         key="python_deps",
         name="Thư viện Python (PySide6, QtAwesome, cryptography)",
         detect=_detect_python_deps,
         command=_install_python_deps,
         hint=f"Chạy: {Path(sys.executable).name} -m pip install -r requirements.txt",
-    ),
-    Requirement(
-        key="mre_sdk",
-        name="MRE API SDK tích hợp",
-        detect=lambda: _sdk_available("mre_sdk"),
-        hint="Cần engine/coremre/sdk/mre/include và lib.",
-    ),
-    Requirement(
-        key="packaging",
-        name="VXPEngine VXP/resource packer",
-        detect=lambda: _sdk_available("packaging"),
-        hint="Cần engine/coremre/tools/vxp_pack.py và vxp_resource.py.",
-    ),
-    Requirement(
-        key="vxpemu",
-        name="VXPEmu (runtime duy nhất)",
-        detect=lambda: _sdk_available("vxpemu"),
-        hint="Đặt VXPEmu trong SDK hoặc khai báo VXPE_VXPEMU.",
-    ),
-    Requirement(
-        key="signing_backend",
-        name="Backend ký và tạo khóa riêng theo ứng dụng",
-        detect=lambda: (REPO_ROOT / "engine" / "coremre" / "tools" / "vxp_signer.py").exists(),
-        hint="Cần engine/coremre/tools/vxp_signer.py và cryptography.",
     ),
 )
 

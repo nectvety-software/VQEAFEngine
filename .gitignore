@@ -43,3 +43,6 @@ dist-installer/
 *.exe
 _archive/obsolete-installers-*/
 _archive/installer-debug-*/
+# Compiled native module (qenlink output). The SDK rebuilds it from src/*.c on
+# every `qeaf build`, so a committed copy would only ever go stale.
+*.qen

@@ -12,6 +12,17 @@ CMakeFiles/vxpe_graphics_benchmark.dir/vxpe_graphics_benchmark.cpp.obj: \
  D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpSpriteFx.h \
  D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpRender2D.h \
  D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpToon3D.h \
+ D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpPalette2D.h \
+ D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpSubpix2D.h \
+ D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpBlend2D.h \
+ D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpDitherPattern.h \
+ D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpToneMap2D.h \
+ D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpOutline2D.h \
+ D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpReplace2D.h \
+ D:/MRE/VXPEngine/engine/coremre/include/graphics/VxpAnim2D.h \
+ D:/MRE/VXPEngine/engine/coremre/include/action2d/VxpTilemap2D.h \
+ D:/MRE/VXPEngine/engine/coremre/include/action2d/VxpCamera2D.h \
+ D:/MRE/VXPEngine/engine/coremre/include/action2d/VxpBody2D.h \
  C:/msys64/mingw64/include/c++/16.1.0/algorithm \
  C:/msys64/mingw64/include/c++/16.1.0/bits/stl_algobase.h \
  C:/msys64/mingw64/include/c++/16.1.0/x86_64-w64-mingw32/bits/c++config.h \

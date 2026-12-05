@@ -213,7 +213,7 @@ CMAKE_TOOLCHAIN_FILE:FILEPATH=D:/MRE/VXPEngine/examples/PocketGearDemo/.vxpe/cma
 CMAKE_VERBOSE_MAKEFILE:BOOL=FALSE
 
 //No help, variable specified on the command line.
-COREMRE_PACKAGE_DIR:UNINITIALIZED=D:\MRE\VXPEngine\packaging\coremre\2.0.0
+COREMRE_PACKAGE_DIR:UNINITIALIZED=C:\Program Files\VXPEngine\packaging\coremre\2.0.0
 
 //Imsi of first SIM-card (Nokia needs a leading 9)
 IMSI:STRING=91234567890

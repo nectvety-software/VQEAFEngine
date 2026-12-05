@@ -1,4 +1,4 @@
-"""Searchable offline documentation page for VXPEngine."""
+"""Searchable offline documentation page for VQEAFEngine."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -70,9 +70,9 @@ class DocumentationPage(QWidget):
 
         title_box = QVBoxLayout()
         title_box.setSpacing(1)
-        title = QLabel("Tài liệu VXPEngine")
+        title = QLabel("Tài liệu VQEAFEngine")
         title.setObjectName("DocsTitle")
-        subtitle = QLabel("Hướng dẫn offline cho Home, editor, build/run MRE VXP và core coremre")
+        subtitle = QLabel("Hướng dẫn offline cho dự án QEAPP: thiết kế UI, build, Máy ảo VQEAF và gói .vqea")
         subtitle.setObjectName("DocsSubtitle")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
@@ -146,7 +146,7 @@ class DocumentationPage(QWidget):
         tip_head.addWidget(tip_title)
         tip_head.addStretch()
         tips_layout.addLayout(tip_head)
-        tip_text = QLabel("Thử: VXPEmu, build ARM, ký ứng dụng, coremre hoặc project.vxp.json")
+        tip_text = QLabel("Thử: QEAPP, .qeapp, Máy ảo VQEAF, .vqea hoặc thiết kế")
         tip_text.setObjectName("DocsTipText")
         tip_text.setWordWrap(True)
         tips_layout.addWidget(tip_text)
@@ -291,7 +291,7 @@ class DocumentationPage(QWidget):
             self.browser.setHtml(
                 "<html><body style='background:#121722;color:#cbd5e1;font-family:Segoe UI;padding:34px'>"
                 "<h1 style='color:#f3f6fb'>Không tìm thấy nội dung</h1>"
-                "<p>Hãy thử từ khóa ngắn hơn như <b>VXPEmu</b>, <b>ký</b>, <b>coremre</b> hoặc <b>project</b>.</p>"
+                "<p>Hãy thử từ khóa ngắn hơn như <b>QEAPP</b>, <b>.vqea</b>, <b>Máy ảo</b> hoặc <b>build</b>.</p>"
                 "</body></html>"
             )
             self.result_label.setText("0 kết quả")
@@ -342,7 +342,7 @@ class DocumentationPage(QWidget):
             self.open_topic(url.fragment())
 
     def _open_markdown_manual(self) -> None:
-        path = self.docs_directory / "VXPEngine_Manual.md"
+        path = self.docs_directory / "README.md"
         if path.exists():
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
             self.status_label.setText(f"Đã mở: {path.name}")

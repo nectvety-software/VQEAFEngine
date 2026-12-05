@@ -1,9 +1,55 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>VXPEngine 2.0</title>
-<style>body{font:15px Segoe UI,sans-serif;max-width:900px;margin:40px auto;background:#121722;color:#d6deeb;line-height:1.6}code{color:#9ecbff}h1,h2{color:#fff}</style></head><body>
-<h1>VXPEngine 2.0</h1><p>IDE và SDK C/C++17 cho game/app S30+ MRE VXP 240×320.</p>
-<h2>Toolchain</h2><ul><li>w64devkit + ARM GCC</li><li>SDK MRE tích hợp</li>
-<li>Runtime giả lập duy nhất: VXPEmu</li></ul>
-<h2>Build</h2><pre><code>run_windows.bat check
-&lt;project&gt;\scripts\build_arm.bat
-&lt;project&gt;\scripts\run_vxpemu.bat</code></pre>
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>VQEAFEngine</title>
+<style>body{font:15px Segoe UI,sans-serif;max-width:900px;margin:40px auto;background:#121722;color:#d6deeb;line-height:1.6}code{color:#9ecbff}h1,h2{color:#fff}a{color:#9ecbff}</style></head><body>
+<h1>VQEAFEngine</h1>
+<p>IDE và SDK cho ứng dụng <b>QEAPP native</b> trên QEAF OS và Máy ảo VQEAF.</p>
+<p><b>VQEAFEngine và VXPEngine là hai dự án khác nhau.</b> Chỉ vỏ giao diện/installer giống nhau; runtime, định dạng dự án và quy trình build khác hoàn toàn.</p>
+<h2>Công cụ</h2><ul><li>SDK QEAF: <code>qeaf.py</code>, compiler C/C++17 freestanding, <code>qenlink</code></li>
+<li>Engine Rust: <code>qeaf-engine</code>, <code>qeaf-sdk</code>, <code>qeaf-core</code>, <code>qeaf-api</code>, <code>qeaf-abi</code></li>
+<li>Module <code>.qen</code> ABI v6 cho x86_64/arm64</li>
+<li>Gói <code>.qeapp</code> có chữ ký; Máy ảo VQEAF dùng <code>qeaf-sim</code></li>
+<li>Chọn font theo dự án: <code>manifest.font</code> ∈ 6 family trong <code>fonts/font_catalog.json</code></li>
+<li>Gói nâng cao <code>.vqea</code> bọc <code>.qeapp</code>, font và tài nguyên phụ trợ</li>
+<li>Máy ảo VQEAF: <code>qeaf-sim --device violet --ui</code>, nhúng framebuffer và chạm</li></ul>
+<h2>Build</h2><pre><code>run_windows.bat
+python product\vqeafengine\vqea.py build &lt;project&gt; --config release
+python product\vqeafengine\vqea.py validate &lt;project&gt;\build\releases\&lt;name&gt;.vqea</code></pre>
+<h2>Engine Rust</h2><pre><code>cd rust
+.\build.ps1
+.\bin\qeaf-sdk.exe validate &lt;package.qeapp&gt;
+.\bin\qeaf-engine.exe run &lt;package.qeapp&gt; --bmp out.bmp --json</code></pre>
+<h2>Chọn font cho app</h2><pre><code># manifest.json
+{ "font": "kanit" }
+
+# rồi build lại; engine đọc id, nhúng sẵn face, không cần .ttf trong gói
+python build.py --config release</code></pre>
+<h2>Thiết kế → Run</h2>
+<p>Khung máy ảo khi nhấn <b>Run</b> phải vẽ đúng thứ <code>src/ui_design.c</code> sinh ra từ
+<code>design/ui.json</code>, không phải màn hình mẫu viết tay. Template chỉ gọi
+<code>vqeaf_design_draw(api, screen)</code>; <code>vqeaf_design_screen_count() == 0</code> thì ghi log
+<code>No screen in design/ui.json</code>. Chạm vùng <code>y ≥ 1040</code> để đổi screen — cần
+<code>input.receive</code> trong manifest.</p>
+<p>Ba chi tiết dễ gây lệch khung:</p><ul>
+<li><b>Font</b> — designer dùng <code>setPixelSize</code> (em), engine dùng <code>PxScale</code>
+(line height ≈ 1.25 em); <code>qeaf-core</code> quy đổi bằng <code>height_unscaled / units_per_em</code>,
+thiếu thì chữ nhỏ hơn ~20%.</li>
+<li><b>Căn dọc</b> — theo <code>measure_text().height</code> của dòng, không theo cỡ chữ danh nghĩa.</li>
+<li><b>Padding</b> — designer pad 8 đơn vị logic (360) nên phải nhân scale thành 16 px thiết bị (720).</li></ul>
+<p><code>qenlink</code> giải relocation PC-relative trong không gian ảnh
+(<code>place + bases[cat]</code>); nếu giải trong blob-local thì địa chỉ bảng <code>names[]</code>
+lệch đúng <code>len(.text)</code> và app crash khi đổi screen.
+<code>product/vqeafengine/patch_sdk_qenlink.py</code> vá bản SDK đã stage.</p>
+<h2>Máy ảo từ script</h2>
+<pre><code># qeaf-engine: toạ độ CANVAS 720x1560
+qeaf-engine.exe run app.qeapp --touch "840,1950,1" --bmp out.bmp
+
+# qeaf-sim: toạ độ PANEL 1080x2340 (gấp 1.5 lần canvas)
+qeaf-sim.exe app.qeapp --device violet --ui --touches "840,1950,1"</code></pre>
+<p>Cùng một điểm nhưng hai hệ toạ độ khác nhau. Dùng số canvas cho <code>qeaf-sim</code> sẽ
+trượt vùng chạm mà không báo lỗi.</p>
+<h2>Tài liệu</h2><ul><li><code>docs/VM.md</code> — Máy ảo VQEAF: khung Redmi, chạm, chụp/quay, shell QEAF OS</li>
+<li><code>docs/UI_DESIGNER.md</code> — thiết kế UI kéo-thả, xem trước trực tiếp, Run = đúng thiết kế</li>
+<li><code>docs/VQEA_FORMAT.md</code> — định dạng gói nâng cao</li>
+<li><code>docs/FONTS.md</code> — catalog font, <code>manifest.font</code>, chọn font theo dự án, giấy phép</li>
+<li><code>template_qeapp_native/README.md</code> — scaffold QEAPP native</li></ul>
+<p>Các tài liệu VXP/MRE còn trong <code>docs/</code> là tư liệu giao diện kế thừa, không phải đặc tả VQEAFEngine.</p>
 </body></html>

@@ -1,6 +1,6 @@
 """Render khung 240x320 cho giả lập đúng từng pixel như thiết bị vẽ.
 
-Mô phỏng 1:1 các hàm trong ``template_blank/src/main.c``:
+Mô phỏng 1:1 các hàm vẽ của runtime QEAPP:
 
 * ``backdrop()`` — nền gradient xanh theo dòng y;
 * ``draw_design()`` — đi qua bảng ``VXP_DESIGN_ACTIVE_COMPONENTS`` (đã sắp

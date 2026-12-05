@@ -7,9 +7,18 @@ chrome, and persists placement with QSettings.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QPoint, QRect, QSettings, Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSettings, Qt
+from PySide6.QtGui import (
+    QBitmap,
+    QGuiApplication,
+    QPainter,
+    QRegion,
+)
 from PySide6.QtWidgets import QFrame, QLayout, QWidget
+
+# Must match `#RootFrame`'s `border-radius` in resources/dark_theme.qss, and the
+# top edge `#TitleBar` rounds itself. The mask is what makes it apply to all four.
+CORNER_RADIUS = 12
 
 
 class WindowStateController(QObject):
@@ -42,10 +51,26 @@ class WindowStateController(QObject):
         self._state_before_hide = Qt.WindowState.WindowNoState
         self._initial_maximized = False
         self._restoring = False
+        # The mask must follow the frame's own resize, otherwise the rounded
+        # corners are computed once for the startup size and stay wrong (or clip
+        # content) after the user drags an edge. See eventFilter.
+        root_frame.installEventFilter(self)
 
     @property
     def normal_geometry(self) -> QRect:
         return QRect(self._normal_geometry)
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 (Qt naming)
+        """Rebuild the corner mask when the frame resizes.
+
+        The mask is derived from the frame's current size, so computing it once in
+        `sync_from_window()` would go stale the moment the user drags an edge:
+        the rounded corners would sit at the startup coordinates and the new area
+        would either be clipped away or left square.
+        """
+        if obj is self.root_frame and event.type() == QEvent.Type.Resize:
+            self._apply_rounded_corners(self.window.isMaximized())
+        return super().eventFilter(obj, event)
 
     def show_initial(self) -> None:
         """Restore persisted placement and show the window visibly on-screen."""
@@ -177,10 +202,45 @@ class WindowStateController(QObject):
         self.title_bar.setProperty("windowMaximized", is_maximized)
         self._repolish(self.root_frame)
         self._repolish(self.title_bar)
+        self._apply_rounded_corners(is_maximized)
 
         set_icon = getattr(self.title_bar, "set_maximized_icon", None)
         if callable(set_icon):
             set_icon(is_maximized)
+
+    def _apply_rounded_corners(self, is_maximized: bool) -> None:
+        """Clip the frame to a rounded rect so all four corners match.
+
+        QSS `border-radius` paints a rounded *border* but does not clip child
+        widgets, so the sidebar and the content stack kept painting square over
+        the bottom corners: `#TitleBar` rounds its own top edge and nothing
+        rounds the bottom. The result was two rounded corners on top and two
+        sharp ones underneath. A widget mask is the only thing that actually
+        clips children.
+
+        The region comes from a 1-bit bitmap rather than a `QPainterPath`
+        polygon: polygon flattening made the bottom arc one row shorter than the
+        top, which is still a visible asymmetry. Rasterising the same rounded
+        rect paints the top and bottom identically.
+        """
+        if is_maximized:
+            self.root_frame.clearMask()
+            return
+        width = self.root_frame.width()
+        height = self.root_frame.height()
+        if width <= 0 or height <= 0:
+            return
+        bitmap = QBitmap(width, height)
+        bitmap.fill(Qt.GlobalColor.color0)
+        painter = QPainter(bitmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.setBrush(Qt.GlobalColor.color1)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawRoundedRect(
+            QRect(0, 0, width, height), CORNER_RADIUS, CORNER_RADIUS
+        )
+        painter.end()
+        self.root_frame.setMask(QRegion(bitmap))
 
     def save_persisted_placement(self) -> None:
         """Persist the normal rectangle and last non-minimized state."""

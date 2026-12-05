@@ -38,20 +38,26 @@ class NewProjectDialog(CustomDialog):
 
     ACTION_CREATE_OPEN = "create_open"
 
+    KIND_PRESETS = {
+        "QEAPP native — C/.qen (khuyên dùng)": "qeapp-native",
+        "QEAPP — .qe (khai báo, chạy trên thiết bị)": "qeapp",
+    }
+
     def __init__(self, default_path: str, parent=None):
-        super().__init__("Tạo dự án VXP mới", parent=parent, width=620)
+        super().__init__("Tạo dự án mới", parent=parent, width=620)
         self.selected_action: str | None = None
         self._package_edited_manually = False
-        self._last_auto_package = "com.vxp.ten_project"
+        self._last_auto_package = "org.vqeaf.ten_project"
         self.setMinimumWidth(380)
 
-        intro = QLabel(
-            "Khởi tạo project MRE VXP dọc 240×320 hoặc ngang 320×240 với "
-            "coremre; build ARM và chạy bằng VXPEmu."
+        self.intro_label = QLabel(
+            "Khởi tạo project QEAPP native ABI v2 như examples/terminal-qeapp "
+            "(manifest.json, src/main.c, native/x86_64/app.qen, assets/, packaging/, compiler/, build.py, tests/); "
+            "build .qeapp và chạy máy ảo QEAPP (qeaf-sim)."
         )
-        intro.setObjectName("DialogDescription")
-        intro.setWordWrap(True)
-        self.add_body_widget(intro)
+        self.intro_label.setObjectName("DialogDescription")
+        self.intro_label.setWordWrap(True)
+        self.add_body_widget(self.intro_label)
 
         tech_row = QHBoxLayout()
         tech_row.setSpacing(8)
@@ -69,6 +75,17 @@ class NewProjectDialog(CustomDialog):
         tech_wrap.setLayout(tech_row)
         self.add_body_widget(tech_wrap)
 
+        label_kind = QLabel("Loại dự án")
+        label_kind.setProperty("class", "PropName")
+        self.add_body_widget(label_kind)
+        self.kind_combo = QComboBox()
+        self.kind_combo.addItems(self.KIND_PRESETS.keys())
+        self.kind_combo.setToolTip(
+            "QEAPP: cấu trúc như examples/hello-qeapp, build .qeapp bằng SDK VQEAF và chạy máy ảo QEAPP.\n"
+            "MRE VXP: khung C/coremre cũ, build ARM .vxp và chạy VXPEmu."
+        )
+        self.add_body_widget(self.kind_combo)
+
         label_name = QLabel("Tên dự án")
         label_name.setProperty("class", "PropName")
         self.edit_name = QLineEdit()
@@ -80,14 +97,14 @@ class NewProjectDialog(CustomDialog):
         label_package = QLabel("Package ID (định danh ứng dụng)")
         label_package.setProperty("class", "PropName")
         self.edit_package = QLineEdit(self._last_auto_package)
-        self.edit_package.setPlaceholderText("com.vxp.ten_project")
+        self.edit_package.setPlaceholderText("org.vqeaf.ten_project")
         self.edit_package.setClearButtonEnabled(True)
         self.add_body_widget(label_package)
         self.add_body_widget(self.edit_package)
 
         package_hint = QLabel(
-            "Mặc định giữ tiền tố com.vxp. và tự đổi phần cuối theo tên dự án. "
-            "Bạn vẫn có thể sửa toàn bộ Package ID bằng tay."
+            "QEAPP dùng tiền tố org.vqeaf. (manifest.id); MRE VXP giữ com.vxp. "
+            "Phần cuối tự đổi theo tên dự án; bạn vẫn có thể sửa toàn bộ bằng tay."
         )
         package_hint.setObjectName("DialogHint")
         package_hint.setWordWrap(True)
@@ -115,6 +132,7 @@ class NewProjectDialog(CustomDialog):
 
         ratio_card = QFrame()
         ratio_card.setObjectName("NativeOptionCard")
+        self.ratio_card = ratio_card
         ratio_layout = QVBoxLayout(ratio_card)
         ratio_layout.setContentsMargins(12, 10, 12, 10)
         ratio_layout.setSpacing(7)
@@ -149,6 +167,7 @@ class NewProjectDialog(CustomDialog):
 
         native_box = QFrame()
         native_box.setObjectName("NativeOptionCard")
+        self.native_box = native_box
         native_layout = QVBoxLayout(native_box)
         native_layout.setContentsMargins(12, 10, 12, 10)
         native_layout.setSpacing(4)
@@ -191,10 +210,20 @@ class NewProjectDialog(CustomDialog):
         self.aspect_combo.currentTextChanged.connect(self._aspect_changed)
         self.viewport_width_spin.valueChanged.connect(self._dimension_changed)
         self.viewport_height_spin.valueChanged.connect(self._dimension_changed)
+        self.kind_combo.currentTextChanged.connect(self._kind_changed)
         self.edit_name.returnPressed.connect(self._submit)
         self._aspect_changed(self.aspect_combo.currentText())
+        self._kind_changed(self.kind_combo.currentText())
         self._update_preview()
         self.edit_name.setFocus()
+
+    @property
+    def template_key(self) -> str:
+        return self.KIND_PRESETS.get(self.kind_combo.currentText(), "qeapp")
+
+    @property
+    def is_qeapp(self) -> bool:
+        return self.template_key in {"qeapp", "qeapp-native"}
 
     @property
     def project_name(self) -> str:
@@ -240,14 +269,40 @@ class NewProjectDialog(CustomDialog):
         if selected:
             self.edit_path.setText(selected)
 
-    def _name_changed(self, _text: str = "") -> None:
+    def _kind_changed(self, _text: str = "") -> None:
+        qeapp = self.is_qeapp
+        self.ratio_card.setVisible(not qeapp)
+        self.native_box.setVisible(not qeapp)
+        if qeapp:
+            self.intro_label.setText(
+                "Khởi tạo project QEAPP native ABI v2 như examples/terminal-qeapp "
+                "(src/main.c, native/x86_64/app.qen); build .qeapp và chạy máy ảo QEAPP (qeaf-sim)."
+                if self.template_key == "qeapp-native" else
+                "Khởi tạo project QEAPP khai báo theo cấu trúc examples/hello-qeapp "
+                "(manifest.json, src/main.qe, libs/, assets/, packaging/, compiler/, build.py, tests/). "
+                "Build/validate .qeapp trên host; gói .qe v1 chạy trên thiết bị violet."
+            )
+        else:
+            self.intro_label.setText(
+                "Khởi tạo project MRE VXP dọc 240×320 hoặc ngang 320×240 với "
+                "coremre; build ARM và chạy bằng VXPEmu."
+            )
+        self._name_changed()
+
+    def _auto_package_suggestion(self) -> str:
         suggested = ProjectStore.package_from_project_name(self.project_name or "ten_project")
+        if self.is_qeapp:
+            suggested = "org.vqeaf." + suggested.split(".", 2)[-1]
+        return suggested
+
+    def _name_changed(self, _text: str = "") -> None:
+        suggested = self._auto_package_suggestion()
         current = self.edit_package.text().strip()
         may_follow_name = (
             not self._package_edited_manually
             or not current
             or current == self._last_auto_package
-            or current == "com.vxp."
+            or current in {"com.vxp.", "org.vqeaf."}
         )
         self._last_auto_package = suggested
         if may_follow_name and current != suggested:
@@ -260,8 +315,8 @@ class NewProjectDialog(CustomDialog):
     def _package_changed_manually(self, text: str) -> None:
         value = text.strip()
         # Returning to the brand prefix re-enables automatic suffix generation.
-        self._package_edited_manually = value not in {"", "com.vxp.", self._last_auto_package}
-        if value == "com.vxp.":
+        self._package_edited_manually = value not in {"", "com.vxp.", "org.vqeaf.", self._last_auto_package}
+        if value in {"com.vxp.", "org.vqeaf."}:
             self._name_changed()
         else:
             self._update_preview()
@@ -292,12 +347,20 @@ class NewProjectDialog(CustomDialog):
     def _update_preview(self) -> None:
         name = self.project_name or "Tên dự án"
         base = self.base_directory or "Thư mục lưu"
-        native = "C/C++ coremre" if self.native_enabled else "chỉ tài nguyên"
-        self.preview_path.setText(
-            f"Tạo tại: {Path(base) / name}\n"
-            f"Package: {self.package_name or self._last_auto_package}  •  {native}\n"
-            f"Frame: {self.viewport_width} × {self.viewport_height}  •  {self.aspect_ratio}"
-        )
+        if self.is_qeapp:
+            kind = "QEAPP native (.qen)" if self.template_key == "qeapp-native" else "QEAPP (.qe)"
+            self.preview_path.setText(
+                f"Tạo tại: {Path(base) / name}\n"
+                f"Package: {self.package_name or self._last_auto_package}  •  {kind}\n"
+                f"Build: .qeapp  •  Máy ảo QEAPP (qeaf-sim)"
+            )
+        else:
+            native = "C/C++ coremre" if self.native_enabled else "chỉ tài nguyên"
+            self.preview_path.setText(
+                f"Tạo tại: {Path(base) / name}\n"
+                f"Package: {self.package_name or self._last_auto_package}  •  {native}\n"
+                f"Frame: {self.viewport_width} × {self.viewport_height}  •  {self.aspect_ratio}"
+            )
         self.error_label.hide()
 
     def _submit(self) -> None:

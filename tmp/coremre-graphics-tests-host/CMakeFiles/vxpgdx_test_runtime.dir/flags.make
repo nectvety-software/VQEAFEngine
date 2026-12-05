@@ -6,5 +6,5 @@ CXX_DEFINES =
 
 CXX_INCLUDES = @CMakeFiles\vxpgdx_test_runtime.dir\includes_CXX.rsp
 
-CXX_FLAGS = -Wall -Wextra
+CXX_FLAGS = -O3 -DNDEBUG -Wall -Wextra
 
