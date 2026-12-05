@@ -1,8 +1,14 @@
 # VQEAFEngine for AI agents
 
 Bộ này mô tả cách agent làm việc với **VQEAFEngine** và QEAF/QEAPP, không phải
-VXPEngine/MRE. Runtime là `.qeapp` native (ABI v6) trên QEAF OS/Máy ảo VQEAF;
-engine/core/SDK/API có bản Rust trong `rust/`.
+VXPEngine/MRE. Runtime là `.qeapp` native (ABI v6) trên QEAF OS/Máy ảo VQEAF.
+Engine/SDK/API là Python + C/C++17; cây Rust đã được xoá (03/12/2026).
+
+> **Đọc `agents/README.md` TRƯỚC khi commit hoặc push.**
+> VQEAFEngine và VXPEngine là hai dự án khác nhau, nhưng `.git/config` của repo
+> này vẫn trỏ `origin` về `VXPEngine.git` — cấu hình sai còn sót lại. Ngày
+> 05/12/2026 một agent đã push code VQEAFEngine vào repo VXPEngine vì tin vào
+> `git remote -v`. Chi tiết: `agents/INCIDENT-2026-12-05-wrong-remote.md`.
 
 - Agent hỗ trợ Skills: dùng `skills/qeafengine-agent/` và gọi
   `$qeafengine-agent`.
@@ -15,7 +21,7 @@ engine/core/SDK/API có bản Rust trong `rust/`.
 
 | Việc cần làm | Tài liệu |
 |---|---|
-| Hiểu kiến trúc Rust | `rust/README.md` |
+| **Commit / push / tạo remote** | `agents/README.md` + `agents/check-repo-identity.ps1` |
 | Chạy/kiểm tra gói `.qeapp` | `references/workflows.md` |
 | Tạo dự án QEAPP native | `references/create-project.md` |
 | Cấu trúc dự án và quyền sở hữu file | `references/project-layout.md` |
@@ -34,3 +40,5 @@ engine/core/SDK/API có bản Rust trong `rust/`.
    phải font IDE và không phải đường dẫn `.ttf`. Ba nơi phải khớp: catalog,
    `Family::ALL` (Rust core), `KNOWN_FONTS` (SDK Rust + SDK Python đã patch).
 6. Không tuyên bố PASS nếu chưa chạy gói thật và có log/BMP/hash tương ứng.
+7. **Không push khi `origin` trỏ `VXPEngine`.** Remote không phải nguồn sự thật
+   về danh tính dự án.
