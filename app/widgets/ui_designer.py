@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from .custom_dialog import ConfirmDialog, NoticeDialog, TextInputDialog
 from .icons import icon
 from .ui_design_model import (
+    BLOCKS,
     COMPONENT_TYPES,
     DEFAULT_HEIGHT,
     DEFAULT_WIDTH,
@@ -47,10 +48,14 @@ from .ui_design_model import (
     SCREEN_MIN_HEIGHT,
     SCREEN_MIN_WIDTH,
     active_screen,
+    apply_button_size,
     apply_font_to_manifest,
+    block_order,
+    build_block,
     clamp_component,
     clone_screen,
     design_font,
+    insert_block,
     load_design,
     new_component,
     normalise_design,
@@ -63,7 +68,17 @@ from .ui_design_model import (
     unique_component_name,
     write_export,
 )
+from .ui_design_tokens import (
+    BUTTON_SIZE_ORDER,
+    DEFAULT_PALETTE,
+    PALETTE_ORDER,
+    PALETTES,
+    apply_palette as palette_apply,
+    button_metrics,
+    palette as palette_colours,
+)
 from .ui_designer_canvas import ColorButton, DesignCanvas, PaletteItem
+
 
 
 def _font_choices() -> tuple[tuple[str, str], ...]:
@@ -359,6 +374,34 @@ class UIDesignerPanel(QWidget):
         palette_scroll.setWidget(palette_content)
         layout.addWidget(palette_scroll, 0)
 
+        blocks_heading = QLabel("THƯ VIỆN KHỐI")
+        blocks_heading.setObjectName("DesignerSection")
+        layout.addWidget(blocks_heading)
+
+        self.block_list = QListWidget()
+        self.block_list.setObjectName("DesignerBlockList")
+        self.block_list.setFixedHeight(132)
+        self.block_list.setAlternatingRowColors(False)
+        for block_id in block_order():
+            spec = BLOCKS[block_id]
+            item = QListWidgetItem(spec["label"])
+            item.setIcon(icon(str(spec["icon"])))
+            # The summary doubles as the tooltip: the list is too narrow to
+            # show it inline, and a block is only worth inserting if the
+            # designer knows what it expands to.
+            item.setToolTip("%s\n%s" % (spec["summary"],
+                                        "%d thành phần" % len(build_block(block_id))))
+            item.setData(Qt.ItemDataRole.UserRole, block_id)
+            self.block_list.addItem(item)
+        self.block_list.itemDoubleClicked.connect(
+            lambda _item: self._insert_selected_block())
+        layout.addWidget(self.block_list, 0)
+
+        insert_block_button = QPushButton("Chèn khối vào màn hình")
+        insert_block_button.setObjectName("DesignerInsertBlock")
+        insert_block_button.clicked.connect(self._insert_selected_block)
+        layout.addWidget(insert_block_button, 0)
+
         hint = QLabel("Kéo thành phần vào màn hình.\nGiữ Shift khi kéo cạnh để giữ tỉ lệ.")
         hint.setObjectName("DesignerHint")
         hint.setWordWrap(True)
@@ -502,6 +545,21 @@ class UIDesignerPanel(QWidget):
         self.screen_bg = ColorButton("#F8FAFD")
         self.screen_bg.colorChanged.connect(self._on_screen_background)
         layout.addWidget(self._labeled_row("Nền", self.screen_bg))
+
+        # Palette presets: pixel-measured backgrounds and accents. Applying one
+        # repaints every component that already owns a colour field, so a
+        # screen can be rethemed without touching it component by component.
+        self.palette_combo = QComboBox()
+        for palette_key, palette_label in ((key, PALETTES[key]["label"]) for key in PALETTE_ORDER):
+            self.palette_combo.addItem(palette_label, palette_key)
+        self.palette_combo.setToolTip(
+            "Bảng màu lấy số đo từ bộ ảnh tham chiếu. Áp dụng sẽ đổi nền màn hình "
+            "và tô lại mọi thành phần đang có trường màu."
+        )
+        self.palette_combo.activated.connect(
+            lambda _index: self._apply_palette(self.palette_combo.currentData()))
+        layout.addWidget(self._labeled_row("Bảng màu", self.palette_combo))
+
         self.screen_info = QLabel("")
         self.screen_info.setObjectName("DesignerMuted")
         self.screen_info.setWordWrap(True)
@@ -533,6 +591,41 @@ class UIDesignerPanel(QWidget):
         self.visible_check.toggled.connect(lambda value: self._update_component("visible", bool(value)))
         component_layout.addWidget(self.visible_check)
 
+        # Size ladder for buttons. A rung drives height, radius and label size
+        # together so every "lg" button in a design is identical; "custom"
+        # keeps hand-dragged geometry and is what older designs load as.
+        self.size_combo = QComboBox()
+        for size_key in BUTTON_SIZE_ORDER:
+            metrics = button_metrics(size_key)
+            self.size_combo.addItem(
+                f"{size_key.upper()} · {metrics['h']} px", size_key)
+        self.size_combo.addItem("Tự do", "custom")
+        self.size_combo.currentIndexChanged.connect(
+            lambda _index: self._on_button_size_changed(self.size_combo.currentData()))
+        self._field_rows["size"] = self._labeled_row("Cỡ nút", self.size_combo)
+        component_layout.addWidget(self._field_rows["size"])
+
+        # A thumbnail is synthesised from two colours plus a pattern, because
+        # the native ABI has no image decoder.
+        self.image_style_combo = QComboBox()
+        for style_key, style_label in (("fade", "Chuyển sắc ngang"),
+                                       ("vertical", "Chuyển sắc dọc"),
+                                       ("stripes", "Sọc chéo"),
+                                       ("dots", "Chấm lưới")):
+            self.image_style_combo.addItem(style_label, style_key)
+        self.image_style_combo.currentIndexChanged.connect(
+            lambda _index: self._update_component("image_style", self.image_style_combo.currentData()))
+        self._field_rows["image_style"] = self._labeled_row("Kiểu ảnh", self.image_style_combo)
+        component_layout.addWidget(self._field_rows["image_style"])
+
+        self.layout_combo = QComboBox()
+        self.layout_combo.addItem("Chỉ biểu tượng", "compact")
+        self.layout_combo.addItem("Kèm nhãn", "labelled")
+        self.layout_combo.currentIndexChanged.connect(
+            lambda _index: self._update_component("layout", self.layout_combo.currentData()))
+        self._field_rows["layout"] = self._labeled_row("Bố cục", self.layout_combo)
+        component_layout.addWidget(self._field_rows["layout"])
+
         geometry = QWidget()
         geometry_layout = QGridLayout(geometry)
         geometry_layout.setContentsMargins(0, 0, 0, 0)
@@ -558,6 +651,7 @@ class UIDesignerPanel(QWidget):
         self._add_color_field(component_layout, "fg", "Chữ", "fg")
         self._add_color_field(component_layout, "color", "Màu nhấn", "color")
         self._add_text_field(component_layout, "badge", "Biểu tượng", "badge")
+        self._add_text_field(component_layout, "items", "Icon (a|b|c)", "items")
         self._badge_color = ColorButton("#007AFF")
         self._field_rows["badge_color"] = self._labeled_row("Màu icon", self._badge_color)
         component_layout.addWidget(self._field_rows["badge_color"])
@@ -600,10 +694,23 @@ class UIDesignerPanel(QWidget):
         self.divider_check.toggled.connect(lambda value: self._update_component("divider", bool(value)))
         self._field_rows["divider"] = self.divider_check
         component_layout.addWidget(self.divider_check)
-        self.island_check = QCheckBox("Dynamic Island")
-        self.island_check.toggled.connect(lambda value: self._update_component("island", bool(value)))
-        self._field_rows["island"] = self.island_check
-        component_layout.addWidget(self.island_check)
+        # Status bar glyphs, mirroring `status_bar()` in the OS launcher. The
+        # old `island` toggle drew a Dynamic Island, which the device has no
+        # concept of; these three are what the ROM actually varies.
+        self.wifi_check = QCheckBox("Wi-Fi")
+        self.wifi_check.toggled.connect(lambda value: self._update_component("wifi", bool(value)))
+        self._field_rows["wifi"] = self.wifi_check
+        component_layout.addWidget(self.wifi_check)
+        self.charging_check = QCheckBox("Đang sạc")
+        self.charging_check.toggled.connect(lambda value: self._update_component("charging", bool(value)))
+        self._field_rows["charging"] = self.charging_check
+        component_layout.addWidget(self.charging_check)
+        self.signals_spin = QSpinBox()
+        self.signals_spin.setRange(0, 4)
+        self.signals_spin.setSuffix(" vạch")
+        self.signals_spin.valueChanged.connect(lambda value: self._update_component("signals", int(value)))
+        self._field_rows["signals"] = self._labeled_row("Sóng", self.signals_spin)
+        component_layout.addWidget(self._field_rows["signals"])
         self.value_spin = QSpinBox()
         self.value_spin.setRange(0, 100)
         self.value_spin.setSuffix(" %")
@@ -781,6 +888,14 @@ class UIDesignerPanel(QWidget):
         self.screen_name_edit.setText(str(screen.get("name", "")))
         self.screen_title_edit.setText(str(screen.get("title", "")))
         self.screen_bg.set_value(str(screen.get("background", "#F8FAFD")))
+        # Show which palette owns this background, so the picker is not a
+        # blind button: it reads back the preset that matches the colour.
+        matched = next((key for key, entry in PALETTES.items()
+                        if entry["bg"].upper() == str(screen.get("background", "")).upper()), "")
+        if matched:
+            index = self.palette_combo.findData(matched)
+            self.palette_combo.setCurrentIndex(max(0, index))
+
         width = int(screen.get("width", DEFAULT_WIDTH))
         height = int(screen.get("height", DEFAULT_HEIGHT))
         self.screen_info.setText(f"{width} × {height} px  •  tỉ lệ {ratio_label(width, height)}  •  xuất vào canvas 720×1560")
@@ -813,6 +928,7 @@ class UIDesignerPanel(QWidget):
             self._fg_color.set_value(str(component.get("fg") or "#FFFFFF"))
             self._color_color.set_value(str(component.get("color") or "#0B57D0"))
             self._badge_edit.setText(str(component.get("badge", "")))
+            self._items_edit.setText(str(component.get("items", "")))
             self._badge_color.set_value(str(component.get("badge_color") or "#007AFF"))
             self.font_size_spin.setValue(int(component.get("font_size", 20)))
             self.bold_check.setChecked(bool(component.get("bold")))
@@ -821,7 +937,9 @@ class UIDesignerPanel(QWidget):
             self.toggle_check.setChecked(bool(component.get("toggle")))
             self.chevron_check.setChecked(bool(component.get("chevron")))
             self.divider_check.setChecked(bool(component.get("divider")))
-            self.island_check.setChecked(bool(component.get("island", True)))
+            self.wifi_check.setChecked(bool(component.get("wifi", True)))
+            self.charging_check.setChecked(bool(component.get("charging", False)))
+            self.signals_spin.setValue(int(component.get("signals", 4)))
             if kind == "TabBar":
                 tab_count = len([part for part in str(component.get("text", "")).split("|") if part.strip()][:5])
                 self.value_spin.setRange(0, max(0, tab_count - 1))
@@ -832,6 +950,12 @@ class UIDesignerPanel(QWidget):
             self.elevation_spin.setValue(int(component.get("elevation", 1)))
             align_index = self.align_combo.findData(str(component.get("align", "left")))
             self.align_combo.setCurrentIndex(max(0, align_index))
+            size_index = self.size_combo.findData(str(component.get("size") or "custom"))
+            self.size_combo.setCurrentIndex(max(0, size_index))
+            style_index = self.image_style_combo.findData(str(component.get("image_style") or "fade"))
+            self.image_style_combo.setCurrentIndex(max(0, style_index))
+            layout_index = self.layout_combo.findData(str(component.get("layout") or "compact"))
+            self.layout_combo.setCurrentIndex(max(0, layout_index))
             self._apply_field_visibility(kind)
         self._updating = False
 
@@ -850,32 +974,37 @@ class UIDesignerPanel(QWidget):
 
     def _apply_field_visibility(self, kind: str) -> None:
         visible = {
-            "text": {"AppBar", "Label", "Button", "TextBox", "CheckBox", "Image",
-                     "StatusBar", "NavigationBar", "SearchBar", "SectionHeader",
-                     "ListRow", "TabBar"},
-            "subtitle": {"AppBar", "StatusBar", "NavigationBar", "ListRow"},
+            "text": {"AppBar", "ActionBar", "Label", "Button", "TextBox", "CheckBox", "Image",
+                     "NavigationBar", "SearchBar", "SectionHeader",
+                     "ListRow", "TabBar", "CartButton"},
+            "subtitle": {"AppBar", "NavigationBar", "ListRow"},
             "badge": {"NavigationBar", "ListRow"},
             "badge_color": {"ListRow"},
-            "bg": {"AppBar", "Button", "TextBox", "Card", "Slider", "Divider", "Progress", "Image",
-                   "StatusBar", "NavigationBar", "SearchBar", "ListRow", "TabBar",
+            "items": {"ActionBar"},
+            "bg": {"AppBar", "ActionBar", "Button", "TextBox", "Card", "Slider", "Divider",
+                   "Progress", "Image", "CartButton",
+                   "NavigationBar", "SearchBar", "ListRow", "TabBar",
                    "HomeIndicator"},
-            "fg": {"AppBar", "Button", "TextBox", "StatusBar", "NavigationBar",
-                   "SearchBar", "ListRow", "TabBar"},
+            "fg": {"AppBar", "ActionBar", "Button", "TextBox", "NavigationBar",
+                   "SearchBar", "ListRow", "TabBar", "CartButton"},
             "color": {"Label", "CheckBox", "Slider", "Progress", "Image", "NavigationBar",
                       "SectionHeader", "ListRow", "TabBar"},
-            "font_size": {"Label", "Image", "StatusBar", "NavigationBar", "SearchBar",
-                          "SectionHeader", "ListRow", "TabBar"},
-            "bold": {"Label", "NavigationBar", "SectionHeader"},
+            "font_size": {"Label", "Image", "NavigationBar", "SearchBar",
+                          "SectionHeader", "ListRow", "TabBar", "ActionBar", "CartButton"},
+            "bold": {"Label", "NavigationBar", "SectionHeader", "ActionBar"},
             "align": {"Label"},
             "checked": {"CheckBox", "Switch", "ListRow"},
             "filled": {"Button"},
             "toggle": {"ListRow"},
             "chevron": {"ListRow"},
             "divider": {"ListRow"},
-            "island": {"StatusBar"},
-            "value": {"Slider", "Progress", "TabBar", "StatusBar"},
-            "radius": {"Card", "SearchBar", "ListRow", "HomeIndicator"},
+            "value": {"Slider", "Progress", "TabBar", "CartButton"},
+            "radius": {"Card", "SearchBar", "ListRow", "HomeIndicator", "Button",
+                       "CartButton", "Image"},
             "elevation": {"Card"},
+            "size": {"Button"},
+            "image_style": {"Image"},
+            "layout": {"CartButton"},
         }
         self.value_spin.setSuffix(" mục" if kind == "TabBar" else " %")
         for key, row in self._field_rows.items():
@@ -996,6 +1125,35 @@ class UIDesignerPanel(QWidget):
         self._record_before(before)
         self._refresh_all()
         self.canvas.setFocus()
+
+    def _on_button_size_changed(self, size_key: Any) -> None:
+        """Snap the selected Button onto a size-ladder rung."""
+        if self._updating:
+            return
+        component = self._selected_component()
+        if component is None or str(component.get("type")) != "Button":
+            return
+        key = str(size_key or "custom")
+        if component.get("size") == key:
+            return
+        before = self._snapshot_before()
+        apply_button_size(component, key)
+        clamp_component(component, self._current_screen())
+        self._record_before(before)
+        self.canvas.update()
+        self._refresh_inspector()
+
+    def _apply_palette(self, palette_key: Any) -> None:
+        """Repaint the current screen from a measured palette."""
+        key = str(palette_key or DEFAULT_PALETTE)
+        screen = self._current_screen()
+        before = self._snapshot_before()
+        changed = palette_apply(screen, key)
+        if changed == 0 and screen.get("background") == palette_colours(key)["bg"]:
+            return
+        self._record_before(before)
+        self._refresh_all()
+        self.status_label.setText(f"Bảng màu: {palette_colours(key)['label']}")
 
     def _update_component(self, key: str, value: Any) -> None:
         if self._updating:
@@ -1130,6 +1288,39 @@ class UIDesignerPanel(QWidget):
         self._record_before(before)
         self._refresh_all()
 
+    def _insert_selected_block(self) -> None:
+        """Insert the block chosen in the library list into the current screen.
+
+        Origin is ``(0, bottom of existing content + gap)`` rather than the
+        cursor: a block is a whole section, and stacking it below what is
+        already there is the only placement that does not silently overlap
+        existing components. The user can drag it afterwards.
+        """
+        item = self.block_list.currentItem()
+        if item is None:
+            NoticeDialog(
+                "Chưa chọn khối",
+                "Chọn một khối trong danh sách THƯ VIỆN KHỐI trước.",
+                self,
+                warning=True,
+            ).exec()
+            return
+        block_id = str(item.data(Qt.ItemDataRole.UserRole) or "")
+        if block_id not in BLOCKS:
+            return
+        screen = self._current_screen()
+        before = self._snapshot_before()
+        used = [int(component.get("y", 0)) + int(component.get("h", 0))
+                for component in screen.get("components", [])]
+        origin_y = (max(used) + 16) if used else 0
+        inserted = insert_block(screen, block_id, (0, origin_y))
+        if not inserted:
+            return
+        self._selected = str(inserted[0].get("name") or "")
+        self._record_before(before)
+        self._refresh_all()
+        self._fit_canvas()
+
     def _insert_mobile_sample(self) -> None:
         screen = self._current_screen()
         if screen.get("components"):
@@ -1146,11 +1337,10 @@ class UIDesignerPanel(QWidget):
         screen["background"] = "#F2F2F7"
         screen["components"] = []
         specs = (
-            ("StatusBar", 0, 0, 360, 28, {"text": "9:41", "subtitle": "5G"}),
-            ("NavigationBar", 0, 28, 360, 52, {"text": "Settings", "subtitle": "Back", "badge": "Edit"}),
-            ("SearchBar", 16, 92, 328, 38, {"text": "Search"}),
-            ("SectionHeader", 20, 140, 320, 22, {"text": "GENERAL"}),
-            ("ListRow", 16, 168, 328, 56, {"text": "Wi-Fi", "subtitle": "HomeNet", "badge": "W", "badge_color": "#007AFF"}),
+            ("NavigationBar", 0, 24, 360, 52, {"text": "Settings", "subtitle": "Back", "badge": "Edit"}),
+            ("SearchBar", 16, 88, 328, 38, {"text": "Search"}),
+            ("SectionHeader", 20, 136, 320, 22, {"text": "GENERAL"}),
+            ("ListRow", 16, 164, 328, 56, {"text": "Wi-Fi", "subtitle": "HomeNet", "badge": "W", "badge_color": "#007AFF"}),
             ("ListRow", 16, 224, 328, 56, {"text": "Bluetooth", "subtitle": "On", "badge": "B", "badge_color": "#5856D6", "toggle": True, "checked": True, "chevron": False}),
             ("ListRow", 16, 280, 328, 56, {"text": "Cellular", "subtitle": "Off", "badge": "C", "badge_color": "#34C759", "toggle": True, "checked": False, "chevron": False}),
             ("SectionHeader", 20, 356, 320, 22, {"text": "APPEARANCE"}),

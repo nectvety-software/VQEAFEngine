@@ -124,8 +124,50 @@ if errorlevel 1 goto :failed
 echo [TEST] test_vqea.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_vqea.py"
 if errorlevel 1 goto :failed
+echo [TEST] test_sdk.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_sdk.py"
+if errorlevel 1 goto :failed
 echo [TEST] test_ui_design.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_ui_design.py"
+if errorlevel 1 goto :failed
+echo [TEST] test_net.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_net.py"
+if errorlevel 1 goto :failed
+echo [TEST] test_label_fit.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_label_fit.py"
+if errorlevel 1 goto :failed
+echo [TEST] test_game.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_game.py"
+if errorlevel 1 goto :failed
+echo [TEST] test_game3d.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_game3d.py"
+if errorlevel 1 goto :failed
+echo [TEST] test_sim_arena_bound.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_sim_arena_bound.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/game3d-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\game3d-qeapp-native\tests\test_demo.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/gamepad-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\gamepad-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/gamepad-landscape-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\gamepad-landscape-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/codeeditor-qeapp
+"%VENV_PY%" "%ROOT_DIR%examples\codeeditor-qeapp\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/terminal-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\terminal-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] template_qeapp_native
+"%VENV_PY%" "%ROOT_DIR%template_qeapp_native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] template_qeapp_rust
+"%VENV_PY%" "%ROOT_DIR%template_qeapp_rust\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] test_project_create.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_project_create.py"
 if errorlevel 1 goto :failed
 goto :task_done
 

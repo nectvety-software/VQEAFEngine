@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="VQEAFEngine"
+           Language="1066"
+           Codepage="1252"
+           Version="1.0.0"
+           Manufacturer="Qeafivels"
+           UpgradeCode="07F07CA9-61EE-453C-8CE9-6C5EFB305E34">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
+             SummaryCodepage="1252" Description="VQEAFEngine IDE and VQEAF QEAPP SDK" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of VQEAFEngine is already installed."
+                  AllowSameVersionUpgrades="yes"
+                  Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Property Id="ARPPRODUCTICON" Value="VQEAFEngineIcon" />
+    <Icon Id="VQEAFEngineIcon" SourceFile="$(var.ProjectRoot)\product\vqeafengine\assets\ic_vqeafengine.ico" />
+    <UIRef Id="VQEAFEngineWizard" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="VQEAFEngine" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="VQEAFEngine" />
+      </Directory>
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="ApplicationShortcuts" Guid="CDF7E4FF-36E5-46D4-8BB4-BB1F800CEADC">
+        <Shortcut Id="StartMenuShortcut" Directory="ApplicationProgramsFolder"
+                  Name="VQEAFEngine" WorkingDirectory="INSTALLFOLDER"
+                  Target="[INSTALLFOLDER]VQEAFEngine.exe" Icon="VQEAFEngineIcon" />
+        <Shortcut Id="DesktopShortcut" Directory="DesktopFolder"
+                  Name="VQEAFEngine" WorkingDirectory="INSTALLFOLDER"
+                  Target="[INSTALLFOLDER]VQEAFEngine.exe" Icon="VQEAFEngineIcon" />
+        <RemoveFolder Id="RemoveApplicationProgramsFolder" Directory="ApplicationProgramsFolder"
+                      On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\VQEAFEngine\Installer"
+                       Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Complete" Title="VQEAFEngine" Level="1" Display="expand">
+      <ComponentGroupRef Id="VQEAFEngineFiles" />
+      <ComponentRef Id="ApplicationShortcuts" />
+    </Feature>
+  </Product>
+</Wix>

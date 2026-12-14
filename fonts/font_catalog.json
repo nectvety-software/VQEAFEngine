@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "default": "google-sans-flex",
+  "note": "Nguồn sự thật duy nhất cho font dùng trong ứng dụng QEAPP. IDE (app/font_manager.py), Rust core (qeaf_core::font::Family) và tài liệu đều tham chiếu file này. Đổi id là thay đổi phá vỡ tương thích: đừng đổi.",
+  "families": [
+    {
+      "id": "google-sans-flex",
+      "label": "Google Sans Flex",
+      "folder": "Google_Sans_Flex",
+      "regular": "Google_Sans_Flex/static/GoogleSansFlex_36pt-Regular.ttf",
+      "semibold": "Google_Sans_Flex/static/GoogleSansFlex_36pt-SemiBold.ttf",
+      "bold": "Google_Sans_Flex/static/GoogleSansFlex_36pt-Bold.ttf",
+      "license": "Google_Sans_Flex/OFL.txt",
+      "use": "Mặc định. Bám Material 3, đọc tốt ở 16-64 px, phù hợp mọi màn hình.",
+      "roles": ["body", "title", "appbar", "button"]
+    },
+    {
+      "id": "roboto",
+      "label": "Roboto",
+      "folder": "Roboto",
+      "regular": "Roboto/static/Roboto-Regular.ttf",
+      "semibold": "Roboto/static/Roboto-SemiBold.ttf",
+      "bold": "Roboto/static/Roboto-Bold.ttf",
+      "license": "Roboto/OFL.txt",
+      "use": "Trung tính, mật độ chữ dày. Tốt cho danh sách và bảng dữ liệu.",
+      "roles": ["body", "list", "caption"]
+    },
+    {
+      "id": "ubuntu",
+      "label": "Ubuntu",
+      "folder": "Ubuntu",
+      "regular": "Ubuntu/Ubuntu-Regular.ttf",
+      "semibold": "Ubuntu/Ubuntu-Bold.ttf",
+      "bold": "Ubuntu/Ubuntu-Bold.ttf",
+      "license": "Ubuntu/UFL.txt",
+      "use": "Font mặc định cũ của engine, giữ để tương thích gói đã phát hành.",
+      "roles": ["body", "title"],
+      "note": "Không có face SemiBold riêng; semibold dùng Bold."
+    },
+    {
+      "id": "kanit",
+      "label": "Kanit",
+      "folder": "Kanit",
+      "regular": "Kanit/Kanit-Regular.ttf",
+      "semibold": "Kanit/Kanit-SemiBold.ttf",
+      "bold": "Kanit/Kanit-Bold.ttf",
+      "license": "Kanit/OFL.txt",
+      "use": "Hình học, đậm chất Thái. Hợp tiêu đề và nhãn nút.",
+      "roles": ["title", "button", "badge"]
+    },
+    {
+      "id": "prompt",
+      "label": "Prompt",
+      "folder": "Prompt",
+      "regular": "Prompt/Prompt-Regular.ttf",
+      "semibold": "Prompt/Prompt-SemiBold.ttf",
+      "bold": "Prompt/Prompt-Bold.ttf",
+      "license": "Prompt/OFL.txt",
+      "use": "Nét đều, thoáng. Hợp nội dung dài và phụ đề.",
+      "roles": ["body", "subtitle", "caption"]
+    },
+    {
+      "id": "bitcount-single",
+      "label": "Bitcount Single",
+      "folder": "Bitcount_Single",
+      "regular": "Bitcount_Single/static/BitcountSingle-Regular.ttf",
+      "semibold": "Bitcount_Single/static/BitcountSingle-SemiBold.ttf",
+      "bold": "Bitcount_Single/static/BitcountSingle-Bold.ttf",
+      "license": "Bitcount_Single/OFL.txt",
+      "use": "Hiển thị đặc biệt, dạng chấm. Chỉ dùng cho tiêu đề/trang trí, không dùng cho toàn bộ giao diện.",
+      "roles": ["display"],
+      "note": "Mật độ chấm cao; dưới 20 px rất khó đọc."
+    }
+  ]
+}

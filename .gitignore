@@ -38,6 +38,10 @@ signing/
 
 # Build artifacts & binaries — không push (vượt giới hạn 100MB/file của GitHub)
 dist-installer/
+/dist-*/
+/tmp/
+/stagetest/
+/reports/*.log
 *.msi
 *.wixpdb
 *.exe
@@ -46,3 +50,15 @@ _archive/installer-debug-*/
 # Compiled native module (qenlink output). The SDK rebuilds it from src/*.c on
 # every `qeaf build`, so a committed copy would only ever go stale.
 *.qen
+# ...except the 64-byte scaffold stubs: `qeaf create` copies a template tree
+# before it writes a module, so these are template data, not build output.
+!sdk/templates/*/native/*/app.qen
+
+# SDK toolchain and Rust build output. Zig is ~321 MB of build input, not source:
+# `qeaf toolchain install` fetches the pinned release into
+# %LOCALAPPDATA%\VQEAFEngine\toolchain, and build_release.ps1 stages it from
+# there. A toolchain checked in here would dwarf the repo and break clones.
+sdk/toolchain/
+sdk/rust/target/
+# Rust workspace for the desktop tools (crates/*). Not the no_std SDK above.
+/target/

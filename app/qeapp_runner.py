@@ -48,6 +48,7 @@ class QeappRunner(QObject):
         self.last_error = ""
         self._project: Path | None = None
         self._post_action = ""
+        self._target: str | None = None
         self._vqea_output: Path | None = None
         self._proc = QProcess(self)
         self._sim = QProcess(self)
@@ -88,7 +89,8 @@ class QeappRunner(QObject):
         if cli is None:
             self._fail_early(
                 "[QEAPP] Không tìm thấy SDK VQEAF (sdk/cli/qeaf.py). "
-                "Đặt biến môi trường VQEAF_SDK tới tệp qeaf.py hoặc cài SDK tại D:\\QEAFIVELS-Os."
+                "SDK nằm trong kho mã tại sdk/cli/qeaf.py; nếu chạy bản đóng gói, "
+                "hãy cài lại VQEAFEngine hoặc đặt biến môi trường VQEAF_SDK."
             )
         return cli
 
@@ -120,10 +122,12 @@ class QeappRunner(QObject):
         self._proc.start()
         self._emit_running()
 
-    def build_qeapp(self, project_path: str, config: str = "all", post_action: str = "") -> bool:
+    def build_qeapp(self, project_path: str, config: str = "all",
+                    post_action: str = "", target: str | None = None) -> bool:
         self.last_error = ""
         if self.is_running:
             return self._fail_early("[QEAPP] Một tác vụ build/run khác đang chạy.")
+        self._target = None
         root = Path(project_path).resolve()
         if qeapp_sdk.read_manifest(root) is None:
             return self._fail_early(f"[QEAPP] {root} không phải dự án QEAPP (thiếu manifest.json format=qeapp).")
@@ -132,8 +136,13 @@ class QeappRunner(QObject):
             return False
         self._project = root
         self._post_action = post_action
-        self.started.emit(f"Build .qeapp ({config})")
-        self._start_proc(qeapp_sdk.sdk_python(), [str(cli), "build", str(root), "--config", config],
+        self._target = "arm64" if target == "aarch64" else target
+        suffix = "" if not target else f", {self._target}"
+        self.started.emit(f"Build .qeapp ({config}{suffix})")
+        args = [str(cli), "build", str(root), "--config", config]
+        if target:
+            args += ["--target", target]
+        self._start_proc(qeapp_sdk.sdk_python(), args,
                          root, cli, "Build .qeapp (SDK VQEAF)")
         return True
 
@@ -142,6 +151,7 @@ class QeappRunner(QObject):
         self.last_error = ""
         if self.is_running:
             return self._fail_early("[VQEA] Một tác vụ build/run khác đang chạy.")
+        self._target = None
         root = Path(project_path).resolve()
         if qeapp_sdk.read_manifest(root) is None:
             return self._fail_early(f"[VQEA] {root} không phải dự án QEAPP (thiếu manifest.json).")
@@ -182,7 +192,8 @@ class QeappRunner(QObject):
                 "Gói .qe v1 chạy trên thiết bị violet — dùng Build/Validate cho dự án này, "
                 "hoặc tạo dự án 'QEAPP native' để chạy máy ảo trên host."
             )
-        return self.build_qeapp(project_path, config="release", post_action="run")
+        return self.build_qeapp(project_path, config="release", post_action="run",
+                                target="x86_64")
 
     def validate_qeapp(self, project_path: str) -> bool:
         root = Path(project_path).resolve()
@@ -244,7 +255,9 @@ class QeappRunner(QObject):
         success = code == 0 and status == QProcess.ExitStatus.NormalExit
         root = self._project
         post = self._post_action
+        target = self._target
         self._post_action = ""
+        self._target = None
         if not success and post == "vqea":
             self._vqea_output = None
         if success and post == "vqea" and self._vqea_output is not None:
@@ -259,7 +272,7 @@ class QeappRunner(QObject):
             self._emit_running()
             return
         if success and root is not None:
-            package = qeapp_sdk.package_path(root, "release")
+            package = qeapp_sdk.package_path(root, "release", target=target)
             if package.is_file():
                 self.artifact_found.emit(str(package))
             if post == "run":
@@ -307,6 +320,7 @@ class QeappRunner(QObject):
 
     def _on_proc_error(self, error) -> None:
         if error == QProcess.ProcessError.FailedToStart:
+            self._target = None
             self.last_error = "[QEAPP] Không khởi động được tiến trình build (thiếu Python/SDK?)."
             self.finished.emit(1, False)
             self._emit_running()

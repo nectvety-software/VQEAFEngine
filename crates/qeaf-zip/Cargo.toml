@@ -1,0 +1,9 @@
+[package]
+name = "qeaf-zip"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+description = "Minimal deterministic ZIP reader/writer for QEAF packages"
+license = "MIT"
+
+[dependencies]

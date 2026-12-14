@@ -15,6 +15,32 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .ui_design_tokens import (
+    ACTION_BAR_HEIGHT,
+    ACTION_BAR_PAD_X,
+    BUTTON_SIZE_ORDER,
+    DEFAULT_BUTTON_SIZE,
+    RADIUS_2XL,
+    RADIUS_LG,
+    RADIUS_MD,
+    SCREEN_MARGIN,
+    SPACE_2XS,
+    SPACE_2XL,
+    SPACE_LG,
+    SPACE_MD,
+    SPACE_SM,
+    SPACE_XS,
+    STATUS_BAR_HEIGHT,
+    TYPE_BODY,
+    TYPE_CAPTION,
+    TYPE_FOOTNOTE,
+    TYPE_SUBHEAD,
+    TYPE_TITLE,
+    action_bar_metrics,
+    button_metrics,
+    button_size_for_height,
+)
+
 DESIGN_FORMAT = "vqeaf-ui-design"
 DESIGN_VERSION = 1
 DESIGN_RELATIVE = Path("design") / "ui.json"
@@ -89,14 +115,21 @@ def apply_font_to_manifest(project_root: str | Path, font_id: str) -> bool:
     return True
 
 MOBILE_COMPONENT_TYPES = (
-    "StatusBar",
     "NavigationBar",
+    "ActionBar",
     "SearchBar",
     "SectionHeader",
     "ListRow",
+    "CartButton",
     "TabBar",
     "HomeIndicator",
 )
+
+# Thumbnail patterns the generator can synthesise (see Image generation).
+IMAGE_STYLES = ("fade", "stripes", "vertical", "dots")
+
+# Cart button arrangements: icon-only pill, or pill plus caption.
+CART_LAYOUTS = ("compact", "labelled")
 
 _LEGACY_PREFIX = "i" + "OS"
 LEGACY_COMPONENT_TYPES = {f"{_LEGACY_PREFIX}{kind}": kind for kind in MOBILE_COMPONENT_TYPES}
@@ -115,16 +148,6 @@ def strip_legacy_component_title(value: Any) -> str:
 
 COMPONENT_TYPES: dict[str, dict[str, Any]] = {
     # Mobile-style building blocks modelled after the Homo-OS application UI.
-    "StatusBar": {
-        "label": "Status Bar",
-        "icon": "fa5s.signal",
-        "defaults": {
-            "x": 0, "y": 0, "w": 360, "h": 28,
-            "text": "9:41", "subtitle": "5G", "value": 82,
-            "bg": "#F2F2F7", "fg": "#111114", "font_size": 14,
-            "island": True, "bold": True,
-        },
-    },
     "NavigationBar": {
         "label": "Nav Bar",
         "icon": "fa5s.chevron-left",
@@ -208,6 +231,12 @@ COMPONENT_TYPES: dict[str, dict[str, Any]] = {
         "defaults": {
             "x": 24, "y": 200, "w": 312, "h": 50,
             "text": "Button", "bg": "#0B57D0", "fg": "#FFFFFF", "filled": True,
+            # ``size`` selects a rung of ui_design_tokens.BUTTON_SIZES, which
+            # then drives height, radius and label size together. "custom"
+            # means the geometry is whatever the user dragged, which is the
+            # pre-token behaviour and stays the default so existing designs
+            # open with identical numbers.
+            "size": "custom",
         },
     },
     "TextBox": {
@@ -271,12 +300,46 @@ COMPONENT_TYPES: dict[str, dict[str, Any]] = {
         "defaults": {
             "x": 24, "y": 552, "w": 312, "h": 132,
             "bg": "#EEF2F7", "color": "#8A95AD", "text": "Image", "image_src": "",
+            # The native ABI has no image decoder, so a thumbnail is
+            # synthesised: two colours and a pattern, blitted as RGB565.
+            # "image_style" picks the gradient; "color" is the far colour.
+            "image_style": "fade",
+        },
+    },
+    "CartButton": {
+        "label": "Cart Button",
+        "icon": "fa5s.shopping-cart",
+        "defaults": {
+            "x": 268, "y": 96, "w": 68, "h": 44,
+            "text": "Giỏ hàng", "bg": "#0B57D0", "fg": "#FFFFFF",
+            "color": "#FFFFFF", "font_size": 13, "radius": 22,
+            "value": 0, "bold": False,
+            # "compact" draws the round icon-only button; "labelled" adds the
+            # caption underneath, which is what a list row usually wants.
+            "layout": "compact",
         },
     },
     "Spacer": {
         "label": "Spacer",
         "icon": "fa5s.arrows-alt-v",
         "defaults": {"x": 24, "y": 700, "w": 312, "h": 24},
+    },
+    "ActionBar": {
+        "label": "Action Bar",
+        "icon": "fa5s.window-maximize",
+        "defaults": {
+            # Measured from the "Action bar size guide": a 56 px drawn band
+            # holding a 48 px content row, so the last 4 px at each edge are
+            # tap area rather than drawing area.
+            "x": 0, "y": 28, "w": 360, "h": 56,
+            "text": "Home", "bg": "#017AFF", "fg": "#FFFFFF",
+            "color": "#FFFFFF", "font_size": 18, "bold": True,
+            # "|" separates icon slots: a leading "back" glyph, the title, then
+            # trailing glyphs. One letter each, drawn as a rounded chip, since
+            # the ABI has no icon font.
+            "items": "<|H|S|", "value": 0,
+            "touch": True,
+        },
     },
 }
 
@@ -456,6 +519,31 @@ def new_component(kind: str, x: int, y: int, name: str) -> dict[str, Any]:
     return component
 
 
+def apply_button_size(component: dict[str, Any], size: str, *, resize_width: bool = False) -> dict[str, Any]:
+    """Snap a Button component onto one rung of the size ladder.
+
+    Height, label size and corner radius come from the ladder together, which
+    is the point of the token set: a "lg" button is 52 px tall with a 20 px
+    radius everywhere, instead of whatever the drag produced. Width is left
+    alone unless ``resize_width`` is set, because a designer usually wants to
+    keep a stretched button full-width while only changing its height.
+    """
+    if str(component.get("type") or "") != "Button":
+        return component
+    key = str(size or "").lower()
+    if key not in BUTTON_SIZE_ORDER:
+        component["size"] = "custom"
+        return component
+    metrics = button_metrics(key)
+    component["size"] = key
+    component["h"] = int(metrics["h"])
+    component["radius"] = int(metrics["radius"])
+    component["font_size"] = int(metrics["font"])
+    if resize_width:
+        component["w"] = max(int(component.get("w", 1)), 8)
+    return component
+
+
 def screen_by_name(design: dict[str, Any], name: str) -> dict[str, Any]:
     for screen in design.get("screens", []):
         if screen.get("name") == name:
@@ -547,9 +635,28 @@ def _normalise_component(raw: dict[str, Any], screen: dict[str, Any], index: int
         base["checked"] = bool(base.get("checked"))
     if "bold" in base:
         base["bold"] = bool(base.get("bold"))
-    for key in ("chevron", "toggle", "divider", "island"):
+    for key in ("chevron", "toggle", "divider", "wifi", "charging"):
         if key in base:
             base[key] = bool(base.get(key))
+    if "signals" in base:
+        # The launcher draws four bars; anything past four would fall outside
+        # the icon block, so the count is clamped rather than trusted.
+        base["signals"] = _clamp(base.get("signals"), 0, 4, 4)
+    if "size" in base:
+        # Only an exact ladder rung survives; anything else collapses to
+        # "custom" so a stale design never silently resizes on load.
+        value = str(base.get("size") or "").lower()
+        base["size"] = value if value in BUTTON_SIZE_ORDER else "custom"
+    if "items" in base:
+        base["items"] = str(base.get("items") or "")[:48]
+    if "touch" in base:
+        base["touch"] = bool(base.get("touch", True))
+    if "image_style" in base:
+        style = str(base.get("image_style") or "fade").lower()
+        base["image_style"] = style if style in IMAGE_STYLES else "fade"
+    if "layout" in base:
+        layout = str(base.get("layout") or "compact").lower()
+        base["layout"] = layout if layout in CART_LAYOUTS else "compact"
     return base
 
 
@@ -683,48 +790,9 @@ def _draw_component(component: dict[str, Any], screen: dict[str, Any], lines: li
     font = max(8, px(component.get("font_size", 20)))
     weight = "QEAF_TEXT_WEIGHT_BOLD" if component.get("bold") else "QEAF_TEXT_WEIGHT_REGULAR"
     align = {"left": 0, "center": 1, "right": 2}.get(str(component.get("align") or "left"), 0)
+    # StatusBar is retired: the OS draws the bar, so this is a no-op.
     if kind == "StatusBar":
-        fg = c_colour(component.get("fg") or "#111114")
-        carrier = c_string(component.get("subtitle", ""))
-        pct = max(0, min(100, int(component.get("value", 82))))
-        lines.append(f"{indent}ui_fill(api, {x}, {y}, {w}, {h}, 0, {bg});")
-        if component.get("island", True):
-            island_w = max(px(64), min(px(84), w // 3))
-            island_h = max(px(12), min(px(22), h - px(6)))
-            island_x = x + (w - island_w) // 2
-            island_y = y + (h - island_h) // 2
-            lens = max(2, px(4))
-            lines.append(f"{indent}ui_fill(api, {island_x}, {island_y}, {island_w}, {island_h}, {island_h // 2}, {c_colour('#000000')});")
-            lines.append(f"{indent}ui_fill(api, {island_x + island_w - lens - px(10)}, {island_y + (island_h - lens) // 2}, {lens}, {lens}, {lens // 2}, {c_colour('#2C2C2E')});")
-        lines.append(f"{indent}ui_text(api, {x + px(18)}, {y}, {px(64)}, {h}, {text}, {max(9, font)}, {weight}, {fg}, {bg}, 0, {px(8)});")
-        battery_w = max(14, px(24))
-        battery_h = max(8, px(12))
-        margin = max(8, px(14))
-        nub = max(1, px(2))
-        battery_x = x + w - margin - battery_w - nub
-        battery_y = y + (h - battery_h) // 2
-        bar_w = max(1, px(3))
-        bar_gap = max(1, px(2))
-        bars_w = bar_w * 4 + bar_gap * 3
-        carrier_w = max(16, px(28))
-        carrier_x = battery_x - px(6) - carrier_w
-        bars_x = (carrier_x - px(6) if component.get("subtitle") else battery_x - px(6)) - bars_w
-        base = y + h - max(2, px(8))
-        for index, bar_height in enumerate((4, 6, 8, 10)):
-            bar_h = max(1, px(bar_height))
-            lines.append(f"{indent}ui_fill(api, {bars_x + index * (bar_w + bar_gap)}, {base - bar_h}, {bar_w}, {bar_h}, 1, {fg});")
-        if component.get("subtitle"):
-            lines.append(f"{indent}ui_text(api, {carrier_x}, {y}, {carrier_w}, {h}, {carrier}, {max(8, font - 3)}, 0, {fg}, {bg}, 2, {px(8)});")
-        border = max(1, px(1))
-        fill_x = battery_x + border + px(1)
-        fill_y = battery_y + border + px(1)
-        fill_w = min(max(0, battery_w - border * 2 - px(2)), max(0, battery_w - border * 2) * pct // 100)
-        fill_h = max(1, battery_h - border * 2 - px(2))
-        lines.append(f"{indent}ui_fill(api, {battery_x}, {battery_y}, {battery_w}, {battery_h}, {max(2, battery_h // 3)}, {fg});")
-        lines.append(f"{indent}ui_fill(api, {battery_x + border}, {battery_y + border}, {max(1, battery_w - border * 2)}, {max(1, battery_h - border * 2)}, {max(1, battery_h // 4)}, {bg});")
-        if fill_w > 0:
-            lines.append(f"{indent}ui_fill(api, {fill_x}, {fill_y}, {fill_w}, {fill_h}, {max(1, fill_h // 3)}, {fg});")
-        lines.append(f"{indent}ui_fill(api, {battery_x + battery_w}, {battery_y + battery_h // 3}, {nub}, {max(2, battery_h // 3)}, 1, {fg});")
+        return
     elif kind == "NavigationBar":
         fg = c_colour(component.get("fg") or "#111114")
         accent = c_colour(component.get("color") or "#007AFF")
@@ -828,15 +896,99 @@ def _draw_component(component: dict[str, Any], screen: dict[str, Any], lines: li
         if component.get("subtitle"):
             subtitle_font = max(12, round(font * 0.55))
             lines.append(f"{indent}qeaf_md_text(api, {left + px(24)}, {top + px(48)}, {subtitle}, {subtitle_font}, 0, {fg}, {bg});")
+    elif kind == "ActionBar":
+        # Action bar: a 56 px drawn band whose inner 48 px carries the content,
+        # so the outer 4 px at each edge are tap area only. The title and the
+        # icon chips are vertically centred on that inner band, not on `h`.
+        fg = c_colour(component.get("fg") or "#FFFFFF")
+        metrics = action_bar_metrics(int(component.get("h", 56)))
+        inset = px(metrics["inset"])
+        content_h = max(1, h - inset * 2)
+        content_y = y + inset
+        icon = px(metrics["icon"])
+        pad = px(ACTION_BAR_PAD_X)
+        lines.append(f"{indent}ui_surface(api, {x}, {y}, {w}, {h}, 0, {bg});")
+        items = [part.strip() for part in str(component.get("items", "")).split("|") if part.strip()]
+        # First slot is a leading glyph (a back chevron), the rest are trailing
+        # icons. Splitting them this way is what stops "&lt;|H|S" from stacking
+        # three chips on the right and leaving the title nowhere to go.
+        leading = items[:1] if len(items) > 1 else []
+        trailing = items[1:] if len(items) > 1 else []
+        title = c_string(component.get("text", ""))
+        title_font = max(8, px(component.get("font_size", 18)))
+        cursor = x + pad
+        if leading:
+            lead = leading[0][:1]
+            lines.append(f"{indent}ui_fill(api, {cursor}, {content_y + (content_h - icon) // 2}, {icon}, {icon}, {max(2, icon // 2)}, {fg});")
+            lines.append(
+                f"{indent}ui_text(api, {cursor}, {content_y + (content_h - icon) // 2}, {icon}, {icon}, "
+                f"{c_string(lead)}, {max(8, icon // 2)}, QEAF_TEXT_WEIGHT_BOLD, {bg}, {fg}, 1, 0);")
+            cursor += icon + px(8)
+        right_reserve = min(w // 2, len(trailing) * (icon + px(8)))
+        title_w = max(1, (x + w - pad) - cursor - right_reserve)
+        lines.append(
+            f"{indent}ui_text(api, {cursor}, {content_y}, {title_w}, {content_h}, "
+            f"{title}, {title_font}, {weight}, {fg}, {bg}, 0, {px(4)});")
+        # Trailing icons are drawn right-to-left as rounded chips holding their
+        # first letter; the ABI has no icon font, so a chip is the honest
+        # representation of a glyph slot.
+        icon_x = x + w - pad - icon
+        for slot in reversed(trailing):
+            if icon_x < cursor + title_w:
+                break
+            lines.append(f"{indent}ui_fill(api, {icon_x}, {content_y + (content_h - icon) // 2}, {icon}, {icon}, {max(2, icon // 2)}, {fg});")
+            lines.append(
+                f"{indent}ui_text(api, {icon_x}, {content_y + (content_h - icon) // 2}, {icon}, {icon}, "
+                f"{c_string(slot[:1])}, {max(8, icon // 2)}, QEAF_TEXT_WEIGHT_BOLD, {bg}, {fg}, 1, 0);")
+            icon_x -= icon + px(8)
+        # The 56 px band is also the touch band; a wider bar keeps its drawn
+        # height as the hit area rather than inventing a second number.
+        if component.get("touch", True):
+            lines.append(f"{indent}/* touch band: {metrics['height']} px tall, tap anywhere on it */")
     elif kind == "Card":
+
         lines.append(f"{indent}ui_surface(api, {x}, {y}, {w}, {h}, {px(component.get('radius', 16))}, {bg});")
     elif kind == "Label":
         fg = c_colour(component.get("color") or "#1B1B1F")
-        lines.append(f"{indent}ui_text(api, {x}, {y}, {w}, {h}, {text}, {font}, {weight}, {fg}, s_design_bg, {align}, {px(8)});")
+        # A label box is a text box: the designer sizes it to the glyphs, so
+        # padding it by 8 px ate the tail of longer titles ("Tai nghe
+        # Bluetooth" came out "Tai nghe Bluetoo"). Pad 0 keeps the declared
+        # box, and the canvas draws labels the same way.
+        lines.append(f"{indent}ui_text(api, {x}, {y}, {w}, {h}, {text}, {font}, {weight}, {fg}, s_design_bg, {align}, 0);")
     elif kind == "Button":
         fg = c_colour(component.get("fg") or "#FFFFFF")
         filled = 1 if component.get("filled") else 0
-        lines.append(f"{indent}qeaf_md_button(api, {x}, {y}, {w}, {h}, {text}, {filled}, {fg}, {bg});")
+        size_key = str(component.get("size") or "custom").lower()
+        if size_key in BUTTON_SIZE_ORDER:
+            # A ladder rung carries its own corner radius, so the pill helper
+            # would ignore it. Emit the surface and the label separately to
+            # honour the token, keeping the same centred-text behaviour.
+            radius = px(component.get("radius", button_metrics(size_key)["radius"]))
+            label_size = max(8, px(component.get("font_size", button_metrics(size_key)["font"])))
+            if filled:
+                lines.append(f"{indent}ui_surface(api, {x}, {y}, {w}, {h}, {radius}, {bg});")
+                text_bg = bg
+            else:
+                # Outline button. The canvas paints `bg` as the stroke over the
+                # screen colour, so the C must match: lay the stroke colour
+                # down, punch the interior back to the screen, then draw the
+                # label on that interior. Filling the interior with `bg`
+                # instead would leave the label on the stroke colour.
+                border = max(1, px(2))
+                lines.append(f"{indent}ui_surface(api, {x}, {y}, {w}, {h}, {radius}, {screen_bg});")
+                lines.append(f"{indent}ui_fill(api, {x}, {y}, {w}, {h}, {radius}, {bg});")
+                lines.append(f"{indent}ui_fill(api, {x + border}, {y + border}, {max(1, w - border * 2)}, {max(1, h - border * 2)}, {max(0, radius - border)}, {screen_bg});")
+                text_bg = screen_bg
+                # Inside an outline button the only legible colour is the
+                # stroke itself; `fg` is the on-accent colour (usually white)
+                # and would disappear against the light interior.
+                fg = bg
+            lines.append(f"{indent}ui_text(api, {x}, {y}, {w}, {h}, {text}, {label_size}, QEAF_TEXT_WEIGHT_BOLD, {fg}, {text_bg}, 1, 0);")
+        else:
+            lines.append(f"{indent}qeaf_md_button(api, {x}, {y}, {w}, {h}, {text}, {filled}, {fg}, {bg});")
+
+
+
     elif kind == "TextBox":
         radius = px(8)
         fg = c_colour(component.get("fg") or "#5F6368")
@@ -873,15 +1025,65 @@ def _draw_component(component: dict[str, Any], screen: dict[str, Any], lines: li
         lines.append(f"{indent}ui_fill(api, {x}, {y}, {w}, {h}, {max(1, h // 2)}, {bg});")
         lines.append(f"{indent}ui_fill(api, {x}, {y}, {max(1, w * value // 100)}, {h}, {max(1, h // 2)}, {c_colour(component.get('color') or '#0B57D0')});")
     elif kind == "Image":
-        fg = c_colour(component.get("color") or "#8A95AD")
-        lines.append(f"{indent}ui_fill(api, {x}, {y}, {w}, {h}, {px(12)}, {bg});")
-        lines.append(f"{indent}ui_text(api, {x}, {y}, {w}, {h}, {text}, {max(16, font)}, 0, {fg}, {bg}, 1, {px(8)});")
+        # Real pixels: two colours and a pattern, synthesised as RGB565 and
+        # blitted. There is no image decoder in the ABI and no bitmap in the
+        # package, so `image_src` stays a designer-side hint only.
+        from_colour = component.get("bg") or "#EEF2F7"
+        to_colour = component.get("color") or "#8A95AD"
+        style = str(component.get("image_style") or "fade").lower()
+        style_index = 3 if style == "dots" else 1 if style == "stripes" else 2 if style == "vertical" else 0
+        radius = max(0, px(component.get("radius", 12)))
+        lines.append(
+            f"{indent}ui_image(api, {x}, {y}, {w}, {h}, {radius}, {style_index}, "
+            f"{c_colour(from_colour)}, {c_colour(to_colour)});"
+        )
+    elif kind == "CartButton":
+        # A cart button is a pill with a cart glyph and a count badge. The
+        # count comes from vqeaf_cart_count[] rather than the design, so a tap
+        # can change it; the design only decides where it sits.
+        fg = c_colour(component.get("fg") or "#FFFFFF")
+        bg = c_colour(component.get("bg") or "#0B57D0")
+        radius = max(0, px(component.get("radius", 22)))
+        slot = component.get("_cart_slot", 0)
+        labelled = str(component.get("layout") or "compact").lower() == "labelled"
+        glyph_w = max(18, min(h - px(8), px(28)))
+        glyph_x = x + max(px(6), (w - glyph_w) // 2) if not labelled else x + px(10)
+        glyph_y = y + (h - glyph_w) // 2
+        lines.append(f"{indent}ui_surface(api, {x}, {y}, {w}, {h}, {radius}, {bg});")
+        # Cart body: a rounded box with a handle line above it.
+        body_h = max(10, glyph_w - px(8))
+        body_y = glyph_y + px(6)
+        lines.append(f"{indent}ui_fill(api, {glyph_x}, {body_y}, {glyph_w - px(4)}, {body_h}, {max(1, px(2))}, {fg});")
+        lines.append(f"{indent}ui_fill(api, {glyph_x + px(2)}, {body_y + max(2, px(3))}, {max(1, glyph_w - px(8))}, {max(1, body_h - px(6))}, {max(1, px(1))}, {bg});")
+        lines.append(f"{indent}ui_fill(api, {glyph_x + px(6)}, {glyph_y}, {max(1, px(2))}, {max(2, px(7))}, 0, {fg});")
+        if labelled and component.get("text"):
+            caption_size = max(8, font)
+            lines.append(f"{indent}ui_text(api, {glyph_x + glyph_w + px(6)}, {y}, {max(1, w - glyph_w - px(12))}, {h}, {text}, {caption_size}, {weight}, {fg}, {bg}, 0, {px(4)});")
+        # Count badge, top-right of the pill, hidden at zero so an untouched
+        # cart does not read as "0 items".
+        badge = max(14, min(px(20), h // 2))
+        badge_x = x + w - badge - px(4)
+        badge_y = y + px(4)
+        badge_bg = c_colour("#E5484D")
+        lines.append(f"{indent}if(vqeaf_cart_count[{slot}] > 0) {{")
+        lines.append(f"{indent}    ui_fill(api, {badge_x}, {badge_y}, {badge}, {badge}, {badge // 2}, {badge_bg});")
+        lines.append(f"{indent}    ui_text(api, {badge_x}, {badge_y}, {badge}, {badge}, ui_dec(vqeaf_cart_count[{slot}]), {max(9, badge // 2)}, QEAF_TEXT_WEIGHT_BOLD, {c_colour('#FFFFFF')}, {badge_bg}, 1, 0);")
+        lines.append(f"{indent}}}")
     # Spacer intentionally draws nothing.
 
-def generate_header(font_id: str = "") -> str:
+def generate_header(font_id: str = "", design: dict[str, Any] | None = None) -> str:
     resolved = str(font_id or "").strip().lower() or default_font_id()
     if resolved not in known_font_ids():
         resolved = default_font_id()
+    # One cart counter per CartButton in the whole design, declared `extern` so
+    # main.c can total them without owning the array.
+    slots = 0
+    if isinstance(design, dict):
+        for screen in design.get("screens") or []:
+            for component in screen.get("components") or []:
+                if str(component.get("type") or "") == "CartButton":
+                    slots += 1
+    slots = max(1, slots)
     return "\n".join([
         "/* Generated by VQEAFEngine UI Designer. */",
         "#ifndef VQEAF_UI_DESIGN_H",
@@ -892,6 +1094,11 @@ def generate_header(font_id: str = "") -> str:
         "#ifdef __cplusplus",
         "extern \"C\" {",
         "#endif",
+        "",
+        "/* Cart counters, one per CartButton, in drawing order. Bumped by the",
+        " * template's on_input(); the design itself only renders them. */",
+        f"#define VQEAF_CART_SLOTS {slots}",
+        "extern int vqeaf_cart_count[VQEAF_CART_SLOTS];",
         "",
         "/* Font family requested by this design (see fonts/font_catalog.json).",
         " * The host loads the matching face before calling vqeaf_design_draw. */",
@@ -911,6 +1118,21 @@ def generate_header(font_id: str = "") -> str:
 
 
 def generate_c(design: dict[str, Any]) -> str:
+    # Seed the cart counters with the values the designer renders. Without
+    # this a zero-initialised array hides every badge on the device.
+    seeds: list[str] = []
+    for screen in design.get("screens") or []:
+        for component in screen.get("components") or []:
+            if str(component.get("type") or "") != "CartButton":
+                continue
+            try:
+                value = int(component.get("value", 0) or 0)
+            except (TypeError, ValueError):
+                value = 0
+            seeds.append(str(max(0, min(99, value))))
+    if not seeds:
+        seeds = ["0"]
+    cart_seed = "{" + ", ".join(seeds) + "}"
     lines: list[str] = [
         "/* Generated by VQEAFEngine UI Designer. Do not edit by hand. */",
         "#include \"qeaf_material.h\"",
@@ -970,7 +1192,121 @@ def generate_c(design: dict[str, Any]) -> str:
         "    qeaf_md_text(api, tx, y + (h - line_h) / 2, text, size, weight, fg, bg);",
         "}",
         "",
+        "/* ---- generated thumbnails --------------------------------------------",
+        " * The native ABI has no image decoder and a .qen package carries no",
+        " * bitmaps, so an <Image> thumbnail is synthesised as RGB565 and pushed",
+        " * through blit_pixels. One static row buffer is reused for every row;",
+        " * nothing survives the frame, so no image needs to be cached.",
+        " * Rows are blitted individually instead of as one block because that is",
+        " * the only way to get a real corner radius: blit_pixels clips to the",
+        " * canvas, not to a rounded path. */",
+        "static uint16_t s_img_row[720];",
+        "",
+        "static QEAF_UNUSED inline int ui_isqrt(int value)",
+        "{",
+        "    /* Bitwise square root: shifts only, so no division helper is needed.",
+        "     * A linear search would be 360 iterations per rounded row. */",
+        "    int result = 0, bit = 1 << 20, rest = value;",
+        "    if(rest <= 0) return 0;",
+        "    while(bit > rest) bit >>= 2;",
+        "    while(bit != 0) {",
+        "        if(rest >= result + bit) {",
+        "            rest -= result + bit;",
+        "            result = (result >> 1) + bit;",
+        "        } else {",
+        "            result >>= 1;",
+        "        }",
+        "        bit >>= 2;",
+        "    }",
+        "    return result;",
+        "}",
+        "",
+        "/* Blend two RGB565 colours. `t` is 0..255 so the mix needs no division. */",
+        "static QEAF_UNUSED inline uint16_t ui_mix565(uint16_t from, uint16_t to, int t)",
+        "{",
+        "    int r1 = (from >> 11) & 31, g1 = (from >> 5) & 63, b1 = from & 31;",
+        "    int r2 = (to >> 11) & 31, g2 = (to >> 5) & 63, b2 = to & 31;",
+        "    int r = r1 + (((r2 - r1) * t) >> 8);",
+        "    int g = g1 + (((g2 - g1) * t) >> 8);",
+        "    int b = b1 + (((b2 - b1) * t) >> 8);",
+        "    if(r < 0) r = 0; else if(r > 31) r = 31;",
+        "    if(g < 0) g = 0; else if(g > 63) g = 63;",
+        "    if(b < 0) b = 0; else if(b > 31) b = 31;",
+        "    return (uint16_t)((r << 11) | (g << 5) | b);",
+        "}",
+        "",
+        "/* style: 0 horizontal fade, 1 diagonal stripes, 2 vertical fade, 3 dots. */",
+        "static QEAF_UNUSED inline void ui_image(const qeaf_app_api_v6 *api,",
+        "        int x, int y, int w, int h, int radius, int style,",
+        "        uint16_t from, uint16_t to)",
+        "{",
+        "    int row, col, inset, dy, span, t, px, py;",
+        "    if(api == NULL || api->blit_pixels == NULL) return;",
+        "    if(w <= 0 || h <= 0 || w > 720) return;",
+        "    if(radius > h / 2) radius = h / 2;",
+        "    if(radius > w / 2) radius = w / 2;",
+        "    if(radius < 0) radius = 0;",
+        "    for(row = 0; row < h; row++) {",
+        "        inset = 0;",
+        "        if(row < radius) {",
+        "            dy = radius - row;",
+        "            inset = radius - ui_isqrt(radius * radius - dy * dy);",
+        "        } else if(row >= h - radius) {",
+        "            dy = radius - (h - 1 - row);",
+        "            inset = radius - ui_isqrt(radius * radius - dy * dy);",
+        "        }",
+        "        span = w - inset * 2;",
+        "        if(span <= 0 || span > 720) continue;",
+        "        for(col = 0; col < span; col++) {",
+        "            px = col + inset;",
+        "            py = row;",
+        "            if(style == 1) {",
+        "                t = ((px + py) & 31) * 8;",
+        "            } else if(style == 2) {",
+        "                t = h > 1 ? (py * 255) / (h - 1) : 0;",
+        "            } else if(style == 3) {",
+        "                t = ((px & 16) == 0 && (py & 16) == 0) ? 210 : 40;",
+        "            } else {",
+        "                t = w > 1 ? (px * 255) / (w - 1) : 0;",
+        "            }",
+        "            s_img_row[col] = ui_mix565(from, to, t);",
+        "        }",
+        "        (void)api->blit_pixels(x + inset, y + row, span, 1, 720, s_img_row);",
+        "    }",
+        "}",
+        "",
+        "/* ---- cart state -------------------------------------------------------",
+        " * The cart counts live in the module, not in the design, so a tap can",
+        " * change them without the generator having to emit stateful code. The",
+        " * header declares them, so main.c can read the total as well.",
+        " * The initial values are the ones the designer shows, so the preview and",
+        " * the first frame agree; a zero-initialised array here would make every",
+        " * badge vanish on the device while still being visible in the IDE. */",
+        "int vqeaf_cart_count[VQEAF_CART_SLOTS] = " + cart_seed + ";",
+        "",
+        "static QEAF_UNUSED inline const char *ui_dec(int value)",
+        "{",
+        "    /* Decimal without '/': qenlink links no division helper on the arm64",
+        "     * gate, so this peels digits by repeated subtraction. */",
+        "    static char text[4];",
+        "    int tens = 0, ones;",
+        "    if(value < 0) value = 0;",
+        "    if(value > 99) value = 99;",
+        "    if(value >= 10) {",
+        "        ones = value;",
+        "        while(ones >= 10) { ones -= 10; tens++; }",
+        "        text[0] = (char)('0' + tens);",
+        "        text[1] = (char)('0' + ones);",
+        "        text[2] = 0;",
+        "        return text;",
+        "    }",
+        "    text[0] = (char)('0' + value);",
+        "    text[1] = 0;",
+        "    return text;",
+        "}",
+        "",
     ]
+    cart_slot = 0
     for index, screen in enumerate(design["screens"]):
         lines.extend([
             f"/* {screen['name']} — {screen['title']} */",
@@ -979,6 +1315,11 @@ def generate_c(design: dict[str, Any]) -> str:
             f"    ui_surface(api, 0, 0, 720, 1560, 0, {c_colour(screen['background'])});",
         ])
         for component in screen["components"]:
+            # Cart slots are numbered in drawing order and must match the
+            # `VQEAF_CART_SLOTS` the header advertises.
+            if str(component.get("type") or "") == "CartButton":
+                component = dict(component, _cart_slot=cart_slot)
+                cart_slot += 1
             _draw_component(component, screen, lines, "    ")
         lines.append("}")
         lines.append("")
@@ -1023,10 +1364,39 @@ def write_export(design: dict[str, Any], project_root: Path) -> tuple[Path, Path
     header = source_dir / "ui_design.h"
     source = source_dir / "ui_design.c"
     font_id = design_font(design)
-    header.write_text(generate_header(font_id), encoding="utf-8", newline="\n")
+    header.write_text(generate_header(font_id, design), encoding="utf-8", newline="\n")
     source.write_text(generate_c(design), encoding="utf-8", newline="\n")
     apply_font_to_manifest(project_root, font_id)
     return header, source
+
+
+def sync_generated_code(project_root: Path, project_name: str = "Ứng dụng") -> bool:
+    """Rewrite src/ui_design.c when it no longer matches design/ui.json.
+
+    The designer only exports from its own dirty state, so a design edited
+    outside the app — by a migration script, a merge, or a hand fix — leaves the
+    generated file stale, and the next build then silently compiles the old
+    layout. That is how the retired status bar survived a rebuild: the canvas
+    drew the ROM bar while the package still drew the iOS one.
+
+    The comparison is against the generated text, not a modification time: an
+    edit and a rebuild can land in the same second, which an mtime check misses.
+
+    Returns True when the file was rewritten. Raises whatever `load_design`
+    raises for an unreadable design, so the caller can report it.
+    """
+    root = Path(project_root)
+    design_path = root / "design" / "ui.json"
+    if not design_path.is_file():
+        return False
+    design = normalise_design(load_design(design_path, project_name), project_name)
+    expected = generate_c(design)
+    source_path = root / "src" / "ui_design.c"
+    actual = source_path.read_text(encoding="utf-8") if source_path.is_file() else ""
+    if expected == actual:
+        return False
+    write_export(design, root)
+    return True
 
 
 def clone_screen(screen: dict[str, Any], name: str) -> dict[str, Any]:
@@ -1045,3 +1415,331 @@ def clone_screen(screen: dict[str, Any], name: str) -> dict[str, Any]:
         used.add(candidate)
     return clone
 
+
+
+# ---------------------------------------------------------------------------
+# Composite blocks ("thư viện khối dựng sẵn")
+# ---------------------------------------------------------------------------
+# A block is a *recipe*, not a component type: it expands into ordinary
+# components that the user can select, restyle and delete one by one. That
+# choice matters — a real group node would need model, generator, canvas,
+# inspector and undo support, and the QEAPP model has no tree. Blocks stay
+# plain data so the whole feature is testable without Qt.
+#
+# Every builder takes a top-left origin in *design* coordinates and returns
+# components positioned relative to it. Nothing here reads a screen, so a block
+# can be dropped into any design size; the caller clamps to the canvas.
+BLOCK_CATEGORIES: tuple[str, ...] = ("List", "Detail", "Compose", "Feedback", "Chrome")
+
+
+def _block_components(entries: tuple[tuple[Any, ...], ...], origin: tuple[int, int],
+                      overrides: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """Turn ``(kind, dx, dy, w, h, extra)`` tuples into unnamed components.
+
+    Names are assigned by the caller, because uniqueness is a property of the
+    target screen and a block must not assume an empty canvas. Keeping the name
+    empty until insertion is also what lets a block be previewed without
+    touching the design.
+    """
+    ox, oy = int(origin[0]), int(origin[1])
+    overrides = overrides or {}
+    out: list[dict[str, Any]] = []
+    for entry in entries:
+        kind, dx, dy, width, height = entry[0], entry[1], entry[2], entry[3], entry[4]
+        extra = dict(entry[5]) if len(entry) > 5 and entry[5] else {}
+        component = new_component(str(kind), ox + int(dx), oy + int(dy), "")
+        component.update({"w": int(width), "h": int(height)})
+        # Per-block overrides let a block express intent (``toggle=True``) while
+        # still inheriting every other default from the component registry.
+        component.update(overrides.get(str(kind), {}))
+        component.update(extra)
+        out.append(component)
+    return out
+
+
+def block_product_list(origin: tuple[int, int], *, rows: int = 3,
+                       margin: int = SCREEN_MARGIN, gap: int = SPACE_MD,
+                       thumb: int = 72, cart_w: int = 76) -> list[dict[str, Any]]:
+    """Product rows: thumbnail, title, description, price, cart button.
+
+    This is the shape the `productlist-qeapp` sample uses, generalised so the
+    designer can drop the same structure into a new project in one click. Row
+    height is derived, not tabulated: the thumbnail plus the vertical inset on
+    both sides, so changing ``thumb`` keeps the card from clipping.
+
+    Card geometry has to reproduce the sample exactly, because the sample is
+    the thing people copy: 96 px rows on a 96 px pitch, card from ``margin``
+    to ``TARGET_WIDTH//2 - margin``. The card used to start at x=0 while its
+    width was already reduced by ``margin`` twice, so every row sat 16 px
+    left of centre and the column of cards did not line up with the search
+    bar above it.
+    """
+    row_h = thumb + SPACE_MD * 2
+    width = TARGET_WIDTH // 2 - margin * 2
+    cart_h = button_metrics(DEFAULT_BUTTON_SIZE)["h"]
+    entries: list[tuple[Any, ...]] = []
+    for index in range(max(1, int(rows))):
+        top = index * (row_h + gap)
+        # `elevation` is an integer ladder 0..3 in the model (the inspector is a
+        # spin box), so a block must not pass a CSS-style keyword here.
+        entries.append(("Card", margin, top, width, row_h, {"radius": RADIUS_LG, "elevation": 1}))
+        entries.append(("Image", margin + SPACE_MD, top + SPACE_MD, thumb, thumb,
+                        {"image_style": IMAGE_STYLES[index % len(IMAGE_STYLES)], "radius": RADIUS_MD}))
+        text_x = margin + SPACE_MD * 2 + thumb
+        text_w = max(40, width - SPACE_MD * 2 - thumb - cart_w - SPACE_MD)
+        entries.append(("Label", text_x, top + SPACE_MD - 2, text_w, 24,
+                        {"text": "Product %d" % (index + 1), "font_size": TYPE_BODY, "bold": True,
+                         "color": "#111114"}))
+        entries.append(("Label", text_x, top + SPACE_MD + 22, text_w, 20,
+                        {"text": "Short description", "font_size": TYPE_CAPTION, "color": "#6C6C70"}))
+        entries.append(("Label", text_x, top + row_h - SPACE_MD - 24, max(48, text_w * 3 // 4), 24,
+                        {"text": "$00.00", "font_size": TYPE_FOOTNOTE, "bold": True,
+                         "color": "#111114"}))
+        # Bottom-aligned with a 24 px inset, which is where the sample puts it:
+        # the button then lines up with the price baseline instead of floating
+        # above it.
+        entries.append(("CartButton", margin + width - cart_w - SPACE_MD,
+                        top + row_h - cart_h - SPACE_2XL,
+                        cart_w, cart_h, {"layout": "compact", "value": 0}))
+    return _block_components(tuple(entries), origin)
+
+
+def block_settings_list(origin: tuple[int, int], *, rows: int = 4,
+                        margin: int = SCREEN_MARGIN) -> list[dict[str, Any]]:
+    """iOS-style settings group: section caption plus toggle/chevron rows."""
+    width = TARGET_WIDTH // 2 - margin * 2
+    entries: list[tuple[Any, ...]] = [
+        ("SectionHeader", SPACE_XS, 0, width - SPACE_XS, 22, {"text": "GENERAL"}),
+    ]
+    top = 30
+    for index in range(max(1, int(rows))):
+        row_y = top + index * 56
+        entries.append(("ListRow", 0, row_y, width, 56, {
+            "text": "Setting %d" % (index + 1),
+            "subtitle": "On" if index % 2 else "Off",
+            "badge": str(index + 1),
+            "toggle": bool(index % 2),
+            "checked": bool(index % 2),
+            "chevron": not bool(index % 2),
+            "divider": index < rows - 1,
+        }))
+    return _block_components(tuple(entries), origin)
+
+
+def block_detail_header(origin: tuple[int, int], *, margin: int = SCREEN_MARGIN,
+                        hero: int = 180) -> list[dict[str, Any]]:
+    """Detail header: nav bar with back, hero image, title. The OS bar sits above."""
+    width = TARGET_WIDTH // 2
+    return _block_components((
+        ("NavigationBar", 0, STATUS_BAR_HEIGHT, width, 52,
+         {"text": "Detail", "subtitle": "Back", "badge": ""}),
+        ("Image", margin, STATUS_BAR_HEIGHT + 52 + SPACE_MD, width - margin * 2, hero,
+         {"image_style": IMAGE_STYLES[0], "radius": RADIUS_LG}),
+        ("Label", margin, STATUS_BAR_HEIGHT + 52 + SPACE_MD + hero + SPACE_MD,
+          width - margin * 2, 28, {"text": "Title", "font_size": TYPE_TITLE, "bold": True}),
+        ("Label", margin, STATUS_BAR_HEIGHT + 52 + SPACE_MD + hero + SPACE_MD + 30,
+          width - margin * 2, 40,
+         {"text": "Supporting copy for the item", "font_size": TYPE_CAPTION, "color": "#6C6C70"}),
+    ), origin)
+
+
+def block_empty_state(origin: tuple[int, int], *, width: int = 360) -> list[dict[str, Any]]:
+    """Centred empty state: an image plate, a headline and a hint."""
+    inner = max(120, int(width)) - SCREEN_MARGIN * 2
+    plate = min(160, inner)
+    left = SCREEN_MARGIN + (inner - plate) // 2
+    return _block_components((
+        ("Image", left, 0, plate, plate,
+         {"image_style": IMAGE_STYLES[3], "radius": RADIUS_2XL}),
+        ("Label", SCREEN_MARGIN, plate + SPACE_LG, inner, 24,
+         {"text": "Nothing here yet", "font_size": TYPE_SUBHEAD, "bold": True, "align": "center"}),
+        ("Label", SCREEN_MARGIN, plate + SPACE_LG + 28, inner, 18,
+         {"text": "Add an item to get started", "font_size": TYPE_CAPTION,
+          "color": "#6C6C70", "align": "center"}),
+    ), origin)
+
+
+def block_screen_chrome(origin: tuple[int, int], *, width: int = 360, height: int = 780,
+                        tabs: str = "Home|Search|Cart|Profile") -> list[dict[str, Any]]:
+    """Tab bar + home indicator: the frame around any screen. The OS draws the bar.
+
+    The home indicator is drawn *inside* the tab bar's band, which is the real
+    iOS layout (the bar's 34 px bottom padding exists to host it). The two boxes
+    therefore overlap by design; the indicator is 5 px tall and the tab bar has
+    no content below its labels, so this reads correctly. It is recorded as an
+    intentional overlap rather than silently allowed.
+    """
+    bar_h = 62
+    bar_y = max(0, int(height) - bar_h - 4)
+    indicator_w = 120
+    return _block_components((
+        ("TabBar", 0, bar_y, width, bar_h, {"text": tabs, "value": 0}),
+        ("HomeIndicator", (int(width) - indicator_w) // 2, int(height) - 10,
+         indicator_w, 5, {"w": indicator_w}),
+    ), origin)
+
+
+def block_search_results(origin: tuple[int, int], *, rows: int = 3,
+                         margin: int = SCREEN_MARGIN) -> list[dict[str, Any]]:
+    """Search field above a short result list, each row with a chevron."""
+    width = TARGET_WIDTH // 2 - margin * 2
+    entries: list[tuple[Any, ...]] = [
+        ("SearchBar", 0, 0, width, 38, {"text": "Search"}),
+        ("SectionHeader", SPACE_XS, 50, width - SPACE_XS, 22, {"text": "RESULTS"}),
+    ]
+    for index in range(max(1, int(rows))):
+        entries.append(("ListRow", 0, 80 + index * 56, width, 56, {
+            "text": "Result %d" % (index + 1),
+            "subtitle": "Matching item",
+            "badge": "",
+            "chevron": True,
+            "divider": index < rows - 1,
+        }))
+    return _block_components(tuple(entries), origin)
+
+
+BLOCK_BUILDERS: dict[str, Any] = {
+    "product-list": block_product_list,
+    "settings-list": block_settings_list,
+    "detail-header": block_detail_header,
+    "empty-state": block_empty_state,
+    "screen-chrome": block_screen_chrome,
+    "search-results": block_search_results,
+}
+
+# Metadata lives beside the builders so the palette, the docs generator and the
+# tests all read one table. `summary` is what the palette tooltip shows.
+BLOCKS: dict[str, dict[str, Any]] = {
+    "product-list": {
+        "label": "Danh sách sản phẩm",
+        "icon": "fa5s.th-large",
+        "category": "List",
+        "summary": "Mỗi dòng: ảnh thu nhỏ, tiêu đề, mô tả, giá, nút giỏ hàng.",
+        "tokens": ("SCREEN_MARGIN", "SPACE_MD", "RADIUS_LG", "TYPE_BODY", "IMAGE_STYLES"),
+        "params": {"rows": 3, "thumb": 72, "gap": SPACE_MD},
+    },
+    "settings-list": {
+        "label": "Danh sách cài đặt",
+        "icon": "fa5s.cog",
+        "category": "List",
+        "summary": "Nhóm cài đặt kiểu iOS: tiêu đề mục và các dòng bật/tắt hoặc mũi tên.",
+        "tokens": ("SPACE_XS", "SPACE_MD", "SCREEN_MARGIN"),
+        "params": {"rows": 4},
+    },
+    "detail-header": {
+        "label": "Đầu trang chi tiết",
+        "icon": "fa5s.align-left",
+        "category": "Detail",
+        "summary": "Nav bar có nút lùi, ảnh lớn, tiêu đề và mô tả.",
+        "tokens": ("STATUS_BAR_HEIGHT", "SPACE_MD", "RADIUS_LG", "TYPE_TITLE"),
+        "params": {"hero": 180},
+    },
+    "detail-header-alt": {
+        "label": "Đầu trang có Action Bar",
+        "icon": "fa5s.window-maximize",
+        "category": "Detail",
+        "summary": "Như đầu trang chi tiết nhưng dùng Action Bar 56 px có vùng chạm riêng.",
+        "tokens": ("ACTION_BAR_HEIGHT", "ACTION_BAR_CONTENT_HEIGHT", "SPACE_MD"),
+        "params": {"hero": 160},
+    },
+    "empty-state": {
+        "label": "Trạng thái rỗng",
+        "icon": "fa5s.inbox",
+        "category": "Feedback",
+        "summary": "Khối giữa màn hình: ảnh, tiêu đề và gợi ý khi chưa có dữ liệu.",
+        "tokens": ("SCREEN_MARGIN", "SPACE_LG", "RADIUS_2XL", "TYPE_SUBHEAD"),
+        "params": {"width": 360},
+    },
+    "screen-chrome": {
+        "label": "Khung màn hình",
+        "icon": "fa5s.mobile-alt",
+        "category": "Chrome",
+        "summary": "Tab bar 4 mục và home indicator — khung cho mọi màn hình.",
+        "tokens": ("STATUS_BAR_HEIGHT", "SPACE_MD"),
+        "params": {"width": 360, "height": 780},
+    },
+    "search-results": {
+        "label": "Kết quả tìm kiếm",
+        "icon": "fa5s.search",
+        "category": "Compose",
+        "summary": "Ô tìm kiếm, tiêu đề mục và danh sách kết quả có mũi tên chuyển trang.",
+        "tokens": ("SPACE_XS", "SPACE_MD", "SCREEN_MARGIN"),
+        "params": {"rows": 3},
+    },
+}
+
+
+def block_detail_header_alt(origin: tuple[int, int], *, margin: int = SCREEN_MARGIN,
+                           hero: int = 160) -> list[dict[str, Any]]:
+    """Detail header built on the Action Bar instead of the Navigation Bar.
+
+    Kept separate from :func:`block_detail_header` because the two encode a real
+    design decision: the nav bar is a drawn 52 px row, while the action bar is a
+    56 px band whose tappable area is decoupled from its drawn height.
+    """
+    width = TARGET_WIDTH // 2
+    metrics = action_bar_metrics(ACTION_BAR_HEIGHT)
+    bar_y = STATUS_BAR_HEIGHT
+    image_y = bar_y + metrics["height"] + SPACE_MD
+    return _block_components((
+        ("ActionBar", 0, bar_y, width, metrics["height"],
+         {"text": "Detail", "value": 0, "touch": True}),
+        ("Image", margin, image_y, width - margin * 2, hero,
+         {"image_style": IMAGE_STYLES[2], "radius": RADIUS_LG}),
+        ("Label", margin, image_y + hero + SPACE_MD, width - margin * 2, 28,
+         {"text": "Title", "font_size": TYPE_TITLE, "bold": True}),
+        ("Label", margin, image_y + hero + SPACE_MD + 30, width - margin * 2, 40,
+         {"text": "Supporting copy for the item", "font_size": TYPE_CAPTION, "color": "#6C6C70"}),
+    ), origin)
+
+
+BLOCK_BUILDERS["detail-header-alt"] = block_detail_header_alt
+
+
+def block_order() -> tuple[str, ...]:
+    """Block ids in palette order: by category, then by insertion in ``BLOCKS``."""
+    rank = {name: index for index, name in enumerate(BLOCK_CATEGORIES)}
+    return tuple(sorted(BLOCKS, key=lambda key: (rank.get(str(BLOCKS[key]["category"]), 99),
+                                                 list(BLOCKS).index(key))))
+
+
+def block_choices() -> tuple[tuple[str, str], ...]:
+    """``(id, label)`` pairs for combo boxes and palette entries."""
+    return tuple((key, str(BLOCKS[key]["label"])) for key in block_order())
+
+
+def build_block(block_id: str, origin: tuple[int, int] = (0, 0), **params: Any
+                ) -> list[dict[str, Any]]:
+    """Expand one block into components positioned at ``origin``.
+
+    Unknown ids and unknown keyword arguments are errors here, unlike the lenient
+    behaviour of :func:`button_metrics`: a block is programmatic input, so a typo
+    should fail loudly instead of silently producing the default layout.
+    """
+    key = str(block_id or "")
+    builder = BLOCK_BUILDERS.get(key)
+    if builder is None:
+        raise ValueError("Unknown block: %r" % block_id)
+    accepted = set(BLOCKS[key].get("params", {}))
+    extra = set(params) - {"origin"}
+    unknown = sorted(extra - accepted)
+    if unknown:
+        raise TypeError("block %r does not take %s" % (key, ", ".join(unknown)))
+    return builder((int(origin[0]), int(origin[1])), **params)
+
+
+def insert_block(screen: dict[str, Any], block_id: str, origin: tuple[int, int] = (0, 0),
+                 **params: Any) -> list[dict[str, Any]]:
+    """Append one block's components to ``screen``, naming and clamping each.
+
+    Names are made unique against the screen *after* every component exists, so
+    a block that contains two ListRows still gets ``ListRow`` and ``ListRow2``.
+    Positions are clamped to the screen box, which keeps a block dropped near an
+    edge from producing off-canvas components.
+    """
+    components = build_block(block_id, origin, **params)
+    for component in components:
+        component["name"] = unique_component_name(screen, str(component.get("type") or "Component"))
+        clamp_component(component, screen)
+        screen.setdefault("components", []).append(component)
+    return components

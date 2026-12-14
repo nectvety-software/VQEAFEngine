@@ -20,17 +20,23 @@ VXPEngine** (05/12/2026). Sự cố đã được xử lý: `VXPEngine/main` đ�
 | Toolchain | `qeaf.py`, `qenlink`, Zig, C/C++17 freestanding | ARM GCC (`arm-none-eabi`), MediaTek MRE SDK |
 | Ngôn ngữ UI | Python + PySide6 | Python + PySide6 *(dùng chung vỏ)* |
 | Phiên bản | **1.0.0** | **2.0.0** |
-| Repo GitHub | **CHƯA TỒN TẠI** | `nectvety-software/VXPEngine` |
+| Repo GitHub | `nectvety-software/VQEAFEngine` (**đã tồn tại**) | `nectvety-software/VXPEngine` |
 
 ## 2. Luật cứng
 
-1. **Repo này CHƯA có remote.** `VQEAFEngine` chưa được tạo trên GitHub. Từ 05/12/2026
-   remote `VXPEngine.git` (cấu hình sai còn sót) đã bị **xoá bỏ**, nên hiện
-   `git remote -v` trả về rỗng — đó là trạng thái **đúng**, không phải lỗi cần sửa.
-2. **Không bao giờ thêm lại remote `VXPEngine`.** Push sẽ đưa code QEAPP/QEAF vào
-   repo của một sản phẩm khác.
-3. Muốn push → phải tạo repo `VQEAFEngine` trước, rồi `git remote add origin <repo mới>`.
-   Không tái sử dụng remote cũ.
+1. **Repo này ĐÃ có remote, và nó đúng.** `origin` trỏ
+   `https://github.com/nectvety-software/VQEAFEngine.git`; `git ls-remote --heads origin`
+   trả `refs/heads/master` khớp HEAD. Trạng thái 05/12 (remote rỗng) đã **hết hiệu lực**
+   — kiểm lại ngày 13/12/2026 khi audit chuyển sang Rust.
+
+   > Lịch sử: bản trước của mục này ghi "CHƯA có remote, `git remote -v` rỗng là đúng".
+   > Điều đó đúng vào 05/12 nhưng **sai từ khi repo được tạo**. Nếu còn giữ câu cũ, một
+   > agent đọc tài liệu sẽ thấy `origin` VQEAFEngine, tưởng đó là cấu hình sai còn sót,
+   > và xoá mất đường push hợp lệ.
+2. **Không bao giờ trỏ remote về `VXPEngine`.** Push sẽ đưa code QEAPP/QEAF vào
+   repo của một sản phẩm khác. `origin` phải luôn là repo **VQEAFEngine**.
+3. Muốn push → xác nhận `origin` là `VQEAFEngine`, không phải `VXPEngine`. Nếu là VXP:
+   `git remote set-url origin https://github.com/nectvety-software/VQEAFEngine.git`.
 4. **Không `git add -A` / `git add .`** trong repo này. Cây làm việc có hàng trăm
    nghìn file build chưa được ignore — xem mục 4.
 5. Trước mọi thao tác ghi lên remote, chạy `check-repo-identity.ps1` (mục 5).

@@ -1,0 +1,1 @@
+{"default_projects_dir": "C:\\Users\\doxuanhop\\Documents\\VQEAF Projects", "run_target": "Run Máy ảo VQEAF", "vm_window": "VqeafVmWindow", "fonts_loaded": ["Bitcount Single", "Google Sans Flex 36pt", "Kanit", "Prompt", "Roboto", "Ubuntu"], "fonts_missing": [], "app_icon_null": false, "app_icon_sizes": [[16, 16], [32, 32], [48, 48], [128, 128], [256, 256]]}

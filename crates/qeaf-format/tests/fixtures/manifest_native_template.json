@@ -1,0 +1,25 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 6,
+  "runtime": "native",
+  "id": "org.vqeaf.hello-native",
+  "name": "Hello Native QEAPP",
+  "version": "1.0.0",
+  "description": "Native QEAPP v6 Material Design template (x86_64 host simulator)",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/x86_64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "google-sans-flex",
+  "min_os": "0.2.0",
+  "architecture": [
+    "x86_64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive"
+  ],
+  "dependencies": [],
+  "signature": null
+}

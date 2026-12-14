@@ -1,0 +1,50 @@
+# Rust toolchain (`crates/`)
+
+Desktop tools for the QEAF ecosystem. This workspace is **std** and separate from
+`sdk/rust/` (the `no_std` SDK that runs inside a `.qen`).
+
+| Crate | Role |
+|---|---|
+| `qeaf-format` | `.qen` header/builder/validator, QEAPP manifest parsing and validation |
+| `qeaf-zip` | Bounds-checked ZIP reader (stored + deflated), raw inflate, deterministic stored writer |
+| `qeaf-sign` | SHA-256, HMAC-SHA256, hex |
+| `qeaf-pack` | `.qeapp` assembly, HMAC signing, read-only verification |
+| `qeaf-vqea` | `.vqea` assembly, signature, validation, extraction |
+| `qeaf-cli` | `vqeaf` binary: `version`, `doctor`, `inspect`, `validate`, `package`, `vqea …` |
+
+Build/test (offline-capable when the registry cache contains the locked
+versions):
+
+```sh
+cargo test --locked
+cargo build --locked -p qeaf-cli
+./target/debug/vqeaf doctor
+```
+
+On Windows the binary is `target\debug\vqeaf.exe`. If `cargo test --offline`
+fails to resolve a locked dependency, run `cargo fetch` once or use
+`cargo test --locked`; do not edit `Cargo.lock` to match a stale local cache.
+
+Main commands:
+
+```sh
+vqeaf version
+vqeaf doctor
+vqeaf inspect  <package.qeapp> --json
+vqeaf validate <package.qeapp>
+vqeaf package  <project-dir> --config release
+vqeaf vqea build|validate|inspect|extract|library ...
+```
+
+`vqeaf package` packages a project that already has a compiled `.qen`; it does
+not invoke `rustc`/Zig and does not replace `qeaf.py build`.
+
+Golden data comes from the Python SDK, which stays the oracle until a Rust
+implementation is proven byte-equal:
+
+- `crates/qeaf-format/tests/fixtures/` from `sdk/compiler/qen.py`;
+- `crates/qeaf-zip/tests/fixtures/` from Python `zlib`/`zipfile`;
+- `crates/qeaf-pack/tests/fixtures/golden.qeapp` from `qeaf.py build`;
+- `crates/qeaf-vqea/tests/fixtures/golden.vqea` from `vqea.py build`.
+
+Regeneration scripts live next to each fixture set. Do not commit `target/`.

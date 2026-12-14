@@ -1,0 +1,19 @@
+[package]
+name = "hello-qeapp-rust"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+
+# The SDK is vendored next to the project rather than referenced out of the
+# install tree: `qeaf create --rust` does the same, and it means the project
+# still builds if the SDK moves or a second version is installed.
+[dependencies]
+qeapp-sdk = { path = "sdk/rust" }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+codegen-units = 1

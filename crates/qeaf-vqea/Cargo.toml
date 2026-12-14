@@ -1,0 +1,14 @@
+[package]
+name = "qeaf-vqea"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+description = "Build, validate and extract QEAF .vqea distribution bundles"
+license = "MIT"
+
+[dependencies]
+qeaf-format = { path = "../qeaf-format" }
+qeaf-pack = { path = "../qeaf-pack" }
+qeaf-sign = { path = "../qeaf-sign" }
+qeaf-zip = { path = "../qeaf-zip" }
+serde_json = "1"

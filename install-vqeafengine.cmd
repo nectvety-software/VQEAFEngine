@@ -3,18 +3,20 @@ setlocal EnableExtensions EnableDelayedExpansion
 chcp 65001 >nul 2>&1
 
 REM Double-click this file to install VQEAFEngine onto the PC.
-REM Windows shows one UAC prompt - click Yes. The MSI is perMachine, so it needs
-REM an Administrator token; nothing here can bypass that.
-REM
-REM This script verifies the payload BEFORE installing and the installed files
-REM AFTER. A green msiexec exit code proves nothing: a stale overlay still
-REM produces exit 0 while shipping the old UI, which is exactly how an earlier
-REM "fixed" build got reported as still broken.
+REM Windows shows ONE UAC prompt - click Yes. The MSI is perMachine, so it needs
+REM an Administrator token; nothing here can bypass that (and an AI agent session
+REM cannot elevate at all, which is why this file exists).
+
+REM Verification is against dist-vqeafengine\VQEAFEngine-1.0.0-x64.build.json,
+REM not against one hard-coded feature. A green msiexec exit code proves nothing:
+REM a successfully installed package can still carry a stale overlay. Writing the
+REM hashes into a receipt at build time keeps this check correct for every future
+REM build without being edited to look for one particular fix.
 
 set "REPO=%~dp0"
 set "MSI=%REPO%dist-vqeafengine\VQEAFEngine-1.0.0-x64.msi"
+set "RECEIPT=%REPO%dist-vqeafengine\VQEAFEngine-1.0.0-x64.build.json"
 set "LOG=%REPO%reports\install-from-cmd.log"
-set "STAGE=%REPO%product\vqeafengine\build\app"
 set "TARGET=C:\Program Files\VQEAFEngine"
 
 echo ============================================================
@@ -25,29 +27,29 @@ echo.
 if not exist "%MSI%" (
     echo [LOI] Khong tim thay MSI:
     echo       %MSI%
-    echo       Hay chay: powershell -File product\vqeafengine\repack_from_overlay.ps1
+    pause
+    exit /b 1
+)
+if not exist "%RECEIPT%" (
+    echo [LOI] Khong tim thay build receipt:
+    echo       %RECEIPT%
+    echo       Chay lai product\vqeafengine\build_release_portable.ps1
     pause
     exit /b 1
 )
 
-REM --- Verify the package really carries this build before touching the PC ---
-REM Compare the MSI payload against the staged overlay. If they disagree the MSI
-REM is stale and installing it would regress the UI.
-echo [1/4] Kiem tra goi cai dat...
+echo [1/4] Kiem tra goi cai dat doi chieu build receipt...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$msi='%MSI%'; $stage='%STAGE%';" ^
-  "$qss=Join-Path $stage 'resources\dark_theme.qss';" ^
-  "if(Test-Path -LiteralPath $qss){" ^
-  "  $t=Get-Content -LiteralPath $qss -Raw;" ^
-  "  $ok=($t -match '#SidebarButton,\s*#SidebarUtility\s*\{[^}]*text-align:left');" ^
-  "  Write-Host ('      left-align trong stage : ' + $ok);" ^
-  "  if(-not $ok){ exit 9 }" ^
-  "} else { Write-Host '      [CANH BAO] khong thay stage qss'; exit 9 }" ^
-  "Write-Host ('      MSI SHA256 : ' + (Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash)"
-set "PRECHECK=%ERRORLEVEL%"
-if not "%PRECHECK%"=="0" (
+  "$r=Get-Content -LiteralPath '%RECEIPT%' -Raw | ConvertFrom-Json;" ^
+  "$msiHash=(Get-FileHash -LiteralPath '%MSI%' -Algorithm SHA256).Hash;" ^
+  "Write-Host ('      MSI  sha256 : ' + $msiHash);" ^
+  "Write-Host ('      ky vong    : ' + $r.msi.sha256);" ^
+  "if($msiHash -ne $r.msi.sha256){ Write-Host '      [LOI] MSI KHONG khop receipt - goi nay khong phai ban vua build.'; exit 9 }" ^
+  "Write-Host ('      payload exe : ' + $r.payload.sha256 + '  (' + $r.payload.bytes + ' bytes)');" ^
+  "Write-Host '      -- MSI khop receipt.'"
+if errorlevel 1 (
     echo.
-    echo [LOI] Stage chua co ban va loi. Dong goi lai truoc khi cai.
+    echo [LOI] Kiem tra truoc that bai. Dong goi lai truoc khi cai.
     pause
     exit /b 1
 )
@@ -79,25 +81,32 @@ if not "%RC%"=="0" (
 echo [4/4] Kiem chung ban DA CAI tren PC...
 echo.
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$r=Get-Content -LiteralPath '%RECEIPT%' -Raw | ConvertFrom-Json;" ^
   "$t='%TARGET%';" ^
   "$exe=Join-Path $t 'VQEAFEngine.exe';" ^
-  "$qss=Join-Path $t 'app\resources\dark_theme.qss';" ^
-  "if(-not (Test-Path -LiteralPath $exe)){ Write-Host '  [LOI] khong thay exe'; exit 1 }" ^
+  "if(-not (Test-Path -LiteralPath $exe)){ Write-Host '  [LOI] khong thay VQEAFEngine.exe'; exit 1 }" ^
   "$i=Get-Item -LiteralPath $exe;" ^
-  "Write-Host ('  exe          : ' + $i.Length + ' bytes  ' + $i.LastWriteTime);" ^
-  "Write-Host ('  exe SHA256   : ' + (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash);" ^
-  "if(Test-Path -LiteralPath $qss){" ^
-  "  $s=Get-Content -LiteralPath $qss -Raw;" ^
-  "  $left=($s -match '#SidebarButton,\s*#SidebarUtility\s*\{[^}]*text-align:left');" ^
-  "  Write-Host ('  can trai text: ' + $left);" ^
-  "  Write-Host ('  qss SHA256   : ' + (Get-FileHash -LiteralPath $qss -Algorithm SHA256).Hash);" ^
-  "} else { Write-Host '  [LOI] khong thay dark_theme.qss' }" ^
-  "Write-Host '';" ^
-  "Write-Host '  Bo goc 4 goc nam trong exe (PyInstaller PYZ) - kiem bang cach mo app.'"
+  "$h=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash;" ^
+  "Write-Host ('  exe        : ' + $i.Length + ' bytes  ' + $i.LastWriteTime);" ^
+  "Write-Host ('  exe sha256 : ' + $h);" ^
+  "Write-Host ('  ky vong    : ' + $r.payload.sha256);" ^
+  "if($h -eq $r.payload.sha256){" ^
+  "  Write-Host '  -- KHOP: ban tren PC chinh la ban vua dong goi.'" ^
+  "} else {" ^
+  "  Write-Host '  -- [CANH BAO] KHONG khop: PC dang chay build khac.';" ^
+  "  exit 2" ^
+  "}"
+set "VF=%ERRORLEVEL%"
 
 echo.
 echo ============================================================
-echo  Xong. Mo VQEAFEngine tu Start Menu hoac Desktop.
+if "%VF%"=="0" (
+    echo  Xong. Mo VQEAFEngine tu Start Menu hoac Desktop.
+) else (
+    echo  Cai dat xong nhung payload KHONG khop. Xem canh bao o tren.
+)
 echo  Log: %LOG%
 echo ============================================================
+echo.
 pause
+exit /b %VF%

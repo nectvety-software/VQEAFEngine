@@ -5,13 +5,14 @@ import copy
 from typing import Any
 
 from PySide6.QtCore import QMimeData, QPoint, QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import (QColor, QDrag, QFont, QFontMetrics, QPainter,
-                           QPainterPath, QPen, QPixmap)
+from PySide6.QtGui import (QColor, QDrag, QFont, QFontMetrics, QLinearGradient,
+                           QPainter, QPainterPath, QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import QMenu, QPushButton, QToolButton, QWidget
 
 from .custom_dialog import ColorPickerDialog
 from .icons import icon
 from .ui_design_model import COMPONENT_TYPES
+from .ui_design_tokens import (BUTTON_SIZE_ORDER, BUTTON_SIZES, action_bar_metrics)
 
 MIME_TYPE = "application/x-vqeaf-ui-component"
 GRID = 4
@@ -420,13 +421,21 @@ class DesignCanvas(QWidget):
 
     def _paint_text(self, painter: QPainter, rect: QRectF, text: str,
                     color: QColor, size: int, bold: bool = False,
-                    align: str = "left") -> None:
+                    align: str = "left", inset: float = 8) -> None:
+        """Draw text inside ``rect``, inset from the edges by ``inset``.
+
+        A ``Label`` is a bare text box: the designer sizes it to the glyphs, so
+        an inset there silently eats the last characters ("Tai nghe Bluetooth"
+        rendered as "Tai nghe Bluetoo"). Callers that own padding pass it
+        explicitly; a label passes 0 and gets exactly the box it declares.
+        """
         painter.setFont(self._text_font(size, bold))
         painter.setPen(color)
         flag = {"left": Qt.AlignmentFlag.AlignLeft,
                 "center": Qt.AlignmentFlag.AlignHCenter,
                 "right": Qt.AlignmentFlag.AlignRight}.get(align, Qt.AlignmentFlag.AlignLeft)
-        painter.drawText(rect.adjusted(8, 0, -8, 0), flag | Qt.AlignmentFlag.AlignVCenter,
+        target = rect.adjusted(inset, 0, -inset, 0) if inset else rect
+        painter.drawText(target, flag | Qt.AlignmentFlag.AlignVCenter,
                          str(text).replace("\n", " "))
 
     def _paint_text_raw(self, painter: QPainter, rect: QRectF, text: str,
@@ -447,52 +456,9 @@ class DesignCanvas(QWidget):
         rect = QRectF(x, y, w, h)
         bg = _qcolor(component.get("bg"), "#FFFFFF")
         screen_bg = _qcolor(self.screen.get("background"), "#F8FAFD")
+        # StatusBar is retired: the OS draws the bar, so this is a no-op.
         if kind == "StatusBar":
-            painter.fillRect(rect, bg)
-            painter.setPen(Qt.PenStyle.NoPen)
-            if component.get("island", True):
-                island_w = min(84.0, max(64.0, w / 3))
-                island_h = max(12.0, min(22.0, h - 6))
-                island_x = x + (w - island_w) / 2
-                island_y = y + (h - island_h) / 2
-                painter.setBrush(QColor("#000000"))
-                painter.drawRoundedRect(QRectF(island_x, island_y, island_w, island_h),
-                                        island_h / 2, island_h / 2)
-                painter.setBrush(QColor("#2C2C2E"))
-                painter.drawEllipse(QRectF(island_x + island_w - 14, island_y + island_h / 2 - 2, 4, 4))
-            fg = _qcolor(component.get("fg"), "#111114")
-            size = int(component.get("font_size", 14))
-            self._paint_text_raw(painter, QRectF(x + 18, y, 64, h),
-                                 str(component.get("text", "9:41")), fg, size,
-                                 bool(component.get("bold", True)))
-            battery_w, battery_h = 24.0, 12.0
-            margin, nub = 14.0, 2.0
-            battery_x = x + w - margin - battery_w - nub
-            battery_y = y + (h - battery_h) / 2
-            bar_w, bar_gap = 3.0, 2.0
-            bars_w = bar_w * 4 + bar_gap * 3
-            carrier_w = 28.0
-            carrier_x = battery_x - 6 - carrier_w
-            bars_x = (carrier_x - 6 if component.get("subtitle") else battery_x - 6) - bars_w
-            base = y + h - max(2.0, 8.0)
-            painter.setBrush(fg)
-            for index, bar_height in enumerate((4, 6, 8, 10)):
-                painter.drawRoundedRect(QRectF(bars_x + index * (bar_w + bar_gap),
-                                               base - bar_height, bar_w, bar_height), 1, 1)
-            if component.get("subtitle"):
-                self._paint_text_raw(painter, QRectF(carrier_x, y, carrier_w, h),
-                                     str(component.get("subtitle")), fg, max(8, size - 3), False, "right")
-            painter.setBrush(fg)
-            painter.drawRoundedRect(QRectF(battery_x, battery_y, battery_w, battery_h), 4, 4)
-            painter.setBrush(bg)
-            painter.drawRoundedRect(QRectF(battery_x + 1, battery_y + 1, battery_w - 2, battery_h - 2), 3, 3)
-            pct = max(0, min(100, int(component.get("value", 82))))
-            fill_w = min(battery_w - 4, max(0.0, (battery_w - 2) * pct / 100))
-            if fill_w > 0:
-                painter.setBrush(fg)
-                painter.drawRoundedRect(QRectF(battery_x + 2, battery_y + 2, fill_w, battery_h - 4), 1, 1)
-            painter.setBrush(fg)
-            painter.drawRoundedRect(QRectF(battery_x + battery_w, battery_y + 4, nub, 4), 1, 1)
+            return
         elif kind == "NavigationBar":
             painter.fillRect(rect, bg)
             fg = _qcolor(component.get("fg"), "#111114")
@@ -625,7 +591,47 @@ class DesignCanvas(QWidget):
                 self._paint_text(painter, QRectF(x + 20, y + 40, w - 40, 24),
                                  str(component.get("subtitle", "")),
                                  QColor(fg.red(), fg.green(), fg.blue(), 200), 12)
+        elif kind == "ActionBar":
+            # 56 px band, content centred on the inner 48 px, matching the C.
+            metrics = action_bar_metrics(int(component.get("h", 56)))
+            inset = float(metrics["inset"])
+            content_h = max(1.0, h - inset * 2)
+            icon_sz = float(metrics["icon"])
+            pad = float(metrics["pad_x"])
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(bg)
+            painter.drawRect(rect)
+            slots = [s.strip() for s in str(component.get("items", "")).split("|") if s.strip()]
+            leading = slots[:1] if len(slots) > 1 else []
+            trailing = slots[1:] if len(slots) > 1 else []
+            cursor = x + pad
+            fg_colour = _qcolor(component.get("fg"), "#FFFFFF")
+            if leading:
+                chip = QRectF(cursor, y + inset + (content_h - icon_sz) / 2, icon_sz, icon_sz)
+                painter.setBrush(fg_colour)
+                painter.drawRoundedRect(chip, icon_sz / 2, icon_sz / 2)
+                self._paint_text(painter, chip, leading[0][:1], bg,
+                                 max(8, int(icon_sz / 2)), True, "center")
+                cursor += icon_sz + 8
+            right_reserve = min(w / 2, len(trailing) * (icon_sz + 8))
+            title_rect = QRectF(cursor, y + inset,
+                                max(1.0, (x + w - pad) - cursor - right_reserve), content_h)
+            self._paint_text(painter, title_rect, str(component.get("text", "")),
+                             fg_colour,
+                             int(component.get("font_size", 18)),
+                             bool(component.get("bold", True)), "left")
+            icon_x = x + w - pad - icon_sz
+            for slot in reversed(trailing):
+                if icon_x < cursor + title_rect.width():
+                    break
+                chip = QRectF(icon_x, y + inset + (content_h - icon_sz) / 2, icon_sz, icon_sz)
+                painter.setBrush(fg_colour)
+                painter.drawRoundedRect(chip, icon_sz / 2, icon_sz / 2)
+                self._paint_text(painter, chip, slot[:1], bg,
+                                 max(8, int(icon_sz / 2)), True, "center")
+                icon_x -= icon_sz + 8
         elif kind == "Card":
+
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 28))
             painter.drawRoundedRect(rect.translated(0, 3), float(component.get("radius", 16)),
@@ -638,12 +644,20 @@ class DesignCanvas(QWidget):
             painter.drawRoundedRect(rect, float(component.get("radius", 16)),
                                     float(component.get("radius", 16)))
         elif kind == "Label":
+            # No inset: the label box is the text box. The generated C uses a
+            # zero pad for labels too, so canvas and device stay identical.
             self._paint_text(painter, rect, str(component.get("text", "")),
                              _qcolor(component.get("color"), "#1B1B1F"),
                              int(component.get("font_size", 22)), bool(component.get("bold")),
-                             str(component.get("align", "left")))
+                             str(component.get("align", "left")), inset=0)
         elif kind == "Button":
-            radius = h / 2
+            size_key = str(component.get("size") or "custom").lower()
+            if size_key in BUTTON_SIZE_ORDER:
+                # Token-sized buttons keep their own corner radius instead of
+                # the pill default, so the canvas matches the generated C.
+                radius = float(component.get("radius", BUTTON_SIZES[size_key]["radius"]))
+            else:
+                radius = h / 2
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(bg if component.get("filled", True) else QColor(screen_bg))
             painter.drawRoundedRect(rect, radius, radius)
@@ -651,8 +665,15 @@ class DesignCanvas(QWidget):
                 painter.setPen(QPen(bg, 1.2))
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawRoundedRect(rect.adjusted(0.7, 0.7, -0.7, -0.7), radius, radius)
+            # An outline button has the screen colour inside, so its label has
+            # to take the stroke colour; the on-accent `fg` is usually white
+            # and would vanish against a light interior.
+            label_colour = (_qcolor(component.get("fg"), "#FFFFFF")
+                            if component.get("filled", True) else bg)
             self._paint_text(painter, rect, str(component.get("text", "")),
-                             _qcolor(component.get("fg"), "#FFFFFF"), 16, True, "center")
+                             label_colour,
+                             int(component.get("font_size", 16)),
+                             True, "center")
         elif kind == "TextBox":
             painter.setPen(QPen(QColor(218, 220, 224), 1.2))
             painter.setBrush(bg)
@@ -712,11 +733,93 @@ class DesignCanvas(QWidget):
             painter.setBrush(_qcolor(component.get("color"), "#0B57D0"))
             painter.drawRoundedRect(QRectF(x, y, w * value / 100, h), h / 2, h / 2)
         elif kind == "Image":
-            painter.setPen(QPen(QColor(184, 193, 206), 1, Qt.PenStyle.DashLine))
+            # Mirror ui_image() in the generated C: two colours and a pattern.
+            # Keeping both paths structurally identical is what stops the
+            # designer preview and the device frame from drifting apart.
+            from_colour = _qcolor(component.get("bg"), "#EEF2F7")
+            to_colour = _qcolor(component.get("color"), "#8A95AD")
+            style = str(component.get("image_style") or "fade").lower()
+            radius = min(h / 2, float(component.get("radius", 12)))
+            path = QPainterPath()
+            path.addRoundedRect(rect, radius, radius)
+            painter.save()
+            painter.setClipPath(path)
+            if style == "stripes":
+                band = 16.0
+                index = 0
+                offset = -h
+                while offset < w + h:
+                    shade = QColor(from_colour) if index % 2 == 0 else QColor(to_colour)
+                    painter.setBrush(shade)
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.drawPolygon(QPolygonF([
+                        QPointF(x + offset, y + h),
+                        QPointF(x + offset + band, y + h),
+                        QPointF(x + offset + band + h, y),
+                        QPointF(x + offset + h, y),
+                    ]))
+                    offset += band
+                    index += 1
+            elif style == "dots":
+                painter.fillRect(rect, from_colour)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(to_colour)
+                step = 16.0
+                dot = 6.0
+                gy = 0.0
+                while gy < h:
+                    gx = 0.0
+                    while gx < w:
+                        painter.drawEllipse(QRectF(x + gx, y + gy, dot, dot))
+                        gx += step
+                    gy += step
+            else:
+                # Fade: Qt has a real gradient, so use it rather than faking
+                # bands the way the C has to.
+                gradient = QLinearGradient(
+                    QPointF(x, y) if style == "vertical" else QPointF(x, y),
+                    QPointF(x, y + h) if style == "vertical" else QPointF(x + w, y))
+                gradient.setColorAt(0.0, from_colour)
+                gradient.setColorAt(1.0, to_colour)
+                painter.fillRect(rect, gradient)
+            painter.restore()
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(0, 0, 0, 28), 1))
+            painter.drawRoundedRect(rect, radius, radius)
+        elif kind == "CartButton":
+            # Same construction as the C: pill, cart glyph, count badge.
+            fg = _qcolor(component.get("fg"), "#FFFFFF")
+            radius = min(h / 2, float(component.get("radius", 22)))
+            labelled = str(component.get("layout") or "compact").lower() == "labelled"
+            glyph_w = max(18.0, min(h - 8, 28.0))
+            glyph_x = x + max(6.0, (w - glyph_w) / 2) if not labelled else x + 10
+            glyph_y = y + (h - glyph_w) / 2
+            painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(bg)
-            painter.drawRoundedRect(rect, 10, 10)
-            self._paint_text(painter, rect, str(component.get("text", "Image")),
-                             _qcolor(component.get("color"), "#8A95AD"), 16, False, "center")
+            painter.drawRoundedRect(rect, radius, radius)
+            body_h = max(10.0, glyph_w - 8)
+            body_y = glyph_y + 6
+            painter.setBrush(fg)
+            painter.drawRoundedRect(QRectF(glyph_x, body_y, glyph_w - 4, body_h), 2, 2)
+            painter.setBrush(bg)
+            painter.drawRoundedRect(QRectF(glyph_x + 2, body_y + 3,
+                                           max(1.0, glyph_w - 8), max(1.0, body_h - 6)), 1, 1)
+            painter.setBrush(fg)
+            painter.drawRect(QRectF(glyph_x + 6, glyph_y, 2, max(2.0, 7.0)))
+            if labelled and component.get("text"):
+                self._paint_text_raw(
+                    painter, QRectF(glyph_x + glyph_w + 6, y, max(1.0, w - glyph_w - 12), h),
+                    str(component.get("text")), fg, int(component.get("font_size", 13)), False)
+            count = max(0, min(99, int(component.get("value", 0) or 0)))
+            if count > 0:
+                badge = max(14.0, min(20.0, h / 2))
+                badge_x = x + w - badge - 4
+                badge_y = y + 4
+                painter.setBrush(QColor("#E5484D"))
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.drawEllipse(QRectF(badge_x, badge_y, badge, badge))
+                self._paint_text_raw(painter, QRectF(badge_x, badge_y, badge, badge),
+                                     str(count), QColor("#FFFFFF"), max(9, int(badge / 2)), True, "center")
         elif kind == "Spacer":
             painter.setPen(QPen(QColor(120, 140, 170, 80), 1, Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)

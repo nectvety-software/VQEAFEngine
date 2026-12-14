@@ -1,0 +1,26 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 6,
+  "runtime": "native",
+  "id": "org.vqeaf.neon-files",
+  "name": "Neon Files",
+  "version": "1.0.0",
+  "description": "Neon violet file manager drawn with the QEAF component library from VQGraphies (ABI v6)",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "roboto",
+  "min_os": "0.2.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive",
+    "storage.read"
+  ],
+  "dependencies": [],
+  "signature": null
+}

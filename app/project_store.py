@@ -22,7 +22,8 @@ COREMRE_VERSION = ENGINE_VERSION
 
 PROJECT_TEMPLATES = {
     "qeapp": {"name": "QEAPP (.qe)", "description": "Cấu trúc như examples/hello-qeapp: manifest.json, src/main.qe, libs/, assets/, packaging/, compiler/, build.py, tests/. Build/validate .qeapp; gói .qe v1 chạy trên thiết bị violet."},
-    "qeapp-native": {"name": "QEAPP native (C/.qen)", "description": "Cấu trúc như examples/terminal-qeapp: native ABI v2, src/main.c và native/x86_64/app.qen. Build .qeapp và chạy máy ảo QEAPP (qeaf-sim) trên host."},
+    "qeapp-native": {"name": "QEAPP native (C/.qen)", "description": "Cấu trúc như template_qeapp_native: native ABI v6, src/main.c, build sinh native/arm64/app.qen cho thiết bị violet. Build .qeapp arm64; Run tự build x86_64 cho qeaf-sim."},
+    "qeapp-rust": {"name": "QEAPP native (Rust/.qen)", "description": "Cấu trúc như template_qeapp_rust: native ABI v6, src/main.rs, sdk/rust/ vendored, build sinh native/arm64/app.qen bằng rustc. Build .qeapp arm64; Run tự build x86_64 cho qeaf-sim."},
 }
 INVALID_WINDOWS_NAMES = {"CON","PRN","AUX","NUL",*(f"COM{i}" for i in range(1,10)),*(f"LPT{i}" for i in range(1,10))}
 
@@ -234,7 +235,7 @@ class ProjectStore:
         tk=template_key if template_key in PROJECT_TEMPLATES else "qeapp-native"
         project_dir.mkdir(parents=True, exist_ok=True)
         now=datetime.now(timezone.utc).isoformat()
-        if tk in {"qeapp", "qeapp-native"}:
+        if tk in {"qeapp", "qeapp-native", "qeapp-rust"}:
             return self._create_qeapp_project(project_name, project_dir, tk, now, kwargs)
         raise ValueError(f"Loại dự án không hỗ trợ: {tk}")
     def _create_qeapp_project(self, project_name, project_dir, template_key, now, kwargs):
@@ -249,15 +250,35 @@ class ProjectStore:
         if not re.fullmatch(r"[a-z0-9]+(?:[.-][a-z0-9]+)+",manifest_id):
             manifest_id=f"org.vqeaf.{slug}"
         native=template_key=="qeapp-native"
-        template_dir=Path(__file__).resolve().parent.parent/("template_qeapp_native" if native else "template_qeapp")
+        rust=template_key=="qeapp-rust"
+        template_dir=Path(__file__).resolve().parent.parent/(
+            "template_qeapp_rust" if rust else
+            "template_qeapp_native" if native else "template_qeapp")
         if not template_dir.is_dir(): raise FileNotFoundError(f"Thiếu thư mục template {template_dir.name}/ trong VQEAFEngine.")
-        shutil.copytree(template_dir,project_dir,dirs_exist_ok=True,ignore=shutil.ignore_patterns("build","__pycache__"))
+        # "native" and "build" hold build artifacts, not template content. They
+        # are skipped so that building the template in place (which `qeaf build`
+        # writes to native/<arch>/app.qen) cannot leak a stale module into a
+        # project the user creates afterwards -- the copied .qen would shadow
+        # the real build result and ship old code under a new manifest.
+        shutil.copytree(template_dir,project_dir,dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("build","__pycache__","native"))
         manifest=json.loads((project_dir/"manifest.json").read_text(encoding="utf-8"))
         manifest.update({"id":manifest_id,"name":project_name})
         (project_dir/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
         packaging={"format":"qeapp-packaging","format_version":1,"name":slug}
+        if rust: packaging["language"]="rust"
         (project_dir/"packaging"/"package.json").write_text(json.dumps(packaging,indent=2)+"\n",encoding="utf-8")
-        if not native:
+        if rust:
+            # A Rust project has no src/main.qe to overwrite, and the C design
+            # generator must never run into it: qecompile rejects a project that
+            # has both .c and .rs under src/, so any stray ui_design.c would make
+            # the project unbuildable. Dropping design/ui.json is what keeps the
+            # designer from generating one.
+            design=project_dir/"design"/"ui.json"
+            if design.is_file(): design.unlink()
+            if design.parent.is_dir() and not any(design.parent.iterdir()):
+                design.parent.rmdir()
+        elif not native:
             identifier=re.sub(r"[^A-Za-z0-9_]","",project_name) or "App"
             if identifier[0].isdigit(): identifier="App"+identifier
             script=f"app {identifier}\nprint {json.dumps('Hello from '+project_name,ensure_ascii=False)}\n"
@@ -268,9 +289,11 @@ class ProjectStore:
                             preview_variant=abs(hash(str(project_dir)))%6,
                             app_name=self.app_name_from_project(project_name),
                             template_key=template_key,kind="qeapp",
-                            platform="QEAPP (native ABI v2)" if native else "QEAPP (.qe)",
+                            platform=("QEAPP (native ABI v6, Rust)" if rust else
+                                      "QEAPP (native ABI v6)" if native else "QEAPP (.qe)"),
                             framework="VQEAF SDK",
-                            language="C (native .qen)" if native else "QE (.qe)",
+                            language=("Rust (native .qen)" if rust else
+                                      "C (native .qen)" if native else "QE (.qe)"),
                             package_name=pkg_name)
         self._write_descriptor(project)
         return self.upsert(project)
@@ -281,12 +304,20 @@ class ProjectStore:
         if manifest is not None:
             now=datetime.now(timezone.utc).isoformat()
             native=str(manifest.get("entry","")).endswith(".qen")
+            # A native project can be C or Rust, and the entry path looks the
+            # same either way. Rust is detected by the source it actually has,
+            # so a scaffold copied in from the SDK is registered correctly
+            # instead of being labelled C and then failing to build.
+            rust=native and any((p/"src").rglob("*.rs"))
+            template_key="qeapp-rust" if rust else "qeapp-native" if native else "qeapp"
             info=ProjectInfo(name=str(manifest.get("name") or p.name),path=str(p),created_at=now,modified_at=now,
                              app_name=self.app_name_from_project(str(manifest.get("name") or p.name)),
-                             template_key="qeapp-native" if native else "qeapp",kind="qeapp",
-                             platform="QEAPP (native ABI v2)" if native else "QEAPP (.qe)",
+                             template_key=template_key,kind="qeapp",
+                             platform=("QEAPP (native ABI v6, Rust)" if rust else
+                                       "QEAPP (native ABI v6)" if native else "QEAPP (.qe)"),
                              framework="VQEAF SDK",
-                             language="C (native .qen)" if native else "QE (.qe)",
+                             language=("Rust (native .qen)" if rust else
+                                       "C (native .qen)" if native else "QE (.qe)"),
                              package_name=str(manifest.get("id") or p.name))
             info=self.upsert(info)
             self._write_descriptor(info)
@@ -312,15 +343,18 @@ class ProjectStore:
     def _from_descriptor(self, root, name, data, now):
         """Tạo ProjectInfo từ descriptor có sẵn để không mất App ID/metadata."""
         if data.get("kind")=="qeapp":
-            native=data.get("template")=="qeapp-native"
+            native=data.get("template") in ("qeapp-native","qeapp-rust")
+            rust=data.get("template")=="qeapp-rust"
             info=ProjectInfo(name=str(name),path=str(root),created_at=data.get("created_at") or now,modified_at=now,
                              app_name=data.get("app_name") or self.app_name_from_project(str(name)),
                              app_id=str(data.get("app_id") or "0"),
                              template_key=data.get("template") if data.get("template") in PROJECT_TEMPLATES else "qeapp",
                              kind="qeapp",
-                             platform="QEAPP (native ABI v2)" if native else "QEAPP (.qe)",
+                             platform=("QEAPP (native ABI v6, Rust)" if rust else
+                                       "QEAPP (native ABI v6)" if native else "QEAPP (.qe)"),
                              framework="VQEAF SDK",
-                             language="C (native .qen)" if native else "QE (.qe)",
+                             language=("Rust (native .qen)" if rust else
+                                       "C (native .qen)" if native else "QE (.qe)"),
                              package_name=data.get("package_name") or self.package_from_project_name(str(name)))
             return info
         screen=data.get("screen") or {}

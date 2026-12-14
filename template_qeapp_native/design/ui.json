@@ -1,0 +1,84 @@
+{
+  "format": "vqeaf-ui-design",
+  "version": 1,
+  "font": "google-sans-flex",
+  "active_screen": "Screen1",
+  "screens": [
+    {
+      "name": "Screen1",
+      "title": "Ứng dụng QEAPP",
+      "width": 360,
+      "height": 780,
+      "background": "#F8FAFD",
+      "light": true,
+      "components": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 360,
+          "h": 72,
+          "text": "Ứng dụng QEAPP",
+          "subtitle": "Thiết kế giao diện kéo thả",
+          "bg": "#0B57D0",
+          "fg": "#FFFFFF",
+          "type": "AppBar",
+          "name": "AppBar1",
+          "visible": true
+        },
+        {
+          "x": 24,
+          "y": 104,
+          "w": 312,
+          "h": 180,
+          "bg": "#FFFFFF",
+          "radius": 18,
+          "elevation": 1,
+          "type": "Card",
+          "name": "Card1",
+          "visible": true
+        },
+        {
+          "x": 44,
+          "y": 128,
+          "w": 272,
+          "h": 38,
+          "text": "Chào mừng!",
+          "color": "#1B1B1F",
+          "font_size": 28,
+          "bold": true,
+          "align": "left",
+          "type": "Label",
+          "name": "Label1",
+          "visible": true
+        },
+        {
+          "x": 44,
+          "y": 174,
+          "w": 272,
+          "h": 32,
+          "text": "Kéo thành phần từ Palette vào màn hình.",
+          "color": "#1B1B1F",
+          "font_size": 15,
+          "bold": false,
+          "align": "left",
+          "type": "Label",
+          "name": "Label2",
+          "visible": true
+        },
+        {
+          "x": 44,
+          "y": 226,
+          "w": 272,
+          "h": 48,
+          "text": "Bắt đầu",
+          "bg": "#0B57D0",
+          "fg": "#FFFFFF",
+          "filled": true,
+          "type": "Button",
+          "name": "Button1",
+          "visible": true
+        }
+      ]
+    }
+  ]
+}

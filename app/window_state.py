@@ -68,8 +68,15 @@ class WindowStateController(QObject):
         the rounded corners would sit at the startup coordinates and the new area
         would either be clipped away or left square.
         """
-        if obj is self.root_frame and event.type() == QEvent.Type.Resize:
-            self._apply_rounded_corners(self.window.isMaximized())
+        # Qt can deliver a resize while this controller is being torn down, and
+        # PySide clears the Python attributes before the C++ object dies. A
+        # plain `self.root_frame` then raised AttributeError on every shutdown
+        # (`test_ui_design` printed it twice per run).
+        frame = getattr(self, "root_frame", None)
+        window = getattr(self, "window", None)
+        if frame is not None and window is not None and obj is frame \
+                and event.type() == QEvent.Type.Resize:
+            self._apply_rounded_corners(window.isMaximized())
         return super().eventFilter(obj, event)
 
     def show_initial(self) -> None:

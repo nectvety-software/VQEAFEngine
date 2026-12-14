@@ -1,0 +1,844 @@
+#!/usr/bin/env python3
+import argparse
+from functools import lru_cache
+import importlib.util
+import json
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path, PurePosixPath
+
+# A project path can be Vietnamese ("...\VQEAF Projects\Xếp Hình 4x4"), and the
+# Windows console default codepage is cp1252: printing such a path used to
+# abort the build with UnicodeEncodeError after the package was already
+# written. Force UTF-8 with replacement so non-ASCII names never fail a build.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
+REQUIRED = {"format","format_version","id","name","version","min_os","entry","architecture","permissions","dependencies"}
+REQUIRED_V2 = REQUIRED | {"runtime","abi_version"}
+ID_RE = re.compile(r"^[a-z0-9]+(?:[.-][a-z0-9]+)+$")
+VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+KNOWN_FONTS = (
+    "google-sans-flex",
+    "roboto",
+    "ubuntu",
+    "kanit",
+    "prompt",
+    "bitcount-single",
+)
+
+ENTRY_RE = re.compile(r"^[A-Za-z0-9_./-]+\.qe$")
+
+def validate_manifest(m):
+    errors = []
+    if not isinstance(m, dict):
+        return ["manifest root must be an object"]
+    version = m.get("format_version")
+    if version == 1:
+        required = REQUIRED
+    elif version == 2:
+        required = REQUIRED_V2
+    else:
+        required = REQUIRED
+    missing = sorted(required - set(m))
+    if missing:
+        errors.append("missing fields: " + ", ".join(missing))
+    if m.get("format") != "qeapp":
+        errors.append("format must be qeapp")
+    if version not in (1, 2):
+        errors.append("format_version must be 1 or 2")
+    if not ID_RE.fullmatch(str(m.get("id", ""))):
+        errors.append("id must use reverse-domain style")
+    if not VERSION_RE.fullmatch(str(m.get("version", ""))):
+        errors.append("version must be semantic x.y.z")
+    if version == 2:
+        if m.get("runtime") != "native":
+            errors.append("runtime must be native for format_version 2")
+        if not isinstance(m.get("abi_version"), int) or \
+                m.get("abi_version") not in (2, 3, 4, 5, 6):
+            errors.append("abi_version must be 2, 3, 4, 5 or 6")
+        entry = str(m.get("entry", ""))
+        if not re.fullmatch(r"^[A-Za-z0-9_./-]+\.qen$", entry) or \
+                entry.startswith("/") or ".." in entry.split("/"):
+            errors.append("entry must be a relative .qen path")
+        if not isinstance(m.get("permissions"), list):
+            errors.append("permissions must be an array")
+    else:
+        if not ENTRY_RE.fullmatch(str(m.get("entry", ""))):
+            errors.append("entry must be a relative .qe path")
+    arches = m.get("architecture")
+    if not isinstance(arches, list) or not arches or \
+            any(x not in ("arm64", "aarch64", "x86_64") for x in arches):
+        errors.append("architecture must contain arm64, aarch64 and/or x86_64")
+    else:
+        if any(arches.count(x) > 1 for x in arches):
+            errors.append("architecture must not contain duplicates")
+        if version == 2 and len(arches) != 1:
+            errors.append("format_version 2 requires exactly one architecture")
+    if "icon" in m and m["icon"] != "assets/icon.rgba":
+        errors.append("Runtime icon must be assets/icon.rgba")
+    for key in ("permissions", "dependencies"):
+        if not isinstance(m.get(key), list):
+            errors.append(key + " must be an array")
+    if "font" in m and m["font"] is not None:
+        font = m["font"]
+        if not isinstance(font, str) or font not in KNOWN_FONTS:
+            errors.append("font must be one of: " + ", ".join(KNOWN_FONTS))
+    if "orientation" in m and m["orientation"] not in ("portrait", "landscape"):
+        errors.append("orientation must be portrait or landscape")
+    return errors
+
+def validate_package(package, require_trusted=False):
+    errors = []
+    try:
+        with zipfile.ZipFile(package) as z:
+            names = z.namelist()
+            if len(names) != len(set(names)):
+                errors.append("duplicate ZIP paths")
+            for item in z.infolist():
+                p = PurePosixPath(item.filename)
+                if p.is_absolute() or ".." in p.parts or "\\" in item.filename:
+                    errors.append("unsafe package path: " + item.filename)
+                    continue
+                mode = (item.external_attr >> 16) & 0o170000
+                if mode == 0o120000:
+                    errors.append("symbolic links are not allowed: " + item.filename)
+            if "manifest.json" not in names:
+                return errors + ["manifest.json missing"]
+            manifest = json.loads(z.read("manifest.json"))
+            errors.extend(validate_manifest(manifest))
+            entry = manifest.get("entry")
+            if entry not in names:
+                errors.append("entry file missing: " + str(entry))
+            elif str(entry).endswith(".qe"):
+                errors.extend(compile_qe(z.read(entry).decode("utf-8", "replace")))
+            elif str(entry).endswith(".qen"):
+                # Phase 2: module is validated structurally; it is never loaded.
+                data = z.read(entry)
+                arches = manifest.get("architecture") or []
+                expected = arches[0] if len(arches) == 1 else None
+                for error in load_qen().validate_module(data, expected):
+                    errors.append("native module %s: %s" % (entry, error))
+    except (OSError, zipfile.BadZipFile, json.JSONDecodeError) as exc:
+        errors.append(str(exc))
+    if not errors:
+        # Publisher trust is decided here, not in the structural checks above:
+        # a package can be valid and still come from a key nobody trusts.
+        try:
+            metadata = load_qeapp().preview_package(
+                Path(package), trusted=trusted_keys(), require_trusted=require_trusted)
+            if metadata.get("publisher_signed"):
+                state = "trusted" if metadata["publisher_trusted"] else "not trusted"
+                name = metadata.get("publisher_name") or ""
+                print("publisher: %s %s%s" % (
+                    metadata["publisher_key_id"], state,
+                    " (" + name + ")" if name else ""), file=sys.stderr)
+        except load_qeapp().QEAPPError as exc:
+            errors.append(str(exc))
+    return errors
+
+def inspect_package(package, as_json=False):
+    """Print manifest + native module header without installing or executing."""
+    path = Path(package)
+    qeapp = load_qeapp()
+    try:
+        metadata = qeapp.preview_package(path)
+    except qeapp.QEAPPError as exc:
+        print(f"ERROR [{exc.code}]: {exc.message}", file=sys.stderr)
+        return 1
+
+    module_info = None
+    with zipfile.ZipFile(path) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        entry = manifest["entry"]
+        if manifest.get("format_version") == 2 and entry.endswith(".qen"):
+            data = archive.read(entry)
+            qen = load_qen()
+            fields = qen._HEADER.unpack_from(data, 0)
+            arch_id = fields[3]
+            imports, exports = qen.read_tables(data)
+            module_info = {
+                "magic": fields[0].rstrip(b"\0").decode("ascii", "replace"),
+                "module_version": fields[1],
+                "abi_version": fields[2],
+                "arch_id": arch_id,
+                "arch": qen.ARCH_BY_ID.get(arch_id, "unknown"),
+                "arch_alias": "aarch64" if arch_id == 1 else None,
+                "flags": fields[4],
+                "header_size": fields[5],
+                "section_count": fields[6],
+                "module_size": fields[7],
+                "code_size": fields[8],
+                "rodata_size": fields[9],
+                "data_size": fields[10],
+                "bss_size": fields[11],
+                "entry_offset": fields[12],
+                "imports_size": fields[13],
+                "exports_size": fields[14],
+                "payload_hash": fields[15],
+                "min_api": fields[16],
+                "imports": imports,
+                "exports": [{"name": name, "offset": offset}
+                            for name, offset in exports],
+            }
+
+    report = {
+        "package": str(path),
+        "id": metadata["id"],
+        "name": metadata["name"],
+        "version": metadata["version"],
+        "format_version": metadata["format_version"],
+        "runtime": metadata["runtime"],
+        "architecture": list(metadata["architecture"]),
+        "entry": metadata["entry"],
+        "abi_version": metadata["abi_version"],
+        "package_size": metadata["package_size"],
+        "package_sha256": metadata["package_sha256"],
+        "signature_verified": metadata["signature_verified"],
+        "signature_scheme": metadata["signature_scheme"],
+        "module": module_info,
+    }
+    if as_json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+        return 0
+
+    print("package: %s" % report["package"])
+    print("id: %s" % report["id"])
+    print("name: %s" % report["name"])
+    print("version: %s" % report["version"])
+    print("architecture: %s" % ", ".join(report["architecture"]))
+    print("entry: %s" % report["entry"])
+    print("abi_version: %s" % report["abi_version"])
+    if module_info is None:
+        print("module: none (declarative .qe)")
+    else:
+        print("module: %s arch=%s (%d) abi=%d header=%d code=%d rodata=%d "
+              "data=%d bss=%d entry=%d" % (
+                  module_info["magic"], module_info["arch"],
+                  module_info["arch_id"], module_info["abi_version"],
+                  module_info["header_size"], module_info["code_size"],
+                  module_info["rodata_size"], module_info["data_size"],
+                  module_info["bss_size"], module_info["entry_offset"]))
+        print("imports: %s" % (", ".join(module_info["imports"]) or "-"))
+        print("exports: %s" % (", ".join(
+            item["name"] for item in module_info["exports"]) or "-"))
+    print("signature: verified (%s)" % report["signature_scheme"])
+    print("sha256: %s" % report["package_sha256"])
+    return 0
+
+APP_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+def compile_qe(text):
+    """Syntax-check the declarative .qe entry script."""
+    return load_qeapp().compile_qe(text)
+
+def load_compiler():
+    source = Path(__file__).resolve().parents[1] / "compiler" / "qecompile.py"
+    spec = importlib.util.spec_from_file_location("qeaf_compiler", source)
+    compiler = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(compiler)
+    return compiler
+
+
+@lru_cache(maxsize=1)
+def load_qeapp():
+    source = Path(__file__).resolve().parents[1] / "qeapp" / "package.py"
+    spec = importlib.util.spec_from_file_location("qeapp_sdk", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_qen():
+    source = Path(__file__).resolve().parents[1] / "compiler" / "qen.py"
+    spec = importlib.util.spec_from_file_location("qeaf_qen", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_qesim():
+    source = Path(__file__).resolve().parents[1] / "simulator" / "qesim.py"
+    spec = importlib.util.spec_from_file_location("qeaf_qesim", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def simulator_sources_present():
+    """Are the C sources the host simulator is compiled from still on disk?
+
+    `qesim.CORE_SOURCES` points at `platform/violet/**` and `framework/simulator/**`.
+    Those trees are no longer in this repository, so a rebuild cannot succeed --
+    but a previously built `qeaf-sim.exe` still runs fine, and refusing to use it
+    turned a working simulator into a hard error.
+    """
+    try:
+        qesim = load_qesim()
+    except (OSError, ValueError):
+        return False
+    return all(Path(source).is_file() for source in qesim.CORE_SOURCES)
+
+
+def load_device_rules():
+    """Device-side package rules live with the package reader."""
+    source = Path(__file__).resolve().parents[1] / "qeapp" / "device.py"
+    spec = importlib.util.spec_from_file_location("qeaf_device", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_publisher():
+    """Publisher signing lives with the package reader, not in the CLI."""
+    source = Path(__file__).resolve().parents[1] / "qeapp" / "publisher.py"
+    spec = importlib.util.spec_from_file_location("qeaf_publisher", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def trusted_keys():
+    """Trust list for this machine (empty when the store is absent)."""
+    try:
+        return load_publisher().TrustStore().trusted()
+    except (OSError, ValueError):
+        return {}
+
+
+def run_publisher(action, path=None, name=None, out=None):
+    publisher = load_publisher()
+    if action == "init":
+        key = publisher.generate_key(name or "")
+        target = Path(out) if out else Path.cwd()
+        key_file = key.write(target / "publisher.key", name=name or "")
+        public_file = target / "publisher.pub"
+        public_file.write_text(json.dumps(key.public_json(), indent=2) + "\n",
+                               encoding="utf-8")
+        print("private key:", key_file)
+        print("public key: ", public_file)
+        print("publisher :", key.key_id)
+        print("Keep the private key off shared machines and out of version control.")
+        return 0
+    if action == "show":
+        if path is None:
+            print("ERROR: publisher show needs a key file", file=sys.stderr)
+            return 1
+        public, label = publisher.read_public_key(path)
+        print(json.dumps({"key_id": publisher.key_id(public),
+                          "fingerprint": publisher.fingerprint(public),
+                          "name": label,
+                          "trusted": publisher.fingerprint(public) in trusted_keys()},
+                         indent=2, sort_keys=True))
+        return 0
+    print("ERROR: unknown publisher action", file=sys.stderr)
+    return 1
+
+
+def run_trust(action, path=None):
+    publisher = load_publisher()
+    store = publisher.TrustStore()
+    if action == "list":
+        entries = store.load()
+        if not entries:
+            print("no trusted publishers (store: %s)" % store.path)
+            return 0
+        for fingerprint, record in sorted(entries.items()):
+            print("%s  %-24s %s" % (record.get("key_id", fingerprint[:16]),
+                                     record.get("name", ""), fingerprint))
+        return 0
+    if action in ("add", "remove"):
+        if path is None:
+            print("ERROR: trust %s needs a key file or fingerprint" % action,
+                  file=sys.stderr)
+            return 1
+        if action == "remove":
+            if not store.remove(path):
+                print("ERROR: no trusted publisher matches %s" % path, file=sys.stderr)
+                return 1
+            print("removed", path)
+            return 0
+        target = Path(path)
+        try:
+            if target.is_file() and zipfile.is_zipfile(target):
+                with zipfile.ZipFile(target) as archive:
+                    if "PUBLISHER.SIG" not in archive.namelist():
+                        print("ERROR: package has no PUBLISHER.SIG", file=sys.stderr)
+                        return 1
+                    record = publisher.read_publisher_entry(
+                        archive.read("PUBLISHER.SIG"))
+                public, label = record["public_key"], record.get("name", "")
+            else:
+                public, label = publisher.read_public_key(target)
+        except (OSError, ValueError) as exc:
+            print("ERROR:", exc, file=sys.stderr)
+            return 1
+        saved = store.add(public, label)
+        print("trusted %s (%s)" % (saved["key_id"], saved["name"]))
+        return 0
+    print("ERROR: unknown trust action", file=sys.stderr)
+    return 1
+
+
+def load_scanout():
+    source = Path(__file__).resolve().parents[1] / "simulator" / "scanout.py"
+    spec = importlib.util.spec_from_file_location("qeaf_scanout", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def device_listing(exe):
+    """Profiles the simulator knows about, as printed by `--list-devices`."""
+    proc = subprocess.run([str(exe), "--list-devices"], capture_output=True,
+                          text=True, encoding="utf-8", errors="replace")
+    return proc.stdout or ""
+
+
+def run_simulate(package, device=None, panel_fb=None, list_devices=False,
+                 screenshot=None, ui=False):
+    outdir = Path(__file__).resolve().parents[2] / "build" / "qeapp-simulator"
+    exe = outdir / "qeaf-sim.exe"
+    if screenshot is not None and Path(screenshot).suffix.lower() not in (".png", ".bmp", ".dib"):
+        print("ERROR: --screenshot must end with .png or .bmp", file=sys.stderr)
+        return 1
+    if simulator_sources_present():
+        try:
+            exe = load_qesim().build_simulator(outdir)
+        except (OSError, ValueError) as exc:
+            print("ERROR:", exc, file=sys.stderr)
+            return 1
+    elif not exe.is_file():
+        print("ERROR: the host simulator cannot be built: its C sources "
+              "(platform/violet/**, framework/simulator/**) are not present, and "
+              "there is no prebuilt %s to fall back to." % exe, file=sys.stderr)
+        return 1
+    else:
+        # Deliberately quiet on stdout: `simulate` output is parsed by scripts.
+        print("simulate: C sources absent, using prebuilt %s" % exe.name,
+              file=sys.stderr)
+    args = [str(exe)]
+    if list_devices:
+        args.append("--list-devices")
+        return subprocess.run(args).returncode
+    if package is None or not package.is_file():
+        print("ERROR: package not found", file=sys.stderr)
+        return 1
+    args.append(str(package))
+    # The simulator only writes the panel scanout when `--device` is given: it
+    # answered `--panel-fb` alone with an empty run, so pick the profile here
+    # instead of letting a screenshot silently come out blank.
+    scanout = load_scanout() if (screenshot is not None or panel_fb) else None
+    if scanout is not None and device is None:
+        panels = scanout.parse_device_panels(device_listing(exe))
+        if not panels:
+            print("ERROR: the simulator reported no device profiles", file=sys.stderr)
+            return 1
+        device = next(iter(panels))
+    if device:
+        args.extend(["--device", device])
+    if ui:
+        args.append("--ui")
+    # A screenshot needs the scanout on disk first; keep it out of the project
+    # and remove it once the image is written. The path must not exist yet: the
+    # simulator creates the scanout exclusively and leaves an existing file
+    # untouched (a NamedTemporaryFile gave a 0-byte image silently).
+    temporary = None
+    if screenshot is not None and panel_fb is None:
+        temporary = Path(tempfile.mkdtemp(prefix="qeaf-scanout-"))
+        panel_fb = temporary / "panel.raw"
+    if panel_fb:
+        args.extend(["--panel-fb", str(panel_fb)])
+    code = subprocess.run(args).returncode
+    if temporary is not None:
+        try:
+            if code == 0:
+                width, height = scanout.panel_size(device, device_listing(exe))
+                scanout.save_screenshot(screenshot, width, height,
+                                        Path(panel_fb).read_bytes())
+                print("screenshot: %s %dx%d" % (screenshot, width, height))
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            print("ERROR:", exc, file=sys.stderr)
+            return 1
+        finally:
+            shutil.rmtree(temporary, ignore_errors=True)
+    return code
+
+
+def load_toolchain():
+    source = Path(__file__).resolve().parents[1] / "compiler" / "toolchain.py"
+    spec = importlib.util.spec_from_file_location("qeaf_toolchain", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def run_toolchain(action):
+    toolchain = load_toolchain()
+    if action == "install":
+        try:
+            exe = toolchain.ensure_zig()
+        except (OSError, ValueError) as exc:
+            print("ERROR:", exc, file=sys.stderr)
+            return 1
+        print("Zig", toolchain.version_of(exe) or "?", "->", exe)
+        return 0
+    exe = toolchain.find_zig(required=False)
+    if action == "path":
+        # Machine-readable: scripts stage the toolchain from this one line.
+        if exe is None:
+            print("ERROR: zig toolchain not installed; run `qeaf toolchain install`",
+                  file=sys.stderr)
+            return 1
+        print(exe)
+        return 0
+    if exe is None:
+        print("Zig: not installed (run `qeaf toolchain install`)")
+        print("Would fetch: %s" % toolchain.ZIG_BASE_URL)
+        for candidate in toolchain.candidates():
+            print("  looked in:", candidate)
+        return 1
+    print("Zig:", toolchain.version_of(exe) or "unknown version")
+    print("Path:", exe)
+    cached = toolchain.cached_zig()
+    print("Cache:", cached.parent.parent)
+    if exe != str(cached) and Path(exe) != cached:
+        print("Note: this is not the SDK-managed copy in the cache")
+    return 0
+
+
+def load_net():
+    """Load the host networking/service stack from the SDK tree.
+
+    ``sdk/net`` is a package, so unlike the single-file SDK modules it is
+    imported normally after putting the SDK root on ``sys.path``. The frozen
+    Python host loads this file through ``runpy``, which means PyInstaller
+    cannot see the package's own imports; ``ssl``, ``socket`` and
+    ``http.client`` are therefore listed by hand in
+    ``packaging/windows/vxpe_python_dispatcher.py``.
+    """
+    root = Path(__file__).resolve().parents[1]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    import net  # noqa: PLC0415 - deliberately late, see docstring
+    return net
+
+
+def run_net(args):
+    try:
+        net = load_net()
+    except ImportError as exc:
+        print("ERROR: networking stack unavailable:", exc, file=sys.stderr)
+        return 1
+
+    if args.action == "services":
+        registry = net.default_registry(content_root=args.content_root)
+        for info in registry.report():
+            state = "available" if info.available else "unavailable"
+            print(f"{info.name:<13} v{info.version}  {state:<12} {info.detail}".rstrip())
+        return 0
+
+    if args.action == "status":
+        registry = net.default_registry(content_root=args.content_root)
+        status = registry.require("connectivity").status(refresh=True)
+        print("Online:", "yes" if status["online"] else "no")
+        print("Probes:", ", ".join(status["probes"]))
+        window = registry.require("window").metrics()
+        print(f"Canvas: {window['width']}x{window['height']} "
+              f"({window['dp_width']}x{window['dp_height']} dp, {window['orientation']})")
+        return 0 if status["online"] else 1
+
+    headers = {}
+    for item in args.header or []:
+        key, sep, value = item.partition(":")
+        if not sep or not key.strip():
+            print(f"ERROR: --header expects 'Name: value', got {item!r}", file=sys.stderr)
+            return 2
+        headers[key.strip()] = value.strip()
+
+    client = net.HttpClient(
+        timeout=args.timeout,
+        retries=args.retries,
+        max_bytes=args.max_bytes,
+        verify_tls=not args.insecure,
+    )
+    try:
+        response = client.request(args.method.upper(), args.url,
+                                  headers=headers, data=args.data)
+    except net.NetError as exc:
+        print("ERROR:", exc, file=sys.stderr)
+        return 1
+
+    if args.action == "json":
+        if not response.ok:
+            print(f"ERROR: HTTP {response.status} {response.reason}".rstrip(), file=sys.stderr)
+            return 1
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            print("ERROR: response is not valid JSON:", exc, file=sys.stderr)
+            return 1
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.output:
+        target = Path(args.output)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(response.body)
+        print(f"HTTP {response.status} · {len(response.body)} bytes · "
+              f"{response.elapsed_ms} ms → {target}", file=sys.stderr)
+    else:
+        sys.stdout.write(response.text())
+        print(f"HTTP {response.status} · {len(response.body)} bytes · "
+              f"{response.elapsed_ms} ms", file=sys.stderr)
+    return 0 if response.ok else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="qeaf", description="VQEAF OS native QEAPP SDK")
+    sub = parser.add_subparsers(dest="command", required=True)
+    create = sub.add_parser("create"); create.add_argument("name")
+    create.add_argument("--id", help="Reverse-domain application identifier")
+    create.add_argument("--package-name", help="Output basename without .qeapp extension")
+    native_group = create.add_mutually_exclusive_group()
+    native_group.add_argument("--native", action="store_true",
+                              help="Scaffold a native C QEAPP project")
+    native_group.add_argument("--rust", action="store_true",
+                              help="Scaffold a freestanding Rust QEAPP project")
+    create.add_argument("--arch", choices=("arm64", "aarch64", "x86_64"), default="arm64",
+                        help="Native architecture (default: arm64 for the NovaLinux "
+                             "violet device; use x86_64 for the bundled qeaf-sim "
+                             "host simulator, which cannot execute arm64 modules)")
+    validate = sub.add_parser("validate"); validate.add_argument("package")
+    validate.add_argument("--require-trusted", action="store_true",
+                          help="Fail unless a trusted publisher signed the package")
+    validate.add_argument("--device", nargs="?", const="violet", default=None,
+                          help="Also check the NovaLinux device rules (default: violet)")
+    inspect = sub.add_parser("inspect", help="Print a package manifest and .qen module header")
+    inspect.add_argument("package")
+    inspect.add_argument("--json", action="store_true", help="Machine-readable output")
+    preview = sub.add_parser("preview", help="Inspect a signed package without installing or executing it")
+    preview.add_argument("package")
+    preview.add_argument("--require-trusted", action="store_true",
+                         help="Fail unless a trusted publisher signed the package")
+    for command in ("build", "package"):
+        build = sub.add_parser(command)
+        build.add_argument("project", nargs="?", default=".")
+        build.add_argument("--config", choices=("release", "debug", "all"), default="release")
+        build.add_argument("--target", choices=("arm64", "aarch64", "x86_64"),
+                           help="Override the native architecture for this build "
+                                "(aarch64 is an alias for arm64; the packaged manifest "
+                                "is rewritten for the chosen target)")
+        build.add_argument("--stored", action="store_true",
+                           help="Use ZIP_STORED entries (always enabled)")
+    sign = sub.add_parser("sign"); sign.add_argument("package")
+    sign.add_argument("--key", help="Publisher private key file; adds PUBLISHER.SIG")
+    publisher = sub.add_parser("publisher", help="Create or inspect a publisher key")
+    publisher.add_argument("action", choices=("init", "show"))
+    publisher.add_argument("key_file", nargs="?")
+    publisher.add_argument("--name", help="Publisher name stored with the key")
+    publisher.add_argument("--out", help="Directory for publisher.key/publisher.pub")
+    trust = sub.add_parser("trust", help="Manage trusted publisher keys")
+    trust.add_argument("action", choices=("list", "add", "remove"))
+    trust.add_argument("target", nargs="?", help="Key file, package, or key id")
+    simulate = sub.add_parser("simulate")
+    simulate.add_argument("package", nargs="?")
+    simulate.add_argument("--device", help="Device VM profile, e.g. violet")
+    simulate.add_argument("--panel-fb", help="Write the scaled device scanout .raw")
+    simulate.add_argument("--screenshot", help="Write the device panel as .png or .bmp")
+    simulate.add_argument("--ui", action="store_true",
+                          help="Open the simulator window instead of running headless")
+    simulate.add_argument("--list-devices", action="store_true",
+                          help="List available device VM profiles")
+    sub.add_parser("doctor")
+    toolchain = sub.add_parser("toolchain", help="Inspect or install the Zig native toolchain")
+    toolchain.add_argument("action", choices=("status", "install", "path"), nargs="?",
+                           default="status")
+    net = sub.add_parser("net", help="HTTP/HTTPS client and host framework services")
+    net_sub = net.add_subparsers(dest="action", required=True)
+    for action_name in ("status", "services"):
+        action_parser = net_sub.add_parser(action_name)
+        action_parser.add_argument("--content-root", default=None,
+                                   help="Override the content store directory")
+    for action_name in ("fetch", "json"):
+        fetch = net_sub.add_parser(action_name)
+        fetch.add_argument("url")
+        fetch.add_argument("--method", default="GET")
+        fetch.add_argument("--header", action="append", metavar="NAME:VALUE",
+                           help="Extra request header; repeatable")
+        fetch.add_argument("--data", default=None, help="Raw request body")
+        fetch.add_argument("--timeout", type=float, default=15.0)
+        fetch.add_argument("--retries", type=int, default=2)
+        fetch.add_argument("--max-bytes", type=int, default=8 * 1024 * 1024)
+        fetch.add_argument("--insecure", action="store_true",
+                           help="Skip TLS verification (testing only)")
+        if action_name == "fetch":
+            fetch.add_argument("--output", default=None,
+                               help="Write the body to this file instead of stdout")
+    sub.add_parser("version")
+    args = parser.parse_args()
+    if args.command == "version":
+        print("VQEAF SDK 0.1.0"); return 0
+    if args.command == "net":
+        return run_net(args)
+    if args.command == "toolchain":
+        return run_toolchain(args.action)
+    if args.command == "doctor":
+        print("Python:", sys.version.split()[0])
+        print("QEAPP format: v1 declarative, v2 native")
+        print("Package signatures: HMAC-SHA256 development key (not publisher authentication)")
+        print("Native module execution: host simulator (x86_64) via 'qeaf simulate'; Violet device runtime")
+        tools = load_toolchain()
+        zig = tools.find_zig(required=False)
+        if zig is None:
+            print("Zig: missing (run `qeaf toolchain install`)")
+        else:
+            print("Zig:", tools.version_of(zig) or "unknown version", "at", zig)
+        rust = load_compiler().load_qenrust()
+        try:
+            rustc = rust.find_rustc()
+        except ValueError as exc:
+            print("Rust: unavailable (%s)" % exc)
+        else:
+            print("Rust compiler:", rustc)
+            for arch in ("arm64", "x86_64"):
+                target = rust.rust_target(arch)
+                state = "installed" if rust.target_installed(rustc, target) else "missing"
+                print("Rust target %s: %s" % (target, state))
+        return 0
+    if args.command == "create":
+        project = Path(args.name).absolute()
+        create_arch = "arm64" if args.arch == "aarch64" else args.arch
+        name = project.name
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+        template_name = ("hello-qeapp-rust" if args.rust else
+                         "hello-qeapp-native" if args.native else "hello-qeapp")
+        template = Path(__file__).resolve().parents[1] / "templates" / template_name
+        try:
+            compiler = load_compiler()
+            packaging = {"format": "qeapp-packaging", "format_version": 1,
+                         "name": args.package_name if args.package_name is not None else slug}
+            compiler.validate_packaging(packaging)
+            manifest = json.loads((template / "manifest.json").read_text(encoding="utf-8"))
+            manifest.update({"id": args.id if args.id is not None else "org.example." + slug,
+                             "name": name})
+            if args.native or args.rust:
+                manifest.update({"entry": "native/%s/app.qen" % create_arch,
+                                 "architecture": [create_arch]})
+            errors = validate_manifest(manifest)
+            if errors:
+                raise ValueError("\n".join(errors))
+            identifier = re.sub(r"[^A-Za-z0-9_]", "", name)
+            if not identifier or identifier[0].isdigit():
+                identifier = "App" + identifier
+            script = f"app {identifier}\nprint {json.dumps('Hello from ' + name, ensure_ascii=False)}\n"
+            shutil.copytree(template, project,
+                            ignore=shutil.ignore_patterns("build", "__pycache__"))
+            (project / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            (project / "packaging" / "package.json").write_text(json.dumps(packaging, indent=2) + "\n", encoding="utf-8")
+            if args.native or args.rust:
+                module = project / manifest["entry"]
+                module.parent.mkdir(parents=True, exist_ok=True)
+                module.write_bytes(load_qen().build_stub(
+                    create_arch, abi_version=manifest["abi_version"]))
+                stale = project / "src" / "main.qe"
+                if stale.is_file():
+                    stale.unlink()
+                if args.rust:
+                    sdk_root = Path(__file__).resolve().parents[1] / "rust"
+                    shutil.copytree(sdk_root, project / "sdk" / "rust",
+                                    ignore=shutil.ignore_patterns("target", "__pycache__"))
+                    cargo = project / "Cargo.toml"
+                    cargo.write_text(cargo.read_text(encoding="utf-8").replace(
+                        'path = "../../rust"', 'path = "sdk/rust"'), encoding="utf-8")
+            else:
+                (project / manifest["entry"]).write_text(script, encoding="utf-8")
+            for folder in ("releases", "debug"):
+                (project / "build" / folder).mkdir(parents=True)
+        except (OSError, ValueError) as exc:
+            print("ERROR:", exc, file=sys.stderr)
+            return 1
+        kind = ("Rust native QEAPP" if args.rust else
+                "C native QEAPP" if args.native else "structured QEAPP")
+        print("Created", project, "from the", kind, "template")
+        return 0
+    if args.command == "preview":
+        try:
+            metadata = load_qeapp().preview_package(
+                Path(args.package), trusted=trusted_keys(),
+                require_trusted=getattr(args, "require_trusted", False))
+        except load_qeapp().QEAPPError as exc:
+            print(f"ERROR [{exc.code}]: {exc.message}", file=sys.stderr)
+            return 1
+        print(json.dumps(metadata, indent=2, sort_keys=True, ensure_ascii=False))
+        return 0
+    if args.command == "sign":
+        return sign_package(Path(args.package), key_path=args.key)
+    if args.command == "publisher":
+        return run_publisher(args.action, path=args.key_file, name=args.name,
+                             out=args.out)
+    if args.command == "trust":
+        return run_trust(args.action, path=args.target)
+    if args.command == "simulate":
+        return run_simulate(Path(args.package) if args.package else None,
+                            device=args.device, panel_fb=args.panel_fb,
+                            list_devices=args.list_devices,
+                            screenshot=args.screenshot, ui=args.ui)
+    if args.command == "inspect":
+        return inspect_package(args.package, as_json=args.json)
+    if args.command == "validate":
+        errors = validate_package(Path(args.package),
+                                  require_trusted=args.require_trusted)
+        if errors:
+            print("\n".join("ERROR: "+e for e in errors)); return 1
+        print("QEAPP package valid")
+        if args.device:
+            device_errors = load_device_rules().check_package(Path(args.package))
+            if device_errors:
+                print("\n".join("ERROR: "+e for e in device_errors)); return 1
+            print("device: installable on %s" % args.device)
+        return 0
+    compiler_args = ["--project", args.project, "--config", args.config,
+                     "--sdk", str(Path(__file__).resolve())]
+    if getattr(args, "target", None):
+        compiler_args += ["--target", args.target]
+    return load_compiler().main(compiler_args)
+
+DEV_KEY = load_qeapp().DEV_KEY
+SIG_HEADER = load_qeapp().SIG_HEADER
+
+def package_signature(entries):
+    """HMAC over every ZIP entry except SIGNATURE, in name order."""
+    return load_qeapp().package_signature(entries)
+
+def sign_package(path, key_path=None):
+    with zipfile.ZipFile(path) as archive:
+        entries = [(name, archive.read(name)) for name in archive.namelist()]
+    publisher_key = None
+    if key_path:
+        publisher = load_publisher()
+        publisher_key = publisher.read_key(key_path)
+        entries = [(name, data) for name, data in entries
+                   if name not in ("PUBLISHER.SIG", "SIGNATURE")]
+        entries.append(("PUBLISHER.SIG",
+                        publisher.make_publisher_entry(entries, publisher_key)))
+    signature = package_signature(entries)
+    payload = [(name, data) for name, data in entries if name != "SIGNATURE"]
+    payload.append(("SIGNATURE", signature.encode("ascii")))
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as archive:
+        for name, data in sorted(payload, key=lambda item: item[0]):
+            archive.writestr(name, data)
+    print("Signed", path)
+    print("SIGNATURE", signature)
+    if publisher_key is not None:
+        print("PUBLISHER", publisher_key.key_id)
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())

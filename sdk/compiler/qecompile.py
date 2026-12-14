@@ -1,0 +1,379 @@
+import argparse
+import importlib.util
+import json
+import os
+import re
+import subprocess
+from pathlib import Path, PurePosixPath
+import sys
+import tempfile
+import zipfile
+
+# The CLI prints the output path, which can contain Vietnamese characters
+# ("...\VQEAF Projects\Xếp Hình 4x4"). Without this, a cp1252 console makes the
+# build fail on UnicodeEncodeError after the package was already written.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+QEAPP_HARD_CEILING = 4 * 1024 * 1024 * 1024
+
+
+def _env_ceiling(name, default, hard=QEAPP_HARD_CEILING):
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw, 10)
+    except ValueError:
+        raise ValueError("%s must be an integer, got %r" % (name, raw))
+    if value < 0:
+        raise ValueError("%s must be zero or positive, got %d" % (name, value))
+    return hard if value == 0 else min(value, hard)
+
+
+
+def project_file(project, name):
+    path = PurePosixPath(name)
+    if path.is_absolute() or ".." in path.parts or "\\" in name or ":" in name:
+        raise ValueError(f"Unsafe project path: {name}")
+    file = (project / name).resolve()
+    if not file.is_relative_to(project) or not file.is_file():
+        raise ValueError(f"Missing or external project file: {name}")
+    return file
+
+
+def validate_packaging(config):
+    if not isinstance(config, dict):
+        raise ValueError("Packaging config must be an object")
+    if config.get("format") != "qeapp-packaging" or type(config.get("format_version")) is not int or config["format_version"] != 1:
+        raise ValueError("Packaging config must use qeapp-packaging format version 1")
+    name = config.get("name")
+    if not isinstance(name, str) or len(name) > 64 or not re.fullmatch(r"[a-z0-9]+(?:[-_][a-z0-9]+)*", name):
+        raise ValueError("Package name must use lowercase letters, digits, hyphens or underscores, at most 64 characters, without extension")
+    if name in {"con", "prn", "aux", "nul"} or re.fullmatch(r"(?:com|lpt)[1-9]", name):
+        raise ValueError("Package name is reserved on Windows")
+    return name
+
+
+def load_sdk(path):
+    spec = importlib.util.spec_from_file_location("qeaf_sdk", path)
+    sdk = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sdk)
+    return sdk
+
+
+def load_qen():
+    source = Path(__file__).resolve().with_name("qen.py")
+    spec = importlib.util.spec_from_file_location("qeaf_qen", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_qenlink():
+    source = Path(__file__).resolve().with_name("qenlink.py")
+    spec = importlib.util.spec_from_file_location("qeaf_qenlink", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_qenrust():
+    source = Path(__file__).resolve().with_name("qenrust.py")
+    spec = importlib.util.spec_from_file_location("qeaf_qenrust", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_toolchain():
+    source = Path(__file__).resolve().with_name("toolchain.py")
+    spec = importlib.util.spec_from_file_location("qeaf_toolchain", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def find_zig():
+    """Delegate to the shared resolver so every entry point agrees on the toolchain."""
+    return load_toolchain().find_zig(
+        hint=" Run `qeaf toolchain install` to fetch it.")
+
+
+NATIVE_TARGETS = {"x86_64": "x86_64-linux-gnu", "arm64": "aarch64-linux-musl"}
+
+
+def canonical_arch(name):
+    """`aarch64` is the kernel spelling; the package format says `arm64`."""
+    return "arm64" if str(name) == "aarch64" else str(name)
+
+
+def native_compile_command(zig, arch, source, obj, project):
+    """The one place the native compile flags are written down.
+
+    Exposed (rather than inlined into compile_native) so the regression tests
+    can build a probe object with the *same* flags the real build uses. A test
+    that hard-codes its own copy of `-fPIC -ffreestanding ...` proves nothing
+    once the two lists drift apart.
+    """
+    if arch not in NATIVE_TARGETS:
+        raise ValueError("unsupported native architecture: %s" % arch)
+    api_include = Path(__file__).resolve().parents[2] / "framework" / "application_api"
+    cmd = [zig, "cc", "-target", NATIVE_TARGETS[arch], "-fPIC", "-ffreestanding",
+           "-fno-stack-protector", "-fno-jump-tables", "-O2", "-std=c11",
+           "-Wall", "-Wextra", "-Werror", "-I", str(api_include),
+           "-I", str(Path(project) / "src"), "-c", str(source), "-o", str(obj)]
+    if arch == "arm64":
+        # A QEN module has no libc and the loader maps sections with ordinary
+        # alignment; aarch64 raises an alignment fault on an unaligned access.
+        # Keep LLVM from merging narrow fields into wider or SIMD stores
+        # (observed as a Data Abort with DFSC=0x21 inside reset_game on the
+        # QEMU harness).
+        cmd.insert(4, "-mstrict-align")
+    return cmd
+
+
+def compile_native(qen, project, arch, c_sources, entry, abi_version=6):
+    """Compile freestanding PIC C sources into a real .qen module."""
+    if arch not in NATIVE_TARGETS:
+        raise ValueError("unsupported native architecture: %s" % arch)
+    if abi_version not in (2, 3, 4, 5, 6):
+        raise ValueError("unsupported native abi_version: %s" % abi_version)
+    qenlink = load_qenlink()
+    zig = find_zig()
+    with tempfile.TemporaryDirectory(prefix="qencc-") as temp:
+        objects = []
+        for source in c_sources:
+            obj = Path(temp) / (source.stem + ".o")
+            cmd = native_compile_command(zig, arch, source, obj, project)
+            proc = subprocess.run(cmd, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace")
+            if proc.returncode != 0:
+                raise ValueError("%s: native compile failed:\n%s"
+                                 % (source.name, proc.stderr or proc.stdout))
+            objects.append(obj)
+        linked = qenlink.link_objects(objects, arch)
+    if not linked["code"]:
+        raise ValueError("native module has no code section")
+    module = qen.build_module(linked["code"], linked["rodata"], linked["data"],
+                              linked["bss_size"], linked["exports"], arch=arch,
+                              min_api=abi_version, abi_version=abi_version,
+                              entry_offset=linked["entry_offset"])
+    output = project / entry
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(module)
+    return module
+
+
+def compile_project(project, mode, sdk, target=None):
+    if mode not in ("release", "debug"):
+        raise ValueError("Build mode must be release or debug")
+    project = project.resolve()
+    config = json.loads(project_file(project, "packaging/package.json").read_bytes())
+    package_name = validate_packaging(config)
+    manifest_data = project_file(project, "manifest.json").read_bytes()
+    manifest = json.loads(manifest_data)
+    errors = sdk.validate_manifest(manifest)
+    if errors:
+        raise ValueError("\n".join(errors))
+    project_arch = canonical_arch((manifest.get("architecture") or ["arm64"])[0])
+    target_arch = None
+    if target:
+        target_arch = canonical_arch(target)
+        if target_arch not in ("arm64", "x86_64"):
+            raise ValueError("unsupported build target: %s" % target)
+    entry = manifest["entry"]
+    if target_arch:
+        desired = entry
+        if entry.startswith("native/"):
+            parts = entry.split("/")
+            if len(parts) >= 3:
+                parts[1] = target_arch
+                desired = "/".join(parts)
+        if manifest.get("architecture") != [target_arch] or desired != entry:
+            manifest["architecture"] = [target_arch]
+            manifest["entry"] = desired
+            entry = desired
+            manifest_data = (json.dumps(manifest, indent=2, ensure_ascii=False)
+                             + "\n").encode("utf-8")
+            errors = sdk.validate_manifest(manifest)
+            if errors:
+                raise ValueError("\n".join(errors))
+    native = manifest.get("runtime") == "native" or str(entry).endswith(".qen")
+    if target_arch and not native:
+        raise ValueError("--target only applies to native QEAPP projects")
+    language = None
+    if native:
+        if not entry or entry.startswith("/") or ".." in Path(entry).parts:
+            raise ValueError("Unsafe native entry path")
+        if len(entry.encode("utf-8")) >= 128:
+            raise ValueError("Violet runtime entry path must be shorter than 128 bytes")
+        sources = []
+    else:
+        if not entry.startswith("src/"):
+            raise ValueError("The project entry must be inside src/")
+        if len(entry.encode("utf-8")) >= 128:
+            raise ValueError("Violet runtime entry path must be shorter than 128 bytes")
+        sources = [entry] + [file.relative_to(project).as_posix()
+                             for file in sorted((project / "libs").rglob("*.qe"))]
+    compiled = []
+    mapping = []
+    originals = {}
+    print_bytes = 0
+    for name in sources:
+        text = project_file(project, name).read_text(encoding="utf-8")
+        errors = sdk.compile_qe(text)
+        if errors:
+            raise ValueError("\n".join(f"{name}: {error}" for error in errors))
+        originals[name] = text
+        for line_number, line in enumerate(text.splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("print "):
+                print_bytes += len(stripped[6:].strip()[1:-1].encode("utf-8")) + 1
+                if print_bytes >= 512:
+                    raise ValueError(f"{name}: line {line_number}: combined print output exceeds 511 bytes")
+            if mode == "release" and (not line.strip() or line.lstrip().startswith("#")):
+                continue
+            compiled.append(line)
+            mapping.append({"compiled_line": len(compiled),
+                            "source": name, "line": line_number})
+
+    if native:
+        qen = load_qen()
+        arch = canonical_arch((manifest.get("architecture") or ["arm64"])[0])
+        abi_version = int(manifest.get("abi_version") or 6)
+        if abi_version not in (2, 3, 4, 5, 6):
+            raise ValueError("native abi_version must be 2, 3, 4, 5 or 6, got %s"
+                             % abi_version)
+        language = config.get("language")
+        if language not in (None, "c", "rust"):
+            raise ValueError("Packaging language must be c or rust")
+        c_sources = []
+        rust_sources = []
+        if (project / "src").is_dir():
+            for pattern, destination in (("*.c", c_sources), ("*.rs", rust_sources)):
+                for file in sorted((project / "src").rglob(pattern)):
+                    project_file(project, file.relative_to(project).as_posix())
+                    destination.append(file)
+        if c_sources and rust_sources:
+            raise ValueError("Native projects cannot mix C and Rust sources")
+        if language == "rust" and not rust_sources:
+            raise ValueError("Rust native projects require Rust sources under src/")
+        if language == "c" and rust_sources:
+            raise ValueError("C native projects cannot contain Rust sources")
+        entry_path = project / entry
+        native_sources = rust_sources if rust_sources else c_sources
+        if rust_sources:
+            local_sdk = project / "sdk" / "rust" / "src"
+            module = load_qenrust().compile_rust(
+                qen, load_qenlink(), sdk, project, arch, entry, abi_version,
+                mode, local_sdk if local_sdk.is_dir() else None)
+        elif c_sources:
+            module = compile_native(qen, project, arch, c_sources, entry,
+                                    abi_version)
+        elif entry_path.is_file():
+            module = project_file(project, entry).read_bytes()
+        else:
+            # No sources and no prebuilt module. This used to fall through to
+            # qen.build_stub(), which emits a valid but EMPTY module -- the build
+            # then reported success and shipped a package that does nothing, with
+            # no diagnostic. A scaffolded project carries a stub entry from
+            # `qeaf create`, so reaching here means the source tree was deleted
+            # or the manifest points at the wrong entry. Fail loudly instead of
+            # packaging a module that cannot run.
+            raise ValueError(
+                "no native sources and no module at the entry path; nothing to "
+                "package. Expected Rust/C sources under src/ or a prebuilt "
+                "module at %s. If this is a freshly scaffolded project, re-run "
+                "`qeaf create` to restore the stub entry." % entry)
+        module_errors = qen.validate_module(module, arch)
+        if module_errors:
+            raise ValueError("\n".join("%s: %s" % (entry, e) for e in module_errors))
+        sources = [file.relative_to(project).as_posix()
+                   for file in native_sources]
+        originals = {name: project_file(project, name).read_text(encoding="utf-8")
+                     for name in sources}
+        entries = {"manifest.json": manifest_data,
+                   entry: module}
+    else:
+        entries = {"manifest.json": manifest_data,
+                   entry: ("\n".join(compiled) + "\n").encode("utf-8")}
+    for file in sorted((project / "assets").rglob("*")):
+        if file.is_file():
+            name = file.relative_to(project).as_posix()
+            entries[name] = project_file(project, name).read_bytes()
+    icon = manifest.get("icon")
+    if icon != "assets/icon.rgba" or icon not in entries or len(entries[icon]) != 64 * 64 * 4:
+        raise ValueError("Runtime icon must be assets/icon.rgba, 64x64 BGRA (16384 bytes)")
+
+    if mode == "debug":
+        source_map = {"format": "qe-debug", "format_version": 1,
+                      "entry": entry, "lines": mapping}
+        entries["debug/source-map.json"] = (
+            json.dumps(source_map, indent=2) + "\n").encode("utf-8")
+        for name, text in originals.items():
+            entries[f"debug/sources/{name}"] = text.encode("utf-8")
+    # VQEAF_PUBLISHER_KEY lets a build sign with the developer's own key, so the
+    # IDE build path produces a publisher identity instead of only the shared
+    # development HMAC. The signature covers the entries above; the HMAC is
+    # computed afterwards and therefore covers PUBLISHER.SIG too.
+    publisher_key_path = os.environ.get("VQEAF_PUBLISHER_KEY", "").strip()
+    if publisher_key_path:
+        publisher = sdk.load_publisher()
+        key = publisher.read_key(publisher_key_path)
+        entries["PUBLISHER.SIG"] = publisher.make_publisher_entry(entries.items(), key)
+    entries["SIGNATURE"] = sdk.package_signature(entries.items()).encode("ascii")
+    max_entries = _env_ceiling("VQEAF_QEAPP_MAX_ENTRIES", 32)
+    if len(entries) > max_entries:
+        raise ValueError(
+            "package has %d entries; limit is %d (VQEAF_QEAPP_MAX_ENTRIES)"
+            % (len(entries), max_entries)
+        )
+
+    output_dir = project / "build" / ("releases" if mode == "release" else "debug")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    suffix = "-%s" % target_arch if target_arch and target_arch != project_arch else ""
+    output = output_dir / f"{package_name}{suffix}.qeapp"
+    with tempfile.TemporaryDirectory(prefix="qecompile-", dir=output_dir) as temp:
+        package = Path(temp) / output.name
+        with zipfile.ZipFile(package, "w", zipfile.ZIP_STORED) as archive:
+            for name, data in sorted(entries.items()):
+                archive.writestr(zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0)), data)
+        max_bytes = _env_ceiling("VQEAF_QEAPP_MAX_BYTES", 512 * 1024)
+        if package.stat().st_size > max_bytes:
+            raise ValueError(
+                "Violet runtime package limit is %d bytes" % max_bytes
+            )
+        errors = sdk.validate_package(package)
+        if errors:
+            raise ValueError("\n".join(errors))
+        if language == "rust":
+            sdk.load_qeapp().preview_package(package)
+        package.replace(output)
+    print(f"{mode}: compiled {len(sources)} sources, signed and validated {output}")
+    return output
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Compile declarative QEAPP sources and libraries")
+    parser.add_argument("--config", choices=("release", "debug", "all"), default="all")
+    parser.add_argument("--target", choices=("arm64", "aarch64", "x86_64"),
+                        default=None, help="Override the native architecture")
+    parser.add_argument("--project", type=Path, default=Path.cwd())
+    parser.add_argument("--sdk", type=Path,
+                        default=Path(__file__).resolve().parents[1] / "cli" / "qeaf.py")
+    args = parser.parse_args(argv)
+    try:
+        sdk = load_sdk(args.sdk)
+        for mode in (("release", "debug") if args.config == "all" else (args.config,)):
+            compile_project(args.project, mode, sdk, target=args.target)
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

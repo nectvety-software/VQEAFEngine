@@ -1,0 +1,19 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 6,
+  "runtime": "native",
+  "id": "org.vqeaf.codeeditor",
+  "name": "Code Editor",
+  "version": "2.0.0",
+  "description": "Source editor for Python, C/C++, HTML, CSS and JavaScript with syntax highlighting and an on-screen keyboard",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/x86_64/app.qen",
+  "icon": "assets/icon.rgba",
+  "min_os": "0.2.0",
+  "architecture": ["x86_64"],
+  "permissions": ["ui.display", "input.receive"],
+  "dependencies": [],
+  "signature": null
+}

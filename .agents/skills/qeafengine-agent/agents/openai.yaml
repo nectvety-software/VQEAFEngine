@@ -1,0 +1,4 @@
+interface:
+  display_name: "QEAFEngine Agent"
+  short_description: "Build and verify QEAF QEAPP apps, Python SDK and Rust tooling"
+  default_prompt: "Use $qeafengine-agent to implement and verify this VQEAFEngine QEAPP, SDK or Rust tooling task."

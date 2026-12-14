@@ -1,0 +1,25 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 6,
+  "runtime": "native",
+  "id": "org.vqeaf.hello-rust",
+  "name": "Hello Rust QEAPP",
+  "version": "1.0.0",
+  "description": "Freestanding Rust QEAPP v6 template (arm64 device; run on host with --target x86_64)",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "google-sans-flex",
+  "min_os": "0.2.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive"
+  ],
+  "dependencies": [],
+  "signature": null
+}

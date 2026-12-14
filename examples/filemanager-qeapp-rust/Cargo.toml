@@ -1,0 +1,16 @@
+[package]
+name = "neon-files"
+version = "0.1.0"
+edition = "2021"
+description = "Neon violet file manager — Rust UI on QEAF / VQGraphies"
+license = "MIT"
+
+[[bin]]
+name = "neon-files"
+path = "src/main.rs"
+
+# QEAF components + the VQE engine come from the VQGraphies Rust wrapper.
+# Its build.rs compiles the C library (src/ + engine/) with gcc/ar and links
+# it statically, so nothing else has to be installed.
+[dependencies]
+qeaf = { path = "../../../../../os-system/LibraryS/VQGraphies/rust/qeaf" }

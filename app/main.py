@@ -2901,7 +2901,8 @@ class MainWindow(QWidget):
         path_label.setObjectName("StatusPath")
         path_label.setToolTip(project.path)
         layout.addWidget(path_label, 1)
-        language_label = QLabel("QE (.qe)" if qeapp and project.template_key != "qeapp-native"
+        language_label = QLabel("Rust (native .qen)" if qeapp and project.template_key == "qeapp-rust"
+                                else "QE (.qe)" if qeapp and project.template_key != "qeapp-native"
                                 else "C (native .qen)" if qeapp else "C/C++17")
         core_label = QLabel("VQEAF SDK" if qeapp else f"coremre {project.framework_version}")
         target_label = QLabel("QEAPP" if qeapp else f"MRE VXP {project.viewport_width}x{project.viewport_height}")
@@ -2957,8 +2958,40 @@ class MainWindow(QWidget):
             return False
         if flush_design and self.current_project.kind != "qeapp":
             self._flush_design_to_code()
+        if flush_design and self.current_project.kind == "qeapp":
+            self._sync_design_code()
         self._clear_build_diagnostics()
         return True
+
+    def _sync_design_code(self) -> None:
+        """Sinh lại ui_design.c nếu design/ui.json đã bị sửa ngoài app.
+
+        `flush_design` của panel chỉ ghi khi thiết kế trong bộ nhớ đang "dirty",
+        nên một `design/ui.json` bị sửa bằng script sẽ không bao giờ tới được
+        tệp C đã sinh — và lần build sau lặng lẽ biên dịch bố cục cũ. Đó đúng
+        là lý do thanh trạng thái cũ vẫn sống sót qua một lần build lại.
+
+        A Rust project is skipped on purpose: qecompile rejects a native project
+        that has both .c and .rs under src/, so generating ui_design.c here would
+        make the project fail to build with a confusing "cannot mix C and Rust".
+        """
+        if self.current_project is None:
+            return
+        if self.current_project.template_key == "qeapp-rust":
+            return
+        from widgets import ui_design_model
+
+        try:
+            changed = ui_design_model.sync_generated_code(
+                Path(self.current_project.path), self.current_project.name
+            )
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            self._append_console(f"[Design] Không đồng bộ được ui_design.c: {error}")
+            return
+        if changed:
+            self._append_console(
+                "[Design] design/ui.json khác src/ui_design.c — đã sinh lại trước khi build."
+            )
 
     def _flush_design_to_code(self) -> None:
         """Đẩy thiết kế Camera 2D mới nhất vào code trước khi build/run.

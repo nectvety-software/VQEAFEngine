@@ -68,6 +68,17 @@ def winget_install(package_id: str, *extra: str) -> list[str] | None:
 # ---------------------------------------------------------------------------
 
 def _detect_python_deps() -> bool:
+    """Whether the interpreter running the IDE has the GUI dependencies.
+
+    A frozen build ships its own interpreter and packages, so there is no
+    system environment to inspect and the install command would try to run
+    ``VQEAFEngine.exe -m pip``, which cannot work. Probing ``find_spec``
+    against bundled modules reported "missing" on every packaged install,
+    because ``cryptography`` is only bundled into the SDK host, not the GUI —
+    and nothing in the GUI imports it (signing uses stdlib ``secrets``).
+    """
+    if getattr(sys, "frozen", False):
+        return True
     return all(importlib.util.find_spec(name) is not None for name in ("PySide6", "qtawesome", "cryptography"))
 
 

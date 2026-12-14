@@ -1,0 +1,9 @@
+[package]
+name = "qeaf-sign"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+description = "SHA-256, HMAC-SHA256 and hex helpers for QEAF package signatures"
+license = "MIT"
+
+[dependencies]

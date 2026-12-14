@@ -1,0 +1,10 @@
+[package]
+name = "qeaf-format"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+description = "QEAF on-disk formats: native .qen modules and QEAPP manifests"
+license = "MIT"
+
+[dependencies]
+serde_json = "1"

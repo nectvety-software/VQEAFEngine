@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/qeaf-format",
+    "crates/qeaf-zip",
+    "crates/qeaf-sign",
+    "crates/qeaf-pack",
+    "crates/qeaf-vqea",
+    "crates/qeaf-cli",
+]
+
+# These are independent programs with their own toolchains and targets. The
+# no_std SDK crate in particular must never be built with the workspace's std
+# profile; excluding them keeps `cargo build` inside each one working.
+exclude = [
+    "sdk/rust",
+    "sdk/templates/hello-qeapp-rust",
+    "template_qeapp_rust",
+    "template_qeapp_rust/sdk/rust",
+    "examples/filemanager-qeapp-rust",
+]
+
+[profile.release]
+lto = "thin"
+strip = "symbols"

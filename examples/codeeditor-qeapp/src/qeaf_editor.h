@@ -1,0 +1,82 @@
+/* qeaf_editor.h - editor state for the CodeEditor QEAPP.
+ *
+ * One buffer is live at a time; the other files keep their text in `files[i]`
+ * and are swapped in on tab change. Keeping a full undo stack per file would
+ * cost five times the bss for a demo that has no storage to save to, so the
+ * undo history belongs to the session, not to the file.
+ *
+ * All positions are byte offsets into the ASCII source. The runtime's raster
+ * is an 8x8 ASCII face, so a byte is a cell and no UTF-8 bookkeeping is needed.
+ */
+#ifndef QEAF_EDITOR_H
+#define QEAF_EDITOR_H
+
+#include <stdint.h>
+
+#include "qeaf_code_buffer.h"
+#include "qeaf_code_types.h"
+
+#define ED_FILES 6
+
+typedef struct {
+    char name[12]; /* tab label, e.g. "main.py" */
+    char ext[8];   /* short tag drawn on the tab, e.g. "py" */
+    int lang;      /* QEAF_LANG_* */
+    char text[QEAF_CODE_LEN];
+} qeaf_ed_file_t;
+
+typedef struct {
+    qeaf_ed_file_t files[ED_FILES];
+    int count;
+    int active;
+    qeaf_buffer_t buf;
+    uint8_t roles[QEAF_CODE_LEN];
+    int roles_dirty;
+    int scroll_line;
+    int scroll_col;
+} qeaf_editor_t;
+
+void ed_init(qeaf_editor_t *e);
+
+/* Copies the live buffer back into files[active]. Called before serialising a
+ * project, because the buffer is the truth while a tab is open. */
+void ed_sync(qeaf_editor_t *e);
+
+/* Makes files[0] live after a decoder filled files[] and set count. */
+void ed_load_active(qeaf_editor_t *e);
+
+/* Turns the editor into a one-file project for `lang`, using the starter
+ * template. This is what "new project" builds before it is first saved. */
+void ed_single(qeaf_editor_t *e, int lang);
+
+void ed_select(qeaf_editor_t *e, int index);
+int ed_lang(const qeaf_editor_t *e);
+const char *ed_name(const qeaf_editor_t *e);
+
+void ed_insert(qeaf_editor_t *e, char ch);
+void ed_backspace(qeaf_editor_t *e);
+void ed_enter(qeaf_editor_t *e);
+void ed_tab(qeaf_editor_t *e);
+void ed_undo(qeaf_editor_t *e);
+void ed_move_h(qeaf_editor_t *e, int delta);
+void ed_move_v(qeaf_editor_t *e, int delta);
+void ed_home(qeaf_editor_t *e);
+void ed_end(qeaf_editor_t *e);
+
+int ed_line(const qeaf_editor_t *e);
+int ed_col(const qeaf_editor_t *e);
+int ed_line_count(const qeaf_editor_t *e);
+
+/* Places the caret at a canvas coordinate inside the editor viewport. */
+void ed_tap(qeaf_editor_t *e, int x, int y);
+void ed_scroll(qeaf_editor_t *e, int lines);
+void ed_ensure_visible(qeaf_editor_t *e);
+
+/* Whole-buffer role map for the active file, tokenised on demand. */
+const uint8_t *ed_roles(qeaf_editor_t *e);
+
+/* Line helpers, shared with the renderer and the host tests. */
+int ed_line_start(const char *text, int line);
+int ed_line_length(const char *text, int start);
+
+#endif /* QEAF_EDITOR_H */

@@ -1,0 +1,2 @@
+ARGS=/i D:\desktop-webapps\VQEAFEngine\dist-installer\VXPEngine-2.0.0-x64.msi /qn /norestart /L*v D:\desktop-webapps\VQEAFEngine\reports\msi-install-v2.log
+EXITCODE=0

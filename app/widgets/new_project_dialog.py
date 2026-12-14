@@ -40,6 +40,7 @@ class NewProjectDialog(CustomDialog):
 
     KIND_PRESETS = {
         "QEAPP native — C/.qen (khuyên dùng)": "qeapp-native",
+        "QEAPP native — Rust/.qen": "qeapp-rust",
         "QEAPP — .qe (khai báo, chạy trên thiết bị)": "qeapp",
     }
 
@@ -51,9 +52,9 @@ class NewProjectDialog(CustomDialog):
         self.setMinimumWidth(380)
 
         self.intro_label = QLabel(
-            "Khởi tạo project QEAPP native ABI v2 như examples/terminal-qeapp "
-            "(manifest.json, src/main.c, native/x86_64/app.qen, assets/, packaging/, compiler/, build.py, tests/); "
-            "build .qeapp và chạy máy ảo QEAPP (qeaf-sim)."
+            "Khởi tạo project QEAPP native ABI v6 như template_qeapp_native "
+            "(manifest.json, src/main.c, native/arm64/app.qen, assets/, packaging/, compiler/, build.py, tests/); "
+            "Build .qeapp cho thiết bị arm64, Run tự build x86_64 cho máy ảo QEAPP (qeaf-sim)."
         )
         self.intro_label.setObjectName("DialogDescription")
         self.intro_label.setWordWrap(True)
@@ -223,7 +224,7 @@ class NewProjectDialog(CustomDialog):
 
     @property
     def is_qeapp(self) -> bool:
-        return self.template_key in {"qeapp", "qeapp-native"}
+        return self.template_key in {"qeapp", "qeapp-native", "qeapp-rust"}
 
     @property
     def project_name(self) -> str:
@@ -275,8 +276,13 @@ class NewProjectDialog(CustomDialog):
         self.native_box.setVisible(not qeapp)
         if qeapp:
             self.intro_label.setText(
-                "Khởi tạo project QEAPP native ABI v2 như examples/terminal-qeapp "
-                "(src/main.c, native/x86_64/app.qen); build .qeapp và chạy máy ảo QEAPP (qeaf-sim)."
+                "Khởi tạo project QEAPP native ABI v6 như template_qeapp_rust "
+                "(src/main.rs, sdk/rust/, native/arm64/app.qen); Build .qeapp cho thiết bị arm64, "
+                "Run tự build x86_64 cho máy ảo QEAPP (qeaf-sim)."
+                if self.template_key == "qeapp-rust" else
+                "Khởi tạo project QEAPP native ABI v6 như template_qeapp_native "
+                "(src/main.c, native/arm64/app.qen); Build .qeapp cho thiết bị arm64, "
+                "Run tự build x86_64 cho máy ảo QEAPP (qeaf-sim)."
                 if self.template_key == "qeapp-native" else
                 "Khởi tạo project QEAPP khai báo theo cấu trúc examples/hello-qeapp "
                 "(manifest.json, src/main.qe, libs/, assets/, packaging/, compiler/, build.py, tests/). "
@@ -348,7 +354,9 @@ class NewProjectDialog(CustomDialog):
         name = self.project_name or "Tên dự án"
         base = self.base_directory or "Thư mục lưu"
         if self.is_qeapp:
-            kind = "QEAPP native (.qen)" if self.template_key == "qeapp-native" else "QEAPP (.qe)"
+            kind = ("QEAPP native Rust (.qen)" if self.template_key == "qeapp-rust" else
+                    "QEAPP native C (.qen)" if self.template_key == "qeapp-native" else
+                    "QEAPP (.qe)")
             self.preview_path.setText(
                 f"Tạo tại: {Path(base) / name}\n"
                 f"Package: {self.package_name or self._last_auto_package}  •  {kind}\n"

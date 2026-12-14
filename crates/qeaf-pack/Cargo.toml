@@ -1,0 +1,13 @@
+[package]
+name = "qeaf-pack"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+description = "Build, sign and verify QEAF .qeapp packages"
+license = "MIT"
+
+[dependencies]
+qeaf-format = { path = "../qeaf-format" }
+qeaf-sign = { path = "../qeaf-sign" }
+qeaf-zip = { path = "../qeaf-zip" }
+serde_json = "1"

@@ -1,0 +1,6 @@
+[toolchain]
+# The audit environment used rustc 1.100.1. CI should pin the exact release;
+# locally "stable" avoids forcing a network download on every contributor.
+channel = "stable"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

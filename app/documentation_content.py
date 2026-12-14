@@ -46,11 +46,14 @@ def build_topics() -> list[DocumentationTopic]:
                _code("run_windows.bat\n"
                      "& \".venv\\Scripts\\python.exe\" app\\main.py", "bat") +
                "<p>IDE tìm SDK theo thứ tự: biến <code>VQEAF_SDK</code>, "
-               "<code>sdk/cli/qeaf.py</code> trong cây dự án, trong cây engine, rồi "
-               "<code>D:\\QEAFIVELS-Os\\sdk\\cli\\qeaf.py</code>; bản cài dùng "
+               "<code>sdk/cli/qeaf.py</code> trong cây dự án, rồi "
+               "<code>sdk/cli/qeaf.py</code> của chính kho mã này; bản cài dùng "
                "<code>C:\\Program Files\\VQEAFEngine\\sdk\\cli\\qeaf.py</code>.</p>"
+               "<p>Trình biên dịch C (<code>zig.exe</code>) không nằm trong kho mã. "
+               "Nạp một lần bằng <code>qeaf.py toolchain install</code>.</p>"
                "<p>Kiểm thử nhanh:</p>" +
-               _code("& \".venv\\Scripts\\python.exe\" -m unittest -v product\\vqeafengine\\test_vqea.py\n"
+               _code("& \".venv\\Scripts\\python.exe\" -m unittest -v product\\vqeafengine\\test_sdk.py\n"
+                     "& \".venv\\Scripts\\python.exe\" -m unittest -v product\\vqeafengine\\test_vqea.py\n"
                      "& \".venv\\Scripts\\python.exe\" product\\vqeafengine\\prepare_app.py", "powershell")),
         _topic("build", "Build và chạy QEAPP", "fa5s.hammer", "Build",
                "Build `.qeapp`, chạy Máy ảo VQEAF, đóng gói `.vqea` và kiểm tra gói.",
@@ -97,6 +100,48 @@ def build_topics() -> list[DocumentationTopic]:
                "<code>qenlink</code> phải giải relocation PC-relative trong không gian ảnh, "
                "nếu không địa chỉ bị lệch đúng <code>len(.text)</code> và app crash khi đổi screen. "
                "<code>product/vqeafengine/patch_sdk_qenlink.py</code> vá bản SDK đã stage.</p>"),
+        _topic("components", "Thành phần và thư viện khối", "fa5s.th-large", "Công cụ",
+               "20 thành phần, 7 khối dựng sẵn và thang token dùng chung cho designer, generator và canvas.",
+               ("thành phần", "components", "khối", "block", "token", "control", "image", "cartbutton"),
+               """<ul><li><b>20 thành phần</b>, chia <b>DI ĐỘNG</b> (8: nav bar,
+               action bar, search, section, list row, cart button, tab bar, home indicator)
+               và <b>Cơ bản</b> (12: app bar, label, button, text box, card, slider, checkbox,
+               switch, progress, image, divider, spacer).</li>
+               <li><b>7 khối dựng sẵn</b> ở mục <b>THƯ VIỆN KHỐI</b>, chia 5 nhóm
+               (<code>List</code>, <code>Detail</code>, <code>Compose</code>,
+               <code>Feedback</code>, <code>Chrome</code>). Nháy đúp để chèn; khối đặt dưới
+               thành phần thấp nhất đang có.</li>
+               <li>Khối là <b>công thức</b>, không phải loại thành phần mới: chèn xong thành các
+               thành phần thường, sửa/xoá từng cái được, <code>Ctrl+Z</code> hoàn tác cả khối
+               trong một bước.</li>
+               <li>Token trong <code>app/widgets/ui_design_tokens.py</code> là nguồn duy nhất
+               không phụ thuộc Qt, dùng chung cho model, generator C, canvas và test.</li></ul>
+               <div class="warning">Dải vẽ và dải chạm là hai số khác nhau:
+               <code>ACTION_BAR_HEIGHT=56</code> là cả dải, <code>ACTION_BAR_CONTENT_HEIGHT=48</code>
+               là hàng nội dung bên trong. Gộp chúng làm thanh bar "chết" ở hai góc.</div>""" +
+               _code("# Đọc tham chiếu đầy đủ trong IDE, hoặc:\n"
+                     "# docs/COMPONENTS.md — sinh tự động từ registry\n"
+                     "python product\\vqeafengine\\generate_component_docs.py\n"
+                     "python product\\vqeafengine\\generate_component_docs.py --check  # exit 1 nếu lệch",
+                     "powershell")),
+        _topic("sample", "Dự án mẫu Danh sách sản phẩm", "fa5s.box-open", "Mẫu",
+               "App mẫu đầu-cuối `examples/productlist-qeapp`: 36 thành phần, badge giỏ hàng, ba lớp kiểm chứng.",
+               ("mẫu", "sample", "productlist", "danh sách sản phẩm", "cart", "badge", "harness"),
+               """<ul><li>Một màn hình <code>Shop</code> 360×780 (canvas 720×1560), <b>36 thành phần</b>:
+               4 khung, 2 đầu trang, và 5 dòng sản phẩm × 6 thành phần.</li>
+               <li>Năm dòng đó <b>đúng bằng</b> khối <code>product-list</code> với
+               <code>rows=5</code> — có test so khối với chính <code>design/ui.json</code>.</li>
+               <li>Chạm nút giỏ để tăng badge; badge lấy từ mảng trạng thái của module, được
+               <b>khởi tạo</b> theo giá trị designer đang hiện chứ không zero-init.</li></ul>
+               <p>Kiểm chứng ba lớp, cố ý không thay thế nhau: test tĩnh trên design, harness
+               chạy mã thật với bảng API giả lập (đếm đúng 720 lệnh blit), và validate gói đã
+               build.</p>
+               <div class="warning"><code>qeaf simulate</code> không chạy được với dự án này
+               (<code>platform/</code> rỗng, thiếu <code>ui_display.h</code>) — lỗi có sẵn của
+               repo. Đường kiểm chứng là gói + harness, không phải khung hình thật.</div>""" +
+               _code("python sdk\\cli\\qeaf.py build examples\\productlist-qeapp --config release\n"
+                     "python -m unittest discover -s examples\\productlist-qeapp\\tests -v\n"
+                     "# PASS khi OK và skipped=0; skipped=3 nghĩa là chưa build gói", "powershell")),
         _topic("vm", "Máy ảo VQEAF", "fa5s.mobile-alt", "Runtime",
                "Khung Redmi Note 7 Pro (violet) 720×1560 nhúng framebuffer `qeaf-sim`.",
                ("máy ảo", "vm", "qeaf-sim", "violet", "chạm", "chụp màn hình"),
@@ -105,7 +150,8 @@ def build_topics() -> list[DocumentationTopic]:
                quay video 10 FPS và toàn màn hình.</li>
                <li>Chạm/kéo trên khung được gửi thành chuột trái cho simulator.</li>
                <li>Trước khi framebuffer sẵn sàng, khung hiển thị shell QEAF OS
-               (boot → khoá → home/apps/control/settings) và chạy được các <code>.qeapp</code> mẫu.</li>
+               (khoá → home/lưới ứng dụng/trung tâm điều khiển/settings) và chạy được
+               các <code>.qeapp</code> mẫu.</li>
                <li>Ảnh và video lưu ở <code>Pictures\\Máy ảo VQEAF</code>; quay video cần ffmpeg.</li></ul>"""),
         _topic("vqea", "Gói nâng cao .vqea", "fa5s.file-archive", "Phân phối",
                "Container ZIP có manifest và chữ ký HMAC-SHA256, bọc `.qeapp` và tài nguyên.",
@@ -117,6 +163,22 @@ def build_topics() -> list[DocumentationTopic]:
                """<p>Giới hạn: 16 MiB cho gói và cho dữ liệu sau giải nén, 96 entry.
                <code>validate</code> kiểm tra ZIP, manifest, SHA-256 của payload/font và chữ ký.
                QEAF OS vẫn cài payload <code>.qeapp</code>; dùng <code>extract</code> khi cần.</p>"""),
+        _topic("network", "Mạng & Dịch vụ hệ thống", "fa5s.network-wired", "Runtime",
+               "HTTP/HTTPS và năm dịch vụ host trong `sdk/net`; app `.qeapp` không tự gọi mạng được.",
+               ("mạng", "http", "https", "rest", "json", "dịch vụ", "net", "connectivity"),
+               """<div class="warning">ABI v6 chỉ có 15 hàm vẽ/đọc file và <b>không có quyền mạng</b>.
+               OkHttp, Retrofit, HttpURLConnection, gRPC, Bluetooth và USB/ADB không thể là API
+               cho app gọi trong mô hình này.</div>
+               <ul><li><code>sdk/net/http.py</code> — <code>HttpClient</code>: chỉ nhận http/https,
+               trần kích thước, retry 5xx, TLS xác thực.</li>
+               <li><code>sdk/net/rest.py</code> — <code>RestClient</code> trả JSON đã parse.</li>
+               <li><code>sdk/net/services.py</code> — window, activity, connectivity, content,
+               location (location báo thiếu thay vì bịa toạ độ).</li></ul>""" +
+               _code("qeaf net services\n"
+                     "qeaf net status\n"
+                     "qeaf net json https://api.example.com/v1/items",
+                     "powershell") +
+               """<p>Xem <code>docs/NETWORK.md</code> để biết điều kiện mở ABI v7.</p>"""),
     ]
 
 

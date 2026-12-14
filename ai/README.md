@@ -2,7 +2,9 @@
 
 Bộ này mô tả cách agent làm việc với **VQEAFEngine** và QEAF/QEAPP, không phải
 VXPEngine/MRE. Runtime là `.qeapp` native (ABI v6) trên QEAF OS/Máy ảo VQEAF.
-Engine/SDK/API là Python + C/C++17; cây Rust đã được xoá (03/12/2026).
+SDK build/sign/validate là Python trong `sdk/`; runtime host là `qeaf-sim.exe`.
+Rust hiện có workspace công cụ `crates/` (binary `vqeaf`) và SDK app `no_std`
+trong `sdk/rust`; **không** có engine Rust cũ hay `qeaf-engine.exe`.
 
 > **Đọc `agents/README.md` TRƯỚC khi commit hoặc push.**
 > VQEAFEngine và VXPEngine là hai dự án khác nhau, nhưng `.git/config` của repo
@@ -22,23 +24,32 @@ Engine/SDK/API là Python + C/C++17; cây Rust đã được xoá (03/12/2026).
 | Việc cần làm | Tài liệu |
 |---|---|
 | **Commit / push / tạo remote** | `agents/README.md` + `agents/check-repo-identity.ps1` |
-| Chạy/kiểm tra gói `.qeapp` | `references/workflows.md` |
-| Tạo dự án QEAPP native | `references/create-project.md` |
-| Cấu trúc dự án và quyền sở hữu file | `references/project-layout.md` |
-| Lỗi build/chạy/ABI/font | `references/troubleshooting.md` |
-| Chọn font cho app (`manifest.font`) | `docs/FONTS.md`, Recipe 8 trong `SKILLS.md` |
-| Công thức triển khai | `SKILLS.md` |
+| Chạy/kiểm tra gói `.qeapp` | `skills/qeafengine-agent/references/workflows.md` |
+| Tạo dự án QEAPP native (C/Rust) | `skills/qeafengine-agent/references/create-project.md` |
+| Cấu trúc dự án và quyền sở hữu file | `skills/qeafengine-agent/references/project-layout.md` |
+| Lỗi build/chạy/ABI/font | `skills/qeafengine-agent/references/troubleshooting.md` |
+| Chọn font cho app (`manifest.font`) | `docs/FONTS.md`, Recipe 7 trong `skills/qeafengine-agent/SKILLS.md` |
+| Python SDK / Rust tooling | `sdk/cli/README.md`, `crates/README.md` |
+| **Dựng lại app mẫu Danh sách sản phẩm** | `prompts/productlist-qeapp-prompt.md` |
+| Hợp đồng gói/ABI cho app mới | `prompts/qeaf-app-project-prompt.md` |
+| Thành phần, khối dựng sẵn, token | `docs/COMPONENTS.md` (sinh tự động) |
+| Công thức triển khai | `skills/qeafengine-agent/SKILLS.md` |
 
 ## Quy tắc bất biến
 
 1. Không dùng `.vxp`, MRE, VXPEmu, `coremre`, ARM GCC hay quy trình VXPEngine.
 2. Gói chuẩn là `.qeapp` format version 2, `runtime=native`, ABI v6.
-3. Canvas QEAPP là **720×1560**; touch dùng toạ độ canvas, không phải panel.
+3. Canvas QEAPP là **720×1560**. App `on_input()` nhận toạ độ canvas;
+   `qeaf-sim --touches` nhận toạ độ **panel 1080×2340** (×1.5).
 4. Kiểm tra gói trước khi chạy; chữ ký HMAC-SHA256 là khoá phát triển, không
-   xác thực danh tính nhà phát hành.
-5. Font app lấy từ `manifest.font` (id trong `fonts/font_catalog.json`), không
-   phải font IDE và không phải đường dẫn `.ttf`. Ba nơi phải khớp: catalog,
-   `Family::ALL` (Rust core), `KNOWN_FONTS` (SDK Rust + SDK Python đã patch).
-6. Không tuyên bố PASS nếu chưa chạy gói thật và có log/BMP/hash tương ứng.
+   xác thực danh tính nhà phát hành. LinuxViolet không kiểm HMAC/Ed25519;
+   `qeaf-install`/`qeaf-run` chỉ kiểm cấu trúc, còn `.vqea` chạy trực tiếp chỉ
+   kiểm `SIGNATURE` là 64 hex + SHA-256 payload.
+5. `manifest.font` là metadata cho IDE/designer và SDK validation; **không phải
+   font runtime**. Cả `qeaf-sim` và LinuxViolet đều vẽ face 8×8, không đọc
+   trường này. Hai nơi phải khớp: `fonts/font_catalog.json` và `KNOWN_FONTS`
+   trong `sdk/cli/qeaf.py`. App muốn TTF phải tự mang font và tự render.
+6. Không tuyên bố PASS nếu chưa chạy gói thật và có log + ảnh panel/raw
+   framebuffer + pixel hash tương ứng.
 7. **Không push khi `origin` trỏ `VXPEngine`.** Remote không phải nguồn sự thật
    về danh tính dự án.
