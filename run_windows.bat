@@ -154,6 +154,18 @@ if errorlevel 1 goto :failed
 echo [TEST] examples/gamepad-landscape-qeapp-native
 "%VENV_PY%" "%ROOT_DIR%examples\gamepad-landscape-qeapp-native\tests\test_project.py"
 if errorlevel 1 goto :failed
+echo [TEST] examples/flappy-bird-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\flappy-bird-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/abi7-timer-storage-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\abi7-timer-storage-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/notifications-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\notifications-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/furry-guardian-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\furry-guardian-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
 echo [TEST] examples/codeeditor-qeapp
 "%VENV_PY%" "%ROOT_DIR%examples\codeeditor-qeapp\tests\test_project.py"
 if errorlevel 1 goto :failed

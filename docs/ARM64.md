@@ -153,8 +153,8 @@ vẫn sinh ra. Phải sửa ở cả hai chỗ.
 
 ## Rust: `abi_version` phải khớp **chính xác** bảng API
 
-Với Rust, lỗi hay gặp không phải GOT mà là **lệch phiên bản bảng API**. Thiết bị
-cung cấp đúng **một** bảng (`VQEAF_APP_API_V6_VERSION == 6u`), và
+Với Rust, lỗi hay gặp không phải GOT mà là **lệch phiên bản bảng API**. Runtime
+chọn bảng theo ABI của module: module 2–6 nhận bảng v6, module 7 nhận bảng v7.
 `ApiTable::from_raw` từ chối nếu `header.abi_version != Self::VERSION`:
 
 ```rust
@@ -174,13 +174,14 @@ qeaf-run: create() returned NULL
 Gói vẫn build, ký và `validate` **sạch** — chỉ chết lúc chạy trên máy thật. Vì vậy
 template Rust phải khai `"abi_version": 6` trong `manifest.json` **và** dùng
 `type Api = ApiV6;` trong `main.rs`; hai chỗ này do
-`RustTemplateAbiTests` ghim lại.
+`RustTemplateAbiTests` ghim lại. Một dự án v7 phải dùng `ApiV7` và
+`"abi_version": 7`; v7 nhận `now_ms`/storage và export `on_tick`.
 
 > **Đây là khác biệt riêng của Rust, không phải quy tắc chung của ABI.**
 > Module **C** khai `"abi_version": 5` vẫn chạy tốt trên cùng thiết bị
-> (`abi=5`, `start() = 0`), vì C nhận `const qeaf_app_api_v6 *` và chỉ đọc phần
-> đầu của bảng. Rust kiểm tra phiên bản **chính xác** rồi mới trả handle, nên
-> chỉ Rust mới hỏng. Đừng "sửa" lỗi Rust bằng cách hạ ABI toàn cục.
+> (`abi=5`, `start() = 0`), vì runtime truyền bảng v6 cho nó và C chỉ đọc phần
+> đầu. Rust kiểm tra phiên bản **chính xác** rồi mới trả handle, nên phải chọn
+> `ApiV6`/`ApiV7` đúng manifest. Đừng "sửa" lỗi Rust bằng cách hạ ABI toàn cục.
 
 Rust **không** sinh relocation GOT: đo trên module arm64 thật chỉ thấy
 `PREL32` (261), `ADR_PREL_PG_HI21` (275), `ADD_ABS_LO12_NC` (277),

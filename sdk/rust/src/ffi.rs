@@ -20,6 +20,9 @@ pub trait QeappApp: Sized {
         0
     }
     fn on_input(&mut self, _event: &InputEvent) {}
+    fn on_tick(&mut self, _now_ms: u64, _dt_ms: u32) -> i32 {
+        0
+    }
 }
 
 #[macro_export]
@@ -97,6 +100,21 @@ macro_rules! qeapp_app {
             let slot = core::ptr::addr_of_mut!(QEAPP_INSTANCE);
             if let Some(app) = unsafe { (*slot).as_mut() } {
                 <$app as $crate::qeapp_sdk::ffi::QeappApp>::on_input(app, unsafe { &*event });
+            }
+        }
+
+        #[no_mangle]
+        pub unsafe extern "C" fn on_tick(
+            _handle: *mut core::ffi::c_void,
+            now_ms: u64,
+            dt_ms: u32,
+        ) -> i32 {
+            let slot = core::ptr::addr_of_mut!(QEAPP_INSTANCE);
+            match unsafe { (*slot).as_mut() } {
+                Some(app) => {
+                    <$app as $crate::qeapp_sdk::ffi::QeappApp>::on_tick(app, now_ms, dt_ms)
+                }
+                None => -1,
             }
         }
     };

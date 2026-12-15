@@ -8,26 +8,17 @@
  * calls with no absolute relocations and no runtime dependency.
  *
  * ---------------------------------------------------------------------------
- * THE ONE CONSTRAINT THAT SHAPES THIS WHOLE HEADER: there is no clock.
+ * THE ONE CONSTRAINT THAT SHAPES THIS WHOLE HEADER: ABI v6 has no clock.
  * ---------------------------------------------------------------------------
- * ABI v6 exposes a 15-entry table (size, abi_version, log_utf8, draw_text,
- * request_permission, read_file, free, blit_pixels, read_file_part,
- * draw_text_weighted, layout_split_weighted, measure_text, draw_text_ex,
- * fill_rounded_rect, draw_elevation). There is no now_ms(), no sleep(), no
- * request_frame(), and no per-frame callback. The framebuffer is
- * immediate-mode: nothing survives between frames, so the app repaints from
- * on_input(handle, event) and from the lifecycle hooks.
+ * A v6 app owns its time and passes dt_ms to qeaf_g_tick(). ABI v7 adds a
+ * monotonic now_ms table entry and an optional on_tick(handle, now_ms, dt_ms)
+ * export; the runtime calls it at roughly 60 Hz. The helpers below stay
+ * dt-driven either way, so the same physics/animation code works in both
+ * revisions. There is still no sleep() and no implicit frame callback in the
+ * rendering functions.
  *
- * The engine therefore runs on a *clock the app owns*. The app counts its own
- * elapsed time and passes dt_ms to qeaf_g_tick(). On the desktop simulator
- * (qeaf-sim.exe) each input event is one tick; on a device the shell calls
- * on_input per touch and per key, so a tick per event is the natural cadence.
- * If the host ever grows a real clock it only has to feed a different dt_ms;
- * every function below is dt-driven and has no notion of a frame rate.
+ * The rest of this comment describes the v6 shape, which remains frozen:
  *
- * All game time is in milliseconds. All velocities are pixels per second in
- * Q16.16 fixed point, so a 720x1560 canvas can carry sub-pixel motion without
- * floats (soft-float would need libgcc, which a .qen does not link).
  * ---------------------------------------------------------------------------
  */
 #ifndef VQEAF_QEAF_GAME_H
@@ -1670,10 +1661,10 @@ static inline void qeaf_g_tick(qeaf_game_t *game, int32_t dt_ms)
     qeaf_g_render(game);
 }
 
-/* Runs `steps` fixed steps of `step_ms`, repainting once at the end. A .qen has
- * no timer, so when the host delivers a burst of events the app can advance
- * several steps per event instead of one; this keeps the game speed independent
- * of how the shell batches input. */
+/* Runs `steps` fixed steps of `step_ms`, repainting once at the end. A v6 host
+ * has no timer, so when the host delivers a burst of events the app can advance
+ * several steps per event instead of one. A v7 app can compute the same step
+ * count from on_tick's dt_ms. */
 static inline void qeaf_g_advance(qeaf_game_t *game, int32_t steps,
                                   int32_t step_ms)
 {

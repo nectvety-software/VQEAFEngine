@@ -32,6 +32,7 @@ trong `sdk/rust`; **không** có engine Rust cũ hay `qeaf-engine.exe`.
 | Python SDK / Rust tooling | `sdk/cli/README.md`, `crates/README.md` |
 | **Dựng lại app mẫu Danh sách sản phẩm** | `prompts/productlist-qeapp-prompt.md` |
 | Hợp đồng gói/ABI cho app mới | `prompts/qeaf-app-project-prompt.md` |
+| **Tích hợp SDK/API mới với LinuxViolet (hai chiều)** | `prompts/sdk-os-integration-prompt.md` |
 | Thành phần, khối dựng sẵn, token | `docs/COMPONENTS.md` (sinh tự động) |
 | Công thức triển khai | `skills/qeafengine-agent/SKILLS.md` |
 

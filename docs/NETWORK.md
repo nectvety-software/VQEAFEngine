@@ -11,11 +11,9 @@ Tài liệu này mô tả hai tầng **chạy trong tiến trình host**:
 
 Đây **không** phải Android. Ứng dụng `.qeapp` chạy trong một sandbox rất hẹp:
 
-- Bảng ABI v6 (`framework/application_api/qeaf_api.h`) có **đúng 15 hàm**, toàn
-  bộ là vẽ, đọc file và cấp quyền:
-  `log_utf8`, `draw_text`, `request_permission`, `read_file`, `free`,
-  `blit_pixels`, `read_file_part`, `draw_text_weighted`, `layout_split_weighted`,
-  `measure_text`, `draw_text_ex`, `fill_rounded_rect`, `draw_elevation`.
+- Bảng ABI v6 (`framework/application_api/qeaf_api.h`) có **15 hàm** vẽ/đọc
+  file/quyền; ABI v7 thêm `write_file`, `list_dir`, `remove_file`, `now_ms`
+  nhưng **không có hàm mạng**. Không có `socket`, HTTP client hay DNS trong app.
 - Quyền (`qeaf_native_abi.h`) chỉ có 5: `ui.display`, `storage.read`,
   `storage.write.app`, `input.receive`, `media.read`. **Không có quyền mạng.**
 - Module biên dịch `-target x86_64-freestanding-none`: **không libc, không
@@ -135,9 +133,10 @@ trần kích thước, từ chối `file:`, retry 5xx (và không retry khi hế
 `TransportError` khi cổng đóng, REST join/query, năm dịch vụ, chuyển trạng thái
 activity sai bị từ chối, path traversal bị chặn, và location báo thiếu.
 
-## Tương lai: ABI v7
+## Tương lai: broker mạng (sau ABI v7)
 
-Để app tự gọi mạng, cần một hàm broker trong bảng ABI, ví dụ:
+ABI v7 đã có `now_ms` và `on_tick`, nhưng **không có entry mạng**. Để app tự gọi
+mạng vẫn cần một hàm broker trong bảng ABI, ví dụ:
 
 ```c
 /* Trả 0 và ghi con trỏ + kích thước phản hồi; caller giải phóng bằng free(). */
@@ -149,13 +148,11 @@ int (QEAF_APP_CALL *service_call)(const char *service,      /* "net.http" */
 Điều kiện để làm được:
 
 1. **Source runtime.** `D:\os-system\LinuxViolet\tools\qeaf\src\qeaf_host.c`
-   dựng `static const qeaf_app_api_v6 g_api` — sửa được cho đường **thiết bị**
-   (aarch64). Đường **simulator của IDE** cần source `qeaf-sim.exe` mà hiện
-   không còn.
+   dựng bảng v6/v7 — sửa được cho đường **thiết bị** (aarch64). Đường
+   **simulator của IDE** vẫn cần source `qeaf-sim.exe` mà hiện không còn.
 2. **Quyền mới** `net.http` trong `qeaf_native_abi.h` + bit tương ứng.
-3. **Đồng hồ.** Broker bất đồng bộ cần thời gian; ABI v6 không có `now_ms`, và
-   app chỉ được gọi lại qua `on_input` (mỗi lần chạm). Nếu không thêm tick,
-   mọi thiết kế bất đồng bộ đều phải đồng bộ hoá — tức là chặn UI.
+3. **Đồng hồ.** ABI v7 đã có `now_ms`/`on_tick`, nên broker bất đồng bộ có thể
+   dựa vào tick thay vì `on_input`. Vẫn cần thiết kế hàng đợi/không chặn UI.
 
 ### Bluetooth và USB/ADB — mục tiêu tương lai, chưa triển khai
 

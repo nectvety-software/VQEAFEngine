@@ -110,7 +110,7 @@ designer. Test `product\vqeafengine\test_ui_design.py` khoá các tính chất n
 | Triệu chứng | Kiểm tra |
 |---|---|
 | `undefined symbol` khi link header | dùng `float`/`double`, `sin`, `sqrt`, `malloc` hoặc hàm ngoài ABI |
-| Game không chạy khi người dùng không chạm | ABI v6 không có clock; app phải gửi event định kỳ hoặc tick theo input |
+| Game không chạy khi người dùng không chạm | ABI v6 không có clock; app phải gửi event định kỳ hoặc tick theo input. ABI v7 có `on_tick` trên LinuxViolet, nhưng qeaf-sim vẫn là v6 |
 | 3D báo module quá lớn / arena | `python sdk\tools\sim_arena_bound.py --show build\qeapp-simulator\qeaf-sim.exe`; giảm viewport |
 | Ảnh 3D gần như trống | kiểm tra depth/projection; chạy `test_game3d.py` và test demo trên frame thật |
 | Màu 3D sai | `--fb` là B,G,R,X; `--screenshot` không dùng để assert màu |

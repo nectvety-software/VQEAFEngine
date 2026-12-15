@@ -23,6 +23,12 @@ pub type FillRoundedRectFn =
     Option<unsafe extern "C" fn(i32, i32, i32, i32, i32, u16) -> i32>;
 pub type DrawElevationFn =
     Option<unsafe extern "C" fn(i32, i32, i32, i32, i32, u32) -> i32>;
+pub type WriteFileFn =
+    Option<unsafe extern "C" fn(*const c_char, *const c_void, usize) -> i32>;
+pub type ListDirFn =
+    Option<unsafe extern "C" fn(*const c_char, *mut c_char, u32) -> i32>;
+pub type RemoveFileFn = Option<unsafe extern "C" fn(*const c_char) -> i32>;
+pub type NowMsFn = Option<unsafe extern "C" fn() -> u64>;
 
 #[repr(C)]
 pub struct ApiV2Raw {
@@ -96,6 +102,29 @@ pub struct ApiV6Raw {
     pub draw_elevation: DrawElevationFn,
 }
 
+#[repr(C)]
+pub struct ApiV7Raw {
+    pub size: u32,
+    pub abi_version: u32,
+    pub log_utf8: LogUtf8Fn,
+    pub draw_text: DrawTextFn,
+    pub request_permission: RequestPermissionFn,
+    pub read_file: ReadFileFn,
+    pub free: FreeFn,
+    pub blit_pixels: BlitPixelsFn,
+    pub read_file_part: ReadFilePartFn,
+    pub draw_text_weighted: DrawTextWeightedFn,
+    pub layout_split_weighted: LayoutSplitWeightedFn,
+    pub measure_text: MeasureTextFn,
+    pub draw_text_ex: DrawTextExFn,
+    pub fill_rounded_rect: FillRoundedRectFn,
+    pub draw_elevation: DrawElevationFn,
+    pub write_file: WriteFileFn,
+    pub list_dir: ListDirFn,
+    pub remove_file: RemoveFileFn,
+    pub now_ms: NowMsFn,
+}
+
 #[derive(Clone, Copy)]
 pub struct ApiV2 {
     raw: *const ApiV2Raw,
@@ -121,11 +150,17 @@ pub struct ApiV6 {
     raw: *const ApiV6Raw,
 }
 
+#[derive(Clone, Copy)]
+pub struct ApiV7 {
+    raw: *const ApiV7Raw,
+}
+
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV2Raw>() == 48) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV3Raw>() == 64) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV4Raw>() == 72) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV5Raw>() == 80) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV6Raw>() == 112) as usize];
+const _: [(); 1] = [(); (core::mem::size_of::<ApiV7Raw>() == 144) as usize];
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -360,6 +395,7 @@ impl_api_deref!(ApiV3, ApiV3Raw);
 impl_api_deref!(ApiV4, ApiV4Raw);
 impl_api_deref!(ApiV5, ApiV5Raw);
 impl_api_deref!(ApiV6, ApiV6Raw);
+impl_api_deref!(ApiV7, ApiV7Raw);
 
 macro_rules! impl_common_api {
     ($name:ident, $raw:ty, $version:expr) => {
@@ -461,6 +497,56 @@ impl_common_api!(ApiV3, ApiV3Raw, 3);
 impl_common_api!(ApiV4, ApiV4Raw, 4);
 impl_common_api!(ApiV5, ApiV5Raw, 5);
 impl_common_api!(ApiV6, ApiV6Raw, 6);
+impl_common_api!(ApiV7, ApiV7Raw, 7);
+
+impl ApiV7 {
+    pub unsafe fn now_ms(&self) -> Result<u64> {
+        let callback = self.now_ms.ok_or(ApiError::Unavailable)?;
+        Ok(callback())
+    }
+
+    pub unsafe fn write_file(&self, path: &str, data: &[u8]) -> Result<usize> {
+        let mut buffer = NulString::<512>::new();
+        buffer.write(path.as_bytes())?;
+        let callback = self.write_file.ok_or(ApiError::Unavailable)?;
+        let status = callback(buffer.as_cstr().as_ptr() as *const c_char,
+                              data.as_ptr().cast::<c_void>(), data.len());
+        if status < 0 {
+            Err(ApiError::Runtime(status))
+        } else {
+            Ok(status as usize)
+        }
+    }
+
+    pub unsafe fn write_text(&self, path: &str, text: &str) -> Result<usize> {
+        self.write_file(path, text.as_bytes())
+    }
+
+    pub unsafe fn list_dir(&self, path: &str, out: &mut [u8]) -> Result<usize> {
+        let mut buffer = NulString::<512>::new();
+        buffer.write(path.as_bytes())?;
+        let callback = self.list_dir.ok_or(ApiError::Unavailable)?;
+        let status = callback(buffer.as_cstr().as_ptr() as *const c_char,
+                              out.as_mut_ptr().cast::<c_char>(), out.len() as u32);
+        if status < 0 {
+            Err(ApiError::Runtime(status))
+        } else {
+            Ok(status as usize)
+        }
+    }
+
+    pub unsafe fn remove_file(&self, path: &str) -> Result<()> {
+        let mut buffer = NulString::<512>::new();
+        buffer.write(path.as_bytes())?;
+        let callback = self.remove_file.ok_or(ApiError::Unavailable)?;
+        let status = callback(buffer.as_cstr().as_ptr() as *const c_char);
+        if status == 0 {
+            Ok(())
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+}
 
 macro_rules! impl_media_api {
     ($name:ident) => {
@@ -513,6 +599,7 @@ impl_media_api!(ApiV3);
 impl_media_api!(ApiV4);
 impl_media_api!(ApiV5);
 impl_media_api!(ApiV6);
+impl_media_api!(ApiV7);
 
 impl ApiV4 {
     pub unsafe fn draw_text_weighted(&self, x: i32, y: i32, text: &str, weight: u32) -> Result<()> {
@@ -577,6 +664,105 @@ impl ApiV5 {
 }
 
 impl ApiV6 {
+    pub unsafe fn draw_text_weighted(&self, x: i32, y: i32, text: &str, weight: u32) -> Result<()> {
+        let mut buffer = NulString::<512>::new();
+        buffer.write(text.as_bytes())?;
+        let callback = unsafe { (*self.raw).draw_text_weighted }.ok_or(ApiError::Unavailable)?;
+        let status = callback(x, y, buffer.as_cstr().as_ptr() as *const c_char, weight);
+        if status == 0 {
+            Ok(())
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub unsafe fn layout_split_weighted(
+        &self,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        axis: u32,
+        weights: &[u32],
+        gap: u32,
+        out: &mut [Rect],
+    ) -> Result<()> {
+        if weights.is_empty() || weights.len() != out.len() || weights.len() > u32::MAX as usize {
+            return Err(ApiError::InvalidArgument);
+        }
+        let callback = unsafe { (*self.raw).layout_split_weighted }.ok_or(ApiError::Unavailable)?;
+        let status = callback(
+            x,
+            y,
+            width,
+            height,
+            axis,
+            weights.as_ptr(),
+            weights.len() as u32,
+            gap,
+            out.as_mut_ptr(),
+        );
+        if status == 0 {
+            Ok(())
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    pub unsafe fn measure_text(&self, text: &str, size_px: u32) -> Result<TextMetrics> {
+        let mut buffer = NulString::<512>::new();
+        buffer.write(text.as_bytes())?;
+        let callback = unsafe { (*self.raw).measure_text }.ok_or(ApiError::Unavailable)?;
+        let mut metrics = TextMetrics::default();
+        let status = callback(buffer.as_cstr().as_ptr() as *const c_char,
+                              size_px, &mut metrics);
+        if status == 0 {
+            Ok(metrics)
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub unsafe fn draw_text_ex(&self, x: i32, y: i32, text: &str, size_px: u32,
+                               weight: u32, fg: u16, bg: u16) -> Result<()> {
+        let mut buffer = NulString::<512>::new();
+        buffer.write(text.as_bytes())?;
+        let callback = unsafe { (*self.raw).draw_text_ex }.ok_or(ApiError::Unavailable)?;
+        let status = callback(x, y, buffer.as_cstr().as_ptr() as *const c_char,
+                              size_px, weight, fg, bg);
+        if status == 0 {
+            Ok(())
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    pub unsafe fn fill_rounded_rect(&self, x: i32, y: i32, w: i32, h: i32,
+                                    radius: i32, colour: u16) -> Result<()> {
+        let callback = unsafe { (*self.raw).fill_rounded_rect }.ok_or(ApiError::Unavailable)?;
+        let status = callback(x, y, w, h, radius, colour);
+        if status == 0 {
+            Ok(())
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    pub unsafe fn draw_elevation(&self, x: i32, y: i32, w: i32, h: i32,
+                                 radius: i32, level: u32) -> Result<()> {
+        let callback = unsafe { (*self.raw).draw_elevation }.ok_or(ApiError::Unavailable)?;
+        let status = callback(x, y, w, h, radius, level);
+        if status == 0 {
+            Ok(())
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+}
+
+impl ApiV7 {
     pub unsafe fn draw_text_weighted(&self, x: i32, y: i32, text: &str, weight: u32) -> Result<()> {
         let mut buffer = NulString::<512>::new();
         buffer.write(text.as_bytes())?;

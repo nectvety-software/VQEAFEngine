@@ -106,10 +106,12 @@ dynamic loader, libc, allocator, threading, TLS, unwinding, or direct OS syscall
 layer. Undefined native symbols and unsupported relocations are build errors.
 
 The default template selects ABI v6 (`ApiV6`). ABI v2-v5 remain supported when
-the application type and manifest agree. The frozen table sizes on both 64-bit
-targets are 48, 64, 72, and 80 bytes respectively. All framework calls remain
-unsafe C-ABI calls through the validated API table, and permissions still come
-from `manifest.json`.
+the application type and manifest agree. ABI v7 is opt-in: use `ApiV7` and
+`abi_version: 7` to get `now_ms`, storage and the optional `on_tick` hook. A v6
+module still receives the v6 table; a v7 module receives the v7 table. Frozen
+table sizes are 48, 64, 72, 80, 112 and 144 bytes for v2-v7. All framework
+calls remain unsafe C-ABI calls through the validated API table, and
+permissions still come from `manifest.json`.
 
 ### Rust icon assets
 
@@ -238,6 +240,11 @@ also does not verify the HMAC, and a `.vqea` run directly only checks that
 An optional `"orientation": "landscape"` manifest field is an OS extension:
 LinuxViolet's `qeaf-run` rotates the display and uses a 1560x720 canvas; the
 bundled `qeaf-sim` is fixed to 720x1560. It does not change ABI v6.
+
+ABI v7 adds `now_ms`, `on_tick` and app-private storage. The bundled
+`qeaf-sim.exe` is still ABI v6 and its C sources are absent, so `qeaf simulate`
+refuses v7 packages; run them on LinuxViolet `qeaf-run-host` or the device.
+See [docs/ABI_V7.md](../../docs/ABI_V7.md).
 
 The package layout is documented in [docs/README.md](../../docs/README.md)
 (index), [docs/VQEA_FORMAT.md](../../docs/VQEA_FORMAT.md) and

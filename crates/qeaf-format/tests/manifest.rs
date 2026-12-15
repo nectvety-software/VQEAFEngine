@@ -94,17 +94,23 @@ fn rejects_unknown_architecture() {
 }
 
 #[test]
-fn rejects_abi_v7() {
+fn accepts_abi_v7_and_rejects_v8() {
     let m = rust_manifest();
     let mut v = m.value().clone();
     v.as_object_mut()
         .unwrap()
         .insert("abi_version".to_string(), 7.into());
+    assert!(Manifest::from_value(v).validate().is_empty());
+
+    let mut v = m.value().clone();
+    v.as_object_mut()
+        .unwrap()
+        .insert("abi_version".to_string(), 8.into());
     let errors = Manifest::from_value(v).validate();
     assert!(
         errors
             .iter()
-            .any(|e| e == "abi_version must be 2, 3, 4, 5 or 6"),
+            .any(|e| e == "abi_version must be 2, 3, 4, 5, 6 or 7"),
         "{errors:?}"
     );
 }

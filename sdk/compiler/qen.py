@@ -8,7 +8,7 @@ Header layout (64 bytes, little-endian)::
 
     0   char[9]  magic "QEAF-QEN1"
     9   u8       module_version (1)
-    10  u8       abi_version (2/3/4/5/6)
+    10  u8       abi_version (2/3/4/5/6/7)
     11  u8       arch (1 = arm64, 2 = x86_64)
     12  u8       flags (0)
     13  u16      header_size (64)
@@ -55,8 +55,10 @@ IMPORT_API_V3 = "qeaf_app_api_v3"
 IMPORT_API_V4 = "qeaf_app_api_v4"
 IMPORT_API_V5 = "qeaf_app_api_v5"
 IMPORT_API_V6 = "qeaf_app_api_v6"
+IMPORT_API_V7 = "qeaf_app_api_v7"
 IMPORT_BY_ABI = {2: IMPORT_API_V2, 3: IMPORT_API_V3, 4: IMPORT_API_V4,
-                 5: IMPORT_API_V5, 6: IMPORT_API_V6}
+                 5: IMPORT_API_V5, 6: IMPORT_API_V6, 7: IMPORT_API_V7}
+SUPPORTED_ABI_VERSIONS = tuple(sorted(IMPORT_BY_ABI))
 
 _HEADER = struct.Struct("<9sBBBBHHIIIIIIIIIH9s")
 
@@ -152,13 +154,14 @@ def build_module(code, rodata=b"", data=b"", bss_size=0, exports=(),
     export when present, else 0. ``abi_version`` is the module ABI revision
     (2 = frozen v2 table, 3 = v3 with blit_pixels/read_file_part, 4 = v4 with
     draw_text_weighted, 5 = v5 with layout_split_weighted, 6 = v6 with
-    Material typography/shape helpers); the import name must match the ABI
-    revision unless ``imports`` is given explicitly.
+    Material typography/shape helpers, 7 = v7 with storage and now_ms); the
+    import name must match the ABI revision unless ``imports`` is given
+    explicitly.
     """
     arch_value = arch_id(arch)
     if arch_value == 0:
         raise ValueError("unsupported native architecture: %s" % arch)
-    if abi_version not in (2, 3, 4, 5, 6):
+    if abi_version not in SUPPORTED_ABI_VERSIONS:
         raise ValueError("unsupported module abi_version: %s" % abi_version)
     if imports is None:
         imports = (IMPORT_BY_ABI[abi_version],)
@@ -246,11 +249,11 @@ def validate_module(data, expected_arch=None):
         errors.append("bad module magic")
     if module_version != MODULE_VERSION:
         errors.append("module_version must be %d" % MODULE_VERSION)
-    if abi_version not in (2, 3, 4, 5, 6):
-        errors.append("abi_version must be 2, 3, 4, 5 or 6")
-    if abi_version in (2, 3, 4, 5, 6) and code_size and min_api != abi_version:
+    if abi_version not in SUPPORTED_ABI_VERSIONS:
+        errors.append("abi_version must be 2, 3, 4, 5, 6 or 7")
+    if abi_version in SUPPORTED_ABI_VERSIONS and code_size and min_api != abi_version:
         errors.append("min_api must equal abi_version")
-    if abi_version in (2, 3, 4, 5, 6) and imports_size:
+    if abi_version in SUPPORTED_ABI_VERSIONS and imports_size:
         i = HEADER_SIZE + code_size + rodata_size + data_size
         end = i + imports_size
         seen = set()

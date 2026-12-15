@@ -52,6 +52,10 @@ def main() -> int:
         encoding="utf-8", errors="replace")
     game_header = require(stage / "framework/application_api/qeaf_game.h").read_text(
         encoding="utf-8", errors="replace")
+    timer_header = require(stage / "framework/application_api/qeaf_time.h").read_text(
+        encoding="utf-8", errors="replace")
+    storage_header = require(stage / "framework/application_api/qeaf_storage.h").read_text(
+        encoding="utf-8", errors="replace")
     qen = require(stage / "sdk/compiler/qen.py").read_text(
         encoding="utf-8", errors="replace")
     require(stage / "template_qeapp/manifest.json")
@@ -76,8 +80,14 @@ def main() -> int:
     # text large and components consistent.
     for label, text, token in (
         ("qeaf_api.h", api_header, "qeaf_app_api_v6"),
+        ("qeaf_api.h", api_header, "qeaf_app_api_v7"),
+        ("qeaf_api.h", api_header, "qeaf_now_ms_fn"),
         ("qeaf_api.h", api_header, "qeaf_draw_text_ex_fn"),
         ("qeaf_native_abi.h", abi_header, "QEAPP_IMPORT_API_V6"),
+        ("qeaf_native_abi.h", abi_header, "QEAPP_IMPORT_API_V7"),
+        ("qeaf_native_abi.h", abi_header, "on_tick"),
+        ("qeaf_time.h", timer_header, "qeaf_time_steps_add"),
+        ("qeaf_storage.h", storage_header, "qeaf_storage_write_text"),
         ("qeaf_material.h", material_header, "qeaf_md_app_bar"),
         ("qeaf_game.h", game_header, "qeaf_app_api_v6"),
         ("qeaf_game.h", game_header, "qeaf_g_tick"),
@@ -86,6 +96,7 @@ def main() -> int:
         ("qeaf_game.h", game_header, "qeaf_g_box_hits_map"),
         ("qeaf_game.h", game_header, "qeaf_g_resolve_solids"),
         ("qen.py", qen, "IMPORT_API_V6"),
+        ("qen.py", qen, "IMPORT_API_V7"),
     ):
         if token not in text:
             raise SystemExit(f"Staged core is not ABI v6 capable: {token} missing from {label}")

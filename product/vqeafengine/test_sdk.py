@@ -791,8 +791,10 @@ class ManifestValidationTests(unittest.TestCase):
         self.assertIn("orientation must be portrait or landscape", source)
 
     def test_entry_must_match_the_declared_architecture(self) -> None:
-        source = COMPILER.read_text(encoding="utf-8")
-        self.assertIn('abi_version not in (2, 3, 4, 5, 6)', source)
+        self.assertIn("SUPPORTED_ABI_VERSIONS",
+                      (SDK / "compiler" / "qen.py").read_text(encoding="utf-8"))
+        self.assertIn("abi_version must be 2, 3, 4, 5, 6 or 7",
+                      CLI.read_text(encoding="utf-8"))
 
     def test_package_ceilings_are_env_driven(self) -> None:
         """The on-device numbers must stay overridable, with a hard bomb guard."""
@@ -1119,13 +1121,14 @@ class DeviceCompatibilityTests(unittest.TestCase):
         return module
 
     def _package(self, tmp: Path, arch: str = "arm64", *, entry: str | None = None,
-                 icon_bytes: int = 16384, compression=zipfile.ZIP_STORED) -> Path:
+                 icon_bytes: int = 16384, compression=zipfile.ZIP_STORED,
+                 abi: int = 6) -> Path:
         package = self._load("package_compat", "qeapp/package.py")
         qen = self._load("qen_compat", "compiler/qen.py")
         native = ("native/arm64/app.qen" if arch in ("arm64", "aarch64")
                   else "native/x86_64/app.qen")
         manifest = {
-            "format": "qeapp", "format_version": 2, "abi_version": 6,
+            "format": "qeapp", "format_version": 2, "abi_version": abi,
             "runtime": "native", "id": "org.example.compat",
             "name": "Compat", "version": "1.0.0", "min_os": "0.2.0",
             "entry": entry or native, "icon": "assets/icon.rgba",
@@ -1134,7 +1137,7 @@ class DeviceCompatibilityTests(unittest.TestCase):
         }
         entries = {
             "manifest.json": json.dumps(manifest, indent=2).encode("utf-8"),
-            native: qen.build_stub(arch, min_api=6, abi_version=6),
+            native: qen.build_stub(arch, min_api=abi, abi_version=abi),
             "assets/icon.rgba": bytes(icon_bytes),
         }
         entries["SIGNATURE"] = package.package_signature(
@@ -1170,6 +1173,15 @@ class DeviceCompatibilityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             alias = self._package(Path(tmp), arch="aarch64")
             self.assertEqual(device.check_package(alias), [])
+
+    def test_abi_v7_package_uses_the_v7_import(self) -> None:
+        package = self._load("package_v7", "qeapp/package.py")
+        device = self._load("device_v7", "qeapp/device.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            target = self._package(Path(tmp), abi=7)
+            self.assertEqual(device.check_package(target), [])
+            metadata = package.preview_package(target)
+            self.assertEqual(metadata["abi_version"], 7)
 
     def test_device_check_rejects_x86_and_a_short_icon(self) -> None:
         device = self._load("device_bad", "qeapp/device.py")

@@ -1,6 +1,6 @@
 ---
 name: qeafengine-agent
-description: Develop, inspect, validate, run and document VQEAFEngine QEAPP native apps (C and Rust), the Python QEAF SDK, the Rust tooling crates (vqeaf), and the header-only game layers. Use for .qeapp/.qen ABI v6, Material UI, per-app font selection from fonts/font_catalog.json, 720x1560 canvas, qeaf-sim runtime, package signatures, touch input, framebuffer proof, .vqea bundles, and the VQEAF virtual device. Never use MRE/VXP/VXPEmu.
+description: Develop, inspect, validate, run and document VQEAFEngine QEAPP native apps (C and Rust), the Python QEAF SDK, the Rust tooling crates (vqeaf), and the header-only game layers. Use for .qeapp/.qen ABI v6 (default) and v7 (timer/storage on LinuxViolet), Material UI, per-app font selection from fonts/font_catalog.json, 720x1560 canvas, qeaf-sim v6 runtime, package signatures, touch input, framebuffer proof, .vqea bundles, and the VQEAF virtual device. Never use MRE/VXP/VXPEmu.
 ---
 
 # QEAFEngine Agent
@@ -15,7 +15,7 @@ current repository state, `crates/README.md`, `sdk/cli/README.md` and
 
 For a new QEAPP native app:
 
-`manifest.json → src/main.c or src/main.rs → .qen ABI v6 → .qeapp (signed) → qeaf.py validate → qeaf.py simulate`
+`manifest.json → src/main.c or src/main.rs → .qen ABI v6 (or v7) → .qeapp (signed) → qeaf.py validate → qeaf.py simulate (v6) / qeaf-run-host (v7)`
 
 For product changes:
 
@@ -24,7 +24,7 @@ for VQEAFEngine-specific behaviour.
 
 ## Required rules
 
-1. Target the QEAPP canvas **720×1560**, format version 2, ABI v6.
+1. Target the QEAPP canvas **720×1560**, format version 2. Default to **ABI v6**; use **ABI v7** only when the app needs `now_ms`, `on_tick` or app-private storage, and run it on LinuxViolet rather than the v6-only qeaf-sim.
 2. There is no MRE/VXP layer. Do not mention or invoke `.vxp`, VXPEmu, `coremre`,
    ARM GCC or S30+ tools.
 3. Validate a package with `qeaf.py validate` before executing it.

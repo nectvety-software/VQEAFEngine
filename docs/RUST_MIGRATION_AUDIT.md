@@ -105,13 +105,16 @@ v6  measure_text, draw_text_ex, fill_rounded_rect, draw_elevation
 
 * **Freestanding**: `.qen` không có libc, không allocator, không syscall.
   `qenlink` từ chối symbol chưa định nghĩa → `malloc`/`printf`/`sin` **không link được**.
-* **Không có**: `now_ms()`, audio, `request_frame()`. Hook duy nhất là `on_input`.
-* ABI **v7** thêm `write_file`/`list_dir`/`delete_file`. Nhưng theo MEMORY.md, đường v7
-  **không bật được trong repo này** — `qeaf.py:64`, `qecompile.py:219`, `qen.py:240` đều
-  chặn `abi_version must be 2..6`, và simulator không có chuỗi nào cho 3 hàm đó.
+* ABI **v7** thêm `write_file`/`list_dir`/`remove_file`, `now_ms` và export
+  tuỳ chọn `on_tick`. SDK Rust có `ApiV7` và hook `on_tick`; module v7 nhận
+  bảng v7, module v6 vẫn nhận bảng v6.
+* **Không có**: audio, network, `request_frame`/`sleep`. Timer là `now_ms` +
+  `on_tick`, không phải thread hay background task.
+* `qeaf-sim.exe` vẫn là ABI v6 vì source C đã mất; test v7 chạy trên
+  LinuxViolet `qeaf-run-host`/thiết bị.
 
-→ **Rust SDK không được hứa timer, audio, background task, ghi đĩa.** Prompt §4.3 đã
-đúng khi yêu cầu ghi nhận giới hạn này thay vì giả vờ.
+→ **Rust SDK không được hứa audio, network, background task.** Timer/storage
+chỉ hứa khi manifest là ABI v7 và runtime tương ứng tồn tại.
 
 ---
 

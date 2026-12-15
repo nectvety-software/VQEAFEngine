@@ -10,8 +10,8 @@ use std::fmt;
 use serde_json::{Map, Value};
 
 pub const KNOWN_FONTS: &[&str] = &[
-    "google-sans-flex",
     "roboto",
+    "google-sans-flex",
     "ubuntu",
     "kanit",
     "prompt",
@@ -257,10 +257,10 @@ pub fn validate_manifest(m: &Value) -> Vec<String> {
         }
         let abi_ok = matches!(
             obj.get("abi_version").and_then(Value::as_u64),
-            Some(2..=6)
+            Some(2..=7)
         );
         if !abi_ok {
-            errors.push("abi_version must be 2, 3, 4, 5 or 6".to_string());
+            errors.push("abi_version must be 2, 3, 4, 5, 6 or 7".to_string());
         }
         let entry = as_display(obj.get("entry"));
         if !is_qen_entry(&entry) {

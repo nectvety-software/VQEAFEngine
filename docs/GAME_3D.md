@@ -230,8 +230,8 @@ can pass behind a wall rather than always being drawn over it.
 ## SFX is visual only
 
 ABI v6 exposes fifteen entries and **none of them is audio**. There is no
-`play_sound`, no mixer, no PCM buffer, and ABI v7 adds only the three file calls.
-Verified by reading the struct, not assumed.
+`play_sound`, no mixer, no PCM buffer. ABI v7 adds timer and app-private storage
+only; audio remains absent. Verified by reading the struct, not assumed.
 
 So "SFX" in this engine means three things, all of which are drawn:
 
@@ -252,7 +252,7 @@ at 64/256 (25%).
 
 ---
 
-## No clock: input is the cadence
+## Clock: v6 input-owned, v7 on_tick
 
 Same rule as the 2D layer. The engine is dt-driven:
 
@@ -260,10 +260,9 @@ Same rule as the 2D layer. The engine is dt-driven:
 qeaf_g3_particles_step(&particles, 16);   /* dt_ms, supplied by the app */
 ```
 
-The demo treats one input event as one 16 ms tick because ABI v6 has no timer.
-Swapping that for a real host clock later would not change a line below the
-tick call — which is the point of taking `dt_ms` as a parameter rather than
-reading a clock inside the header.
+The v6 demo treats one input event as one 16 ms tick. A v7 app may export
+`on_tick(handle, now_ms, dt_ms)`; LinuxViolet calls it at ~60 Hz and the same
+`dt_ms` flows into the renderer. The prebuilt `qeaf-sim.exe` remains v6.
 
 ---
 

@@ -40,6 +40,8 @@ python sdk\cli\qeaf.py simulate `
 > không còn, nên `qeaf.py simulate` chỉ chạy được khi đã có sẵn
 > `build/qeapp-simulator/qeaf-sim.exe` (in kèm một dòng cảnh báo ra **stderr**).
 > Thiếu cả hai thì lệnh báo lỗi rõ ràng thay vì `FileNotFound` khó hiểu.
+> Binary hiện tại là **ABI v6**; `qeaf simulate` từ chối package v7 và chỉ dùng
+> LinuxViolet `qeaf-run-host`/thiết bị cho timer/storage v7.
 
 `--ui` là bắt buộc: chỉ ở chế độ này simulator mới tạo cửa sổ framebuffer nhúng
 được. Gói QEAPP `format_version` 1 không chạy trên máy ảo host; IDE báo lỗi và

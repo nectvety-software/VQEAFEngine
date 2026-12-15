@@ -13,14 +13,14 @@ pre{background:#0b0f16;padding:12px;border-radius:6px;overflow:auto}
 </head>
 <body>
 <h1>VQEAFEngine</h1>
-<p>IDE và SDK cho ứng dụng <b>QEAPP native</b> trên QEAF OS và Máy ảo VQEAF. Canvas cố định <b>720×1560</b>, module <code>.qen</code> ABI v6, gói <code>.qeapp</code> có chữ ký HMAC.</p>
+<p>IDE và SDK cho ứng dụng <b>QEAPP native</b> trên QEAF OS và Máy ảo VQEAF. Canvas cố định <b>720×1560</b>, module <code>.qen</code> ABI v6/v7, gói <code>.qeapp</code> có chữ ký HMAC.</p>
 <p><b>VQEAFEngine và VXPEngine là hai dự án khác nhau.</b> Chỉ vỏ giao diện/installer giống nhau; runtime, định dạng dự án và quy trình build khác hoàn toàn. Không dùng MRE, <code>.vxp</code>, VXPEmu hay <code>coremre</code>.</p>
 
 <h2>Công cụ</h2>
 <ul>
 <li>SDK QEAF: <code>sdk/cli/qeaf.py</code> (create/build/validate/preview/simulate/sign), compiler C/C++ và Rust, <code>qenlink</code></li>
 <li>Runtime host: <code>build/qeapp-simulator/qeaf-sim.exe</code> (Máy ảo VQEAF)</li>
-<li>Module <code>.qen</code> ABI v6 cho <code>x86_64</code>/<code>arm64</code></li>
+<li>Module <code>.qen</code> ABI v6/v7 cho <code>x86_64</code>/<code>arm64</code></li>
 <li>Gói <code>.qeapp</code> có chữ ký; gói nâng cao <code>.vqea</code> bọc payload, font và tài nguyên</li>
 <li>Rust app SDK <code>sdk/rust</code> (<code>no_std</code>) và Rust tooling <code>crates/</code> (binary <code>vqeaf</code>)</li>
 <li>Game header-only: <code>qeaf_game.h</code> (2D), <code>qeaf_game3d.h</code> (2.5D/3D)</li>

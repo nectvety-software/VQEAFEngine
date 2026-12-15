@@ -31,7 +31,7 @@ cargo test --locked
 Sau đó sửa tối thiểu ba chỗ:
 
 1. `manifest.json` — `id`, `name`, `version`, `entry`, và `font` nếu muốn
-   family khác `google-sans-flex`.
+   family khác `roboto`.
 2. `packaging/package.json` — tên gói đầu ra.
 3. `src/main.c` hoặc `src/main.rs` — nội dung app.
 

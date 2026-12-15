@@ -41,7 +41,7 @@ calls into the `qeaf_app_api_v6` table.
 
 ---
 
-## The one hard constraint: there is no clock
+## The clock: v6 input-owned, v7 optional on_tick
 
 ABI v6 exposes exactly fifteen entries:
 
@@ -51,15 +51,19 @@ blit_pixels, read_file_part, draw_text_weighted, layout_split_weighted,
 measure_text, draw_text_ex, fill_rounded_rect, draw_elevation
 ```
 
-There is **no `now_ms()`, no `sleep()`, no `request_frame()` and no per-frame
-callback**. The only hook an app gets is `on_input(handle, event)`, delivered
-between `start` and `pause`, and the framebuffer is immediate-mode: nothing
-survives between frames, so the app repaints from that hook.
+There is **no `now_ms()` and no per-frame callback in v6**. The only hook an app
+gets is `on_input(handle, event)`, delivered between `start` and `pause`, and
+the framebuffer is immediate-mode: nothing survives between frames, so the app
+repaints from that hook.
 
-The engine is therefore **dt-driven, not frame-driven**. The app owns the
-cadence and passes `dt_ms` to `qeaf_g_tick()`. The reference game advances one
-16 ms step per input event, which is the natural reading of "the user pressed
-something" on a touch panel:
+ABI v7 adds `now_ms` and the optional export
+`on_tick(handle, now_ms, dt_ms)`. LinuxViolet calls it at roughly 60 Hz; the
+prebuilt `qeaf-sim.exe` remains v6-only. A v6 module still receives the v6 table
+and must keep using the input-driven loop.
+
+The engine is **dt-driven either way**. The app owns the cadence and passes
+`dt_ms` to `qeaf_g_tick()`. The v6 reference game advances one 16 ms step per
+input event:
 
 ```c
 void on_input(void *handle, const qeaf_input_event_t *event)
@@ -71,16 +75,21 @@ void on_input(void *handle, const qeaf_input_event_t *event)
 }
 ```
 
-Every function below takes `dt_ms`. If the host ever grows a real clock, only
-the number changes — no engine code needs to know.
+A v7 app can use the same physics from `on_tick`:
 
-> **Consequence to be honest about:** with no clock, animation and physics
-> advance when input arrives, not when time passes. A game that must keep moving
-> while the user holds still (an idle animation, a timer, an enemy patrol) needs
-> the app to send periodic events. `qeaf-sim` can do that with a long `--touches`
-> script; a device shell that only sends touches will look frozen when idle.
-> This is an ABI limitation, not an engine one, and it is the reason the demo's
-> HUD prints a simulated clock.
+```c
+int on_tick(void *handle, uint64_t now_ms, uint32_t dt_ms)
+{
+    (void)now_ms;
+    qeaf_g_advance(&g_game, qeaf_time_steps_add(&g_clock, dt_ms), 16);
+    return 0;
+}
+```
+
+> **v6 consequence:** animation advances when input arrives, not when time
+> passes. Use `qeaf-sim --touches`/`QEAF_TEST_TICKS` or the v7 `on_tick` path
+> when idle motion is required. `qeaf-sim` cannot run v7; use LinuxViolet
+> `qeaf-run-host` or the device for v7 timer tests.
 
 ---
 

@@ -1,6 +1,7 @@
 # Thư viện đồ họa game 2D / 3D
 
-VQEAFEngine cung cấp hai thư viện **header-only** trên ABI v6:
+VQEAFEngine cung cấp hai thư viện **header-only** trên ABI v6 (và dùng được
+trong app v7 vì prefix tương thích):
 
 ```text
 framework/application_api/qeaf_game.h      2D
@@ -43,8 +44,9 @@ không có GPU/shader API trong ABI v6.
 - billboard + depth sort + iso helpers;
 - `qeaf_g3_particles_*`, flash, camera shake.
 
-SFX trong cả hai thư viện là **visual effect**. ABI v6 không có entry âm thanh;
-audio thật cần ABI v7 và mixer trong OS.
+SFX trong cả hai thư viện là **visual effect**. ABI v6/v7 không có entry âm
+thanh; audio thật cần một ABI sau này và mixer trong OS. ABI v7 thêm timer
+(`now_ms`/`on_tick`) và app-private storage, không thêm audio.
 
 ## Sample
 
@@ -54,6 +56,14 @@ audio thật cần ABI v7 và mixer trong OS.
   library particles, không app bar/title.
 - `examples/gamepad-landscape-qeapp-native/` — 1560×720 qua
   `"orientation": "landscape"`, joystick, animation, visual SFX.
+- `examples/flappy-bird-qeapp-native/` — 720×1560, flap physics, pipe/score,
+  collision, retry và particles; toàn bộ art vẽ bằng shape API.
+- `examples/abi7-timer-storage-qeapp-native/` — timer + `on_tick` + storage
+  app-private trên LinuxViolet ABI v7.
+- `examples/notifications-qeapp-native/` — Notification Badges manager:
+  badge số chưa đọc, chip lọc, toggle row, mark-all/clear-read.
+- `examples/furry-guardian-qeapp-native/` — native vertical slice port:
+  perspective camera, gate mesh, billboard units, waves/HP/SFX.
 
 `qeaf-sim` chỉ chạy portrait 720×1560. Landscape test bằng
 `qeaf-run-host` LinuxViolet hoặc thiết bị; xem [OS_ALIGNMENT.md](OS_ALIGNMENT.md).
@@ -65,12 +75,16 @@ python -m unittest product\vqeafengine\test_game.py       # 2D header, joystick,
 python -m unittest product\vqeafengine\test_game3d.py     # 3D maths/raster/particles
 python -m unittest examples\gamepad-qeapp-native\tests\test_project.py
 python -m unittest examples\gamepad-landscape-qeapp-native\tests\test_project.py
+python -m unittest examples\flappy-bird-qeapp-native\tests\test_project.py
+python -m unittest examples\abi7-timer-storage-qeapp-native\tests\test_project.py
 ```
 
 ## Giới hạn
 
 - Canvas mặc định 720×1560; landscape opt-in chỉ có trên runtime OS có
   `orientation` (không phải `qeaf-sim`).
+- **Badge là trong app**: ABI v6 không có API đặt badge lên icon launcher/system
+  notification; muốn badge ngoài app phải mở rộng OS/ABI.
 - Không có texture decoder/PNG; sprite phải là RGB565 do app vẽ sẵn.
 - Không có shader, GPU hay retained scene graph; app sở hữu buffer và clock.
 - Một frame là immediate-mode; app phải vẽ lại từ `on_input`.

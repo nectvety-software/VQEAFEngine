@@ -15,7 +15,7 @@ extern int vqeaf_cart_count[VQEAF_CART_SLOTS];
 
 /* Font family requested by this design (see fonts/font_catalog.json).
  * The host loads the matching face before calling vqeaf_design_draw. */
-#define VQEAF_DESIGN_FONT "google-sans-flex"
+#define VQEAF_DESIGN_FONT "roboto"
 
 void vqeaf_design_draw(const qeaf_app_api_v6 *api, int screen);
 int vqeaf_design_screen_count(void);

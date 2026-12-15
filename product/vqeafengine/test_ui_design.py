@@ -14,6 +14,13 @@ sys.path.insert(0, str(ROOT / "app"))
 from widgets import ui_design_model as model
 
 
+class DefaultFontTests(unittest.TestCase):
+    def test_project_default_is_roboto(self) -> None:
+        self.assertEqual(model.default_font_id(), "roboto")
+        self.assertEqual(model.design_font({}), "roboto")
+        self.assertIn("roboto", model.known_font_ids())
+
+
 class ScreenTransformTests(unittest.TestCase):
     def test_common_ratio_labels(self) -> None:
         self.assertEqual(model.ratio_label(360, 780), "9:19.5")

@@ -40,7 +40,7 @@ EM_AARCH64 = 183
 # made large VQGraphies apps exceed QEN_MAX_EXPORTS (256) and fail on the phone
 # with "too many exports" even though the module was otherwise valid.
 LIFECYCLE_EXPORTS = {"create", "start", "pause", "resume", "stop", "destroy",
-                      "on_input"}
+                      "on_input", "on_tick"}
 
 # x86_64 relocation types
 R_X86_64_NONE = 0

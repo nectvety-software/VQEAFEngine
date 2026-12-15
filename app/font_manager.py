@@ -21,7 +21,7 @@ CATALOG_RELATIVE = Path("fonts") / "font_catalog.json"
 # Keep in sync with fonts/font_catalog.json; the Rust core has the mirror.
 _FALLBACK_CATALOG = {
     "version": 1,
-    "default": "google-sans-flex",
+    "default": "roboto",
     "families": [
         {
             "id": "google-sans-flex",
@@ -80,7 +80,7 @@ _FALLBACK_CATALOG = {
     ],
 }
 
-DEFAULT_FONT_ID = "google-sans-flex"
+DEFAULT_FONT_ID = "roboto"
 SYSTEM_FONT_LABEL = "Theo hệ thống"
 
 

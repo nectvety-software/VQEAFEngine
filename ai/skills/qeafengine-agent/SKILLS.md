@@ -105,7 +105,7 @@ Quy tắc kiểm tra của SDK (sẽ chặn nếu sai):
 | `format` | đúng chuỗi `qeapp` |
 | `format_version` | `2` |
 | `runtime` | `native` |
-| `abi_version` | 2–6, mới nhất là `6` |
+| `abi_version` | 2–7, mới nhất là `7` (v6 vẫn mặc định để tương thích) |
 | `architecture` | đúng **một** phần tử, `x86_64` trên host hiện tại |
 | `entry` | đường dẫn tương đối an toàn, kết thúc `.qen` |
 | `id` | dạng reverse-DNS, chỉ `[a-z0-9._-]` |
@@ -337,7 +337,7 @@ Font của app **không** phải font của IDE. Nguồn sự thật duy nhất 
 | `sdk/cli/qeaf.py` (`KNOWN_FONTS`, `validate_manifest`) | chặn font sai khi build/validate |
 | `qeaf-sim.exe` | runtime host; hiện render bằng font mặc định, **chưa** đổi theo `manifest.font` (kiểm 14/12/2026) |
 
-Sáu id: `google-sans-flex` (mặc định) · `roboto` · `ubuntu` · `kanit` ·
+Sáu id: `roboto` (mặc định) · `google-sans-flex` · `ubuntu` · `kanit` ·
 `prompt` · `bitcount-single`.
 
 Cách chọn, theo thứ tự ưu tiên:
@@ -371,7 +371,7 @@ phải bằng chứng font đã áp dụng; đừng báo PASS font render dựa 
 Font sai bị chặn:
 
 ```text
-ERROR: font must be one of: google-sans-flex, roboto, ubuntu, kanit, prompt, bitcount-single
+ERROR: font must be one of: roboto, google-sans-flex, ubuntu, kanit, prompt, bitcount-single
 ```
 
 Quy tắc:
@@ -430,9 +430,9 @@ Hai header **header-only**, không thêm ABI, không sửa OS:
 | `framework/application_api/qeaf_game.h` | tile map, entity, sprite atlas, camera, D-pad, RNG, SFX |
 | `framework/application_api/qeaf_game3d.h` | iso projection, camera + depth buffer, mesh, billboard, particle/flash/shake |
 
-Game build ra `.qeapp` bình thường. ABI v6 **không có đồng hồ, audio hay
-`request_frame()`**: engine chạy theo `dt_ms` do app truyền vào; mỗi sự kiện
-touch thường là một tick 16 ms.
+Game build ra `.qeapp` bình thường. ABI v6 **không có đồng hồ/audio**; engine
+chạy theo `dt_ms` do app truyền vào, mỗi touch thường là một tick 16 ms. ABI v7
+thêm `now_ms`/`on_tick` (LinuxViolet) và storage, nhưng không thêm audio.
 
 ```c
 qeaf_g_begin(&game, api, 720, 1560);
@@ -509,23 +509,27 @@ Quy tắc:
 
 ---
 
-## Recipe 11 — Mở rộng ABI (v6 → v7) đúng cách
+## Recipe 11 — ABI v7 hiện tại và mở rộng tiếp
 
-Hiện tại **v6 là trần được hỗ trợ**: Python SDK chỉ nhận `abi_version` 2–6, và
-`qeaf-sim.exe` là binary đóng sẵn không có source trong repo. Vì vậy không thể
-thêm v7 chỉ bằng cách sửa header và mong nó chạy.
+ABI v7 đã tồn tại: `qeaf_app_api_v7` = prefix v6 + `write_file`/`list_dir`/
+`remove_file` + `now_ms`; module v7 có thể export `on_tick`. Python/Rust SDK,
+`qenlink`, LinuxViolet `qeaf-run` và package validators đều đã nhận 7. Module
+2–6 nhận bảng v6, module 7 nhận bảng v7. `qeaf-sim.exe` vẫn là ABI v6 vì source
+C không còn.
 
-Nếu thật sự cần v7:
+Nếu cần revision **v8**:
 
-1. Không sửa layout `qeaf_app_api_v6`; giữ prefix byte-identical.
+1. Không sửa layout v6 hoặc v7 đã ship; giữ prefix byte-identical.
 2. Thêm revision mới trong `framework/application_api/qeaf_api.h`.
-3. Thêm `ApiV7Raw` **nối thêm field vào cuối** trong `sdk/rust/src/api.rs`, kèm
+3. Thêm `ApiV8Raw` nối thêm field vào cuối trong `sdk/rust/src/api.rs`, kèm
    assert `size_of`.
-4. Cập nhật Python validator/compiler (`sdk/cli/qeaf.py`,
-   `sdk/compiler/qecompile.py`, `sdk/compiler/qen.py`) để nhận v7.
-5. Cập nhật `qenlink` import và runtime `qeaf-sim`/thiết bị. **Không có runtime
-   v7 thì gói v7 không chạy**, dù build xanh.
-6. Test: `cargo test --manifest-path sdk\rust\Cargo.toml` và test SDK Python.
+4. Cập nhật `qen.py`, `qecompile.py`, `qeaf.py`, `package.py`, Rust
+   `qeaf-format`/`qeaf-pack` và test tương ứng.
+5. Cập nhật `qenlink` export, `qen_loader`, `qeaf_host`, `qeaf-run` (chọn bảng
+   theo ABI) và test host/thiết bị. Không có runtime v8 thì gói v8 không chạy.
+6. Test: `cargo test --manifest-path sdk\rust\Cargo.toml`, `cargo test
+   --locked -p qeaf-format -p qeaf-pack`, `test_sdk.py`, và
+   `bash tools/qeaf/test-host.sh`.
 
 Kiểm tra nhanh sau khi sửa:
 

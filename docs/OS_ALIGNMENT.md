@@ -1,13 +1,13 @@
 # Đối chiếu QEAFEngine với LinuxViolet
 
 Tài liệu này ghi lại **hành vi thật của hệ điều hành**, không phải hành vi
-mong muốn hay mô tả của Android/APK. Nguồn sự thật là mã nguồn LinuxViolet tại
-commit `f85be95` (14/12/2026):
+mong muốn hay mô tả của Android/APK. Nguồn sự thật là mã nguồn LinuxViolet hiện
+tại:
 
 - `rootfs-overlay/usr/bin/qeaf-install` — cài `.qeapp` / `.vqea`;
-- `tools/qeaf/src/qeaf-run.c` — chạy app, giải nén `.vqea` trực tiếp;
+- `tools/qeaf/src/qeaf-run.c` — chạy app, giải nén `.vqea` trực tiếp, tick v7;
 - `tools/qeaf/src/qen_loader.c` và `qen_loader.h` — kiểm header/module;
-- `tools/qeaf/src/qeaf_host.c` — API v6, quyền, `read_file`, vẽ chữ;
+- `tools/qeaf/src/qeaf_host.c` — bảng API v6/v7, quyền, storage, vẽ chữ;
 - `tools/launcher/launcher.c` — đọc `/opt/apps/<id>/app.conf`;
 - `docs/qeaf.md` — mô tả runtime của OS.
 
@@ -114,10 +114,11 @@ nhận cùng bảng hàm, chỉ khác kích thước canvas. `qeaf-sim` x86 hi�
 
 ### Lifecycle thật
 
-`qeaf-run` chỉ lấy và gọi:
+`qeaf-run` lấy và gọi các export bắt buộc/tuỳ chọn:
 
 ```text
 create, start, stop, destroy, on_input
+on_tick                  # chỉ module ABI v7, ~16 ms/lần
 ```
 
 Touch stream: một `pressed=1` khi đặt ngón, các `pressed=1` tiếp theo khi ngón
@@ -139,6 +140,21 @@ ui.display | input.receive
 `read_file` chỉ hoạt động khi có `storage.read`; đường dẫn phải tương đối,
 không chứa `..`, và được ghép vào thư mục app. Đây là sandbox đường dẫn, không
 phải sandbox kernel.
+
+ABI v7 thêm ghi/liệt kê/xoá dưới `<app-dir>/data/`:
+
+- write/remove cần `storage.write.app`; list/read cần `storage.read`;
+- `read_file("data/...")` đọc vùng dữ liệu; `read_file("assets/...")` vẫn đọc
+  package;
+- `qeaf-install` giữ `data/` khi cài lại;
+- `.qeapp`/`.vqea` chạy trực tiếp dùng thư mục tạm nên không bền qua lần chạy.
+
+### Timer v7
+
+`qeaf-run` chọn bảng v6 cho module ABI 2–6 và bảng v7 cho module ABI 7. Với v7,
+nó gọi export tuỳ chọn `on_tick(handle, now_ms, dt_ms)` khoảng 16 ms/lần; `dt_ms`
+bị kẹp và tick lỡ được gộp. `QEAF_TEST_TICKS`/`QEAF_TICK_MS` chỉ dùng cho test
+headless. `qeaf-sim.exe` không hỗ trợ v7 vì source C của nó không còn trong repo.
 
 ### Chữ và font
 
@@ -201,12 +217,12 @@ ssh-exec.py run "QEAF_HEADLESS=1 /usr/bin/qeaf-run /tmp/app.vqea"
 ssh-exec.py run "sed -n 's/.*\\\"entry\\\"[[:space:]]*:[[:space:]]*\\\"\\([^\\\"]*\\)\\\".*/\\1/p' /opt/apps/<id>/manifest.json"
 ```
 
-Kỳ vọng `.qeapp` hợp lệ:
+Kỳ vọng package hợp lệ:
 
 ```text
 INSTALL-OK <id>
 qeaf-run: dir=... perms=0x...
-qeaf-run: abi=6 code=<n> exports=<n>
+qeaf-run: abi=6 code=<n> exports=<n>      # hoặc abi=7 với package v7
 qeaf-run: start() = 0
 ```
 

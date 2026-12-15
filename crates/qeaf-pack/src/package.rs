@@ -534,7 +534,7 @@ pub fn read_qeapp(data: &[u8], limits: &Limits) -> Result<QeappInfo, PackError> 
         let known: Vec<&str> = imports
             .iter()
             .copied()
-            .filter(|name| (2..=6).any(|abi| qen::import_by_abi(abi) == Some(*name)))
+            .filter(|name| (2..=7).any(|abi| qen::import_by_abi(abi) == Some(*name)))
             .collect();
         if let Some(expected) = expected {
             if known != vec![expected] {

@@ -15,8 +15,8 @@ import pathlib
 import sys
 
 DECLARATION = '''KNOWN_FONTS = (
-    "google-sans-flex",
     "roboto",
+    "google-sans-flex",
     "ubuntu",
     "kanit",
     "prompt",

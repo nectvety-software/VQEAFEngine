@@ -68,8 +68,7 @@ SIGNATURE
   "min_os": "0.1.0",
   "architecture": ["arm64"],
   "abi_version": 6,
-  "entry": "payload/demo.qeapp",
-  "package": {
+  "entry": "payload/demo.qeapp",  "package": {
     "path": "payload/demo.qeapp",
     "name": "demo.qeapp",
     "size": 123456,
@@ -103,7 +102,8 @@ SIGNATURE
 ```
 
 Trường bắt buộc: `format`, `format_version`, `id`, `name`, `version`, `entry`,
-`package`, `fonts`, `advanced`. `id` và `version` được kiểm tra theo cùng quy tắc
+`package`, `fonts`, `advanced`. `abi_version` đi theo payload `.qeapp`; giá trị
+hợp lệ hiện tại là 6 hoặc 7. `id` và `version` được kiểm tra theo cùng quy tắc
 của manifest QEAPP. `asset_library` là tùy chọn (bundle cũ vẫn hợp lệ); khi có mặt
 thì được kiểm chứng như mô tả ở mục Giới hạn.
 

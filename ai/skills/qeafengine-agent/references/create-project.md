@@ -32,7 +32,7 @@ Hoặc copy `template_qeapp_native/` rồi sửa ba file dưới.
   "author": "you",
   "entry": "native/x86_64/app.qen",
   "icon": "assets/icon.rgba",
-  "font": "google-sans-flex",
+  "font": "roboto",
   "min_os": "0.2.0",
   "architecture": ["x86_64"],
   "permissions": ["ui.display"],
@@ -48,7 +48,7 @@ Ràng buộc validator:
 | `format` | `qeapp` | `MANIFEST_INVALID` |
 | `format_version` | `2` | `MANIFEST_INVALID` |
 | `runtime` | `native` | `MANIFEST_INVALID` |
-| `abi_version` | 2–6 | `MANIFEST_INVALID` |
+| `abi_version` | 2–7 (mặc định 6; v7 cho timer/storage) | `MANIFEST_INVALID` |
 | `architecture` | đúng 1 phần tử | `MANIFEST_INVALID` |
 | `id` | reverse-DNS, `[a-z0-9._-]` | `MANIFEST_INVALID` |
 | `version` | `MAJOR.MINOR.PATCH` | `MANIFEST_INVALID` |
@@ -56,7 +56,7 @@ Ràng buộc validator:
 | `font` | id trong `fonts/font_catalog.json`, hoặc bỏ trống | `font must be one of: …` |
 
 `font` chọn family cho **IDE/designer** và được SDK validate. Sáu id:
-`google-sans-flex` (mặc định), `roboto`, `ubuntu`, `kanit`, `prompt`,
+`roboto` (mặc định), `google-sans-flex`, `ubuntu`, `kanit`, `prompt`,
 `bitcount-single`. Không khai báo thì dùng mặc định. Đổi font = đổi preview,
 không đổi runtime: cả `qeaf-sim` và LinuxViolet đều không đọc `manifest.font`
 và vẽ face 8×8 ASCII. App muốn TTF phải tự mang font và tự render.

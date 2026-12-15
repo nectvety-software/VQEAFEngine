@@ -60,7 +60,7 @@ FONT_IDS = (
     "prompt",
     "bitcount-single",
 )
-DEFAULT_FONT_ID = "google-sans-flex"
+DEFAULT_FONT_ID = "roboto"
 
 
 def known_font_ids() -> tuple[str, ...]:

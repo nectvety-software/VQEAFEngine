@@ -69,7 +69,7 @@ nếu có thể đặt trong overlay.
 - Không được đổi thứ tự field của bảng API. Nếu cần mở rộng, tạo revision mới
   và giữ prefix cũ byte-identical.
 - **Font của app** là `manifest.font`, một id trong `fonts/font_catalog.json`:
-  `google-sans-flex` (mặc định), `roboto`, `ubuntu`, `kanit`, `prompt`,
+  `roboto` (mặc định), `google-sans-flex`, `ubuntu`, `kanit`, `prompt`,
   `bitcount-single`. Bỏ trống = mặc định. Id lạ bị **Python SDK** từ chối khi
   build/validate (`font must be one of: …`). Gói `.qeapp` không mang theo file
   `.ttf`. **Giới hạn đã kiểm 14/12/2026:** cả `qeaf-sim` **và LinuxViolet**
@@ -85,9 +85,9 @@ nếu có thể đặt trong overlay.
   `height/units_per_em` của face trước khi rasterise để khớp
   `QFont::setPixelSize()`. Đừng truyền thẳng số đó vào `PxScale` — chữ sẽ nhỏ
   hơn bản xem trước khoảng 20%.
-- Game 2D/3D chỉ là header tĩnh gọi API v6. ABI v6 **không có đồng hồ, audio
-  hay `request_frame()`**; game chạy theo `dt_ms` do app truyền vào, thường mỗi
-  sự kiện touch là một tick.
+- Game 2D/3D chỉ là header tĩnh gọi API v6/v7. ABI v6 **không có đồng hồ,
+  audio hay `request_frame()`**; game chạy theo `dt_ms`. ABI v7 thêm
+  `now_ms`/`on_tick` và storage, nhưng `qeaf-sim.exe` vẫn là v6.
 
 ## 3. Quy trình làm việc
 

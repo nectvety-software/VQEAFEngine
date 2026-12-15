@@ -1,7 +1,7 @@
 {
   "format": "vqeaf-ui-design",
   "version": 1,
-  "font": "google-sans-flex",
+  "font": "roboto",
   "active_screen": "Screen1",
   "screens": [
     {

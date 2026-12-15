@@ -25,6 +25,7 @@ from widgets.ui_design_tokens import TYPE_BODY  # noqa: E402
 LABEL_INSET = 0
 
 # Advance widths measured with the bundled Google Sans Flex 36pt at 16 px.
+# Roboto (the default) is slightly narrower, so these values stay conservative.
 # Qt sub-pixel metrics are not stable enough to assert on directly, so the
 # test uses the measured value rounded up.
 ADVANCE_PER_PX = {

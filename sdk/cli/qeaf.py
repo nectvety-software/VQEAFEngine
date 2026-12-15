@@ -25,8 +25,8 @@ REQUIRED_V2 = REQUIRED | {"runtime","abi_version"}
 ID_RE = re.compile(r"^[a-z0-9]+(?:[.-][a-z0-9]+)+$")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 KNOWN_FONTS = (
-    "google-sans-flex",
     "roboto",
+    "google-sans-flex",
     "ubuntu",
     "kanit",
     "prompt",
@@ -61,8 +61,8 @@ def validate_manifest(m):
         if m.get("runtime") != "native":
             errors.append("runtime must be native for format_version 2")
         if not isinstance(m.get("abi_version"), int) or \
-                m.get("abi_version") not in (2, 3, 4, 5, 6):
-            errors.append("abi_version must be 2, 3, 4, 5 or 6")
+                m.get("abi_version") not in (2, 3, 4, 5, 6, 7):
+            errors.append("abi_version must be 2, 3, 4, 5, 6 or 7")
         entry = str(m.get("entry", ""))
         if not re.fullmatch(r"^[A-Za-z0-9_./-]+\.qen$", entry) or \
                 entry.startswith("/") or ".." in entry.split("/"):
@@ -414,6 +414,7 @@ def run_simulate(package, device=None, panel_fb=None, list_devices=False,
         except (OSError, ValueError) as exc:
             print("ERROR:", exc, file=sys.stderr)
             return 1
+        sim_abi = 7
     elif not exe.is_file():
         print("ERROR: the host simulator cannot be built: its C sources "
               "(platform/violet/**, framework/simulator/**) are not present, and "
@@ -423,12 +424,24 @@ def run_simulate(package, device=None, panel_fb=None, list_devices=False,
         # Deliberately quiet on stdout: `simulate` output is parsed by scripts.
         print("simulate: C sources absent, using prebuilt %s" % exe.name,
               file=sys.stderr)
+        sim_abi = 6
     args = [str(exe)]
     if list_devices:
         args.append("--list-devices")
         return subprocess.run(args).returncode
     if package is None or not package.is_file():
         print("ERROR: package not found", file=sys.stderr)
+        return 1
+    try:
+        with zipfile.ZipFile(package) as archive:
+            package_abi = int(json.loads(archive.read("manifest.json")).get("abi_version") or 0)
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile):
+        package_abi = 0
+    if package_abi > sim_abi:
+        print("ERROR: the bundled qeaf-sim.exe implements ABI v%d only; "
+              "ABI v%d packages must run on LinuxViolet qeaf-run-host or the "
+              "device. Use 'qeaf validate' here." % (sim_abi, package_abi),
+              file=sys.stderr)
         return 1
     args.append(str(package))
     # The simulator only writes the panel scanout when `--device` is given: it

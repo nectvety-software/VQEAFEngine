@@ -10,8 +10,8 @@ giao diện/installer là tương tự.
   cầu chạm, shell QEAF OS, chụp ảnh/quay video và đồng bộ thiết kế.
 - [Mạng & Dịch vụ hệ thống](NETWORK.md) — `sdk/net`: HTTP/HTTPS, REST/JSON, CLI
   `qeaf net`, và năm dịch vụ host (window, activity, connectivity, content,
-  location). Ghi rõ **vì sao app không tự gọi mạng được** (ABI v6) và điều kiện
-  để có ABI v7.
+  location). Ghi rõ **vì sao app không tự gọi mạng được** (ABI v6/v7) và điều
+  kiện để có broker mạng.
 - [Thiết kế giao diện QEAPP](UI_DESIGNER.md) — kéo-thả thành phần, tỉ lệ màn
   hình, sinh `design/ui.json` + `src/ui_design.c/h` và xem trước trực tiếp.
 - [Thành phần & khối dựng sẵn](COMPONENTS.md) — tham chiếu **20 thành phần**
@@ -26,11 +26,26 @@ giao diện/installer là tương tự.
 - [Gamepad landscape](../examples/gamepad-landscape-qeapp-native/README.md) —
   canvas 1560×720 qua `"orientation": "landscape"`, joystick, animation/SFX;
   cần runtime OS đọc orientation.
+- [Flappy Bird](../examples/flappy-bird-qeapp-native/README.md) — game native
+  720×1560: flap, pipe, score/best, va chạm, retry và visual SFX trên ABI v6.
+- [ABI v7: timer + storage](ABI_V7.md) — `now_ms`, `on_tick`, ghi/đọc/list file
+  app-private, `qeaf_time.h`/`qeaf_storage.h`, tương thích v6 và giới hạn
+  `qeaf-sim`.
+- [ABI v7 probe](../examples/abi7-timer-storage-qeapp-native/README.md) — mẫu
+  kiểm chứng timer, `on_tick`, storage và chặn path traversal trên LinuxViolet.
+- [Notification Badges](../examples/notifications-qeapp-native/README.md) —
+  badge chưa đọc, chip lọc All/Unread/System, toggle dòng, mark-all, clear-read.
+- [Furry Guardian native slice](../examples/furry-guardian-qeapp-native/README.md) —
+  port 3D từ APK WebView/Three.js sang `qeaf_game3d`, joystick/wave/HP/SFX.
 - [Prompt: dựng lại dự án mẫu](../ai/prompts/productlist-qeapp-prompt.md) — bản
   thi công một màn hình: bảng toạ độ phải khớp, bốn luật trạng thái giỏ hàng và
   điều kiện PASS. Dùng khi muốn app khác có cùng hình dạng.
+- [Prompt: tích hợp SDK/API với LinuxViolet](../ai/prompts/sdk-os-integration-prompt.md)
+  — quy trình hai chiều SDK ↔ OS, audit hợp đồng, ABI v7 timer/storage,
+  test bắt buộc và định dạng báo cáo.
 - [Thư viện đồ họa 2D / 3D](GRAPHICS_LIBRARY.md) — `qeaf_game.h`,
-  `qeaf_game3d.h`, joystick/particles, sample portrait/landscape và giới hạn ABI v6.
+  `qeaf_game3d.h`, joystick/particles, sample portrait/landscape, timer v7 và
+  giới hạn ABI.
 - [Ký ứng dụng và nhà phát hành tin cậy](SIGNING.md) — HMAC phát hiện sửa gói;
   Ed25519 (`publisher.key`, `PUBLISHER.SIG`, `qeaf trust`) trả lời *ai* đóng gói,
   và giới hạn thật: LinuxViolet **không xác thực HMAC lẫn Ed25519**.
@@ -43,7 +58,7 @@ giao diện/installer là tương tự.
   `qeaf-install`/`qeaf-run`: `.vqea` chỉ chép payload + `fonts/` + `advanced/`,
   `assets/` ngoài payload bị bỏ, chữ ký và `manifest.font` không được máy đọc.
 - [Font giao diện](FONTS.md) — sáu family, đăng ký Qt, menu và đóng gói.
-- [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6.
+- [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6/v7.
 - [Engine game 2.5D / 3D](GAME_3D.md) — `qeaf_game3d.h`: camera, depth buffer, billboards, iso, SFX.
 - [Mục tiêu build arm64](ARM64.md) — chọn `architecture` trong manifest, vì sao
   **không có GOT thật** (loader không áp relocation), cách `qenlink` relax cặp

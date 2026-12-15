@@ -22,7 +22,7 @@ của ứng dụng thì đổi font của **dự án**, không phải font của
 ```json
 {
   "version": 1,
-  "default": "google-sans-flex",
+  "default": "roboto",
   "families": [
     {
       "id": "kanit",
@@ -56,8 +56,8 @@ Thêm family mới thì **thêm**, không sửa id cũ.
 
 | id | Nhãn | Mặt chữ | Vai trò |
 | --- | --- | --- | --- |
-| `google-sans-flex` | Google Sans Flex | Regular / SemiBold / Bold | **mặc định**, Material 3, thân/title/appbar/button |
-| `roboto` | Roboto | Regular / SemiBold / Bold | danh sách, bảng dữ liệu, caption |
+| `google-sans-flex` | Google Sans Flex | Regular / SemiBold / Bold | Material 3, thân/title/appbar/button |
+| `roboto` | Roboto | Regular / SemiBold / Bold | **mặc định**, thân/tiêu đề/appbar/nút, danh sách, bảng dữ liệu, caption |
 | `ubuntu` | Ubuntu | Regular / Bold | tương thích gói cũ (không có SemiBold riêng) |
 | `kanit` | Kanit | Regular / SemiBold / Bold | tiêu đề, nhãn nút, badge |
 | `prompt` | Prompt | Regular / SemiBold / Bold | nội dung dài, phụ đề |
@@ -91,11 +91,12 @@ Thêm một dòng vào `manifest.json`:
 { "font": "kanit" }
 ```
 
-Bỏ trống hoặc `null` → SDK dùng mặc định `google-sans-flex`. Id lạ bị **Python
-SDK** từ chối khi build/validate:
+Bỏ trống hoặc `null` → dự án dùng mặc định `roboto` trong IDE/design. SDK chỉ
+kiểm tra khi manifest có trường `font`; id lạ bị **Python SDK** từ chối khi
+build/validate:
 
 ```text
-ERROR: font must be one of: google-sans-flex, roboto, ubuntu, kanit, prompt, bitcount-single
+ERROR: font must be one of: roboto, google-sans-flex, ubuntu, kanit, prompt, bitcount-single
 ```
 
 Không dựa vào fallback im lặng: gói có font sai không được build.

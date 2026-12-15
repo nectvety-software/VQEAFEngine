@@ -2,7 +2,7 @@
 
 IDE PySide6 để phát triển ứng dụng **QEAPP native** chạy trên QEAF OS và
 **Máy ảo VQEAF**. SDK QEAF biên dịch C/C++17 hoặc Rust `no_std` freestanding
-thành module `.qen` (ABI v6), đóng gói thành `.qeapp` có chữ ký, rồi chạy thử
+thành module `.qen` (ABI v6/v7), đóng gói thành `.qeapp` có chữ ký, rồi chạy thử
 trên máy ảo host.
 
 > **VQEAFEngine và VXPEngine là hai dự án khác nhau.**
@@ -178,11 +178,11 @@ qeaf_g_set_viewport(&game, qeaf_g_rect(0, 140, 720, 1160));
 qeaf_g_tick(&game, 16);          /* 16 ms mỗi lần có input */
 ```
 
-> **Ràng buộc thật:** ABI v6 **không có đồng hồ** và không có callback mỗi
-> frame — chỉ có `on_input`. Vì vậy engine chạy theo `dt_ms` do app tự đếm, và
-> mỗi sự kiện touch là một tick. Game cần tự chuyển động khi người dùng không
-> chạm sẽ cần app gửi sự kiện định kỳ. Đây là giới hạn của ABI, không phải của
-> engine.
+> **Ràng buộc thật:** ABI v6 không có đồng hồ và không có callback mỗi frame —
+> chỉ có `on_input`, nên engine chạy theo `dt_ms` do app tự đếm. **ABI v7** thêm
+> `now_ms` và export `on_tick`; LinuxViolet gọi nó khoảng 60 Hz, còn
+> `qeaf-sim.exe` vẫn là v6. Game cần tự chuyển động trên simulator v6 vẫn phải
+> gửi sự kiện định kỳ; xem [docs/ABI_V7.md](docs/ABI_V7.md).
 
 Dự án mẫu chạy được: [examples/game-qeapp-native](examples/game-qeapp-native) —
 platformer 48×24 tile, trọng lực, nhảy, coin, D-pad ảo, vẽ toàn bộ sprite bằng
@@ -242,8 +242,9 @@ payload khi cần. Chi tiết bố cục, giới hạn và thuật toán chữ k
 ## Font giao diện
 
 IDE đóng gói sẵn sáu family từ `fonts/`: Google Sans Flex, Roboto, Ubuntu,
-Kanit, Prompt và Bitcount Single. Chọn tại **Cài đặt → Font giao diện**. Mặc
-định là font hệ thống; lựa chọn lưu trong `QSettings` khóa `ui/font_family`.
+Kanit, Prompt và Bitcount Single. Font ứng dụng mặc định là **Roboto**; font
+giao diện IDE mặc định là font hệ thống, chọn tại **Cài đặt → Font giao diện**
+và lưu trong `QSettings` khóa `ui/font_family`.
 
 `app/font_manager.py` đăng ký font bằng Qt; `product/vqeafengine/prepare_app.py`
 chép 17 mặt chữ + 6 giấy phép vào `resources/fonts` khi đóng gói. Xem
@@ -272,6 +273,10 @@ template_qeapp_rust/         scaffold QEAPP Rust no_std
 examples/game-qeapp-native/  game mẫu dùng qeaf_game.h
 examples/gamepad-qeapp-native/ game mẫu full-screen, joystick analog, không HUD
 examples/gamepad-landscape-qeapp-native/ game mẫu landscape 1560x720, joystick, visual SFX
+examples/flappy-bird-qeapp-native/ Flappy Bird 720x1560: flap, pipe, score, retry
+examples/abi7-timer-storage-qeapp-native/ ABI v7 on_tick + app-private storage probe
+examples/notifications-qeapp-native/ notification manager + badges, filter, mark/clear
+examples/furry-guardian-qeapp-native/ native 3D vertical slice port (qeaf_game3d)
 examples/game3d-qeapp-native/ game mẫu 2.5D/3D dùng qeaf_game3d.h
 examples/terminal-qeapp-native/ terminal mẫu: nhập lệnh, bàn phím ảo, lệnh nội bộ
 product/vqeafengine/         overlay, build MSI, vqea.py, verify
@@ -315,6 +320,7 @@ cargo test --locked
 ## Tài liệu
 
 - [Máy ảo VQEAF](docs/VM.md)
+- [ABI v7: timer + storage](docs/ABI_V7.md)
 - [Đối chiếu với LinuxViolet](docs/OS_ALIGNMENT.md)
 - [Thiết kế giao diện QEAPP](docs/UI_DESIGNER.md)
 - [Engine game `qeaf_game.h`](docs/GAME_ENGINE.md)

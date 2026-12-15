@@ -613,9 +613,9 @@ class RuntimePreviewDialog(QDialog):
                          f"extra={sorted(staged_screens - set(OS_SCREENS))} "
                          f"missing={sorted(set(OS_SCREENS) - staged_screens)}")
     stage_fonts(DST / "resources" / "fonts")
-    if not (DST / "resources" / "fonts" / "Google_Sans_Flex" / "static"
-            / "GoogleSansFlex_36pt-Regular.ttf").is_file():
-        raise SystemExit("Google Sans Flex was not staged into the overlay")
+    if not (DST / "resources" / "fonts" / "Roboto" / "static"
+            / "Roboto-Regular.ttf").is_file():
+        raise SystemExit("Roboto was not staged into the overlay")
     sync_module = (DST / "live_design_sync.py").read_text(encoding="utf-8")
     if "class LiveDesignSync" not in sync_module or "reload_qeapp" not in sync_module:
         raise SystemExit("Live design sync module is incomplete")

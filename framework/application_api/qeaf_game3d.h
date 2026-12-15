@@ -2,8 +2,9 @@
  *
  * Header-only, exactly like qeaf_game.h and qeaf_material.h: a .qen module is
  * freestanding position-independent code with no libc, no allocator and no
- * per-frame callback. Everything below is `static inline` integer maths plus
- * one call into the qeaf_app_api_v6 table to present the finished frame.
+ * implicit frame callback. Everything below is `static inline` integer maths
+ * plus calls into the qeaf_app_api_v6 table. ABI v7 adds now_ms/on_tick, but
+ * the renderer remains dt-driven and caller-owned.
  *
  * ---------------------------------------------------------------------------
  * WHAT THIS IS
@@ -22,9 +23,9 @@
  *   - isometric helpers for classic 2.5D (x+y depth, diamond projection);
  *   - SFX: a bounded particle system, screen flash and camera shake.
  *
- * SFX here means *visual* special effects. ABI v6 has no audio entry at all
- * (fifteen entries, none of them plays a sample), so sound must wait for a
- * future ABI. This is stated again in docs/GAME_3D.md.
+ * SFX here means *visual* special effects. No ABI revision in this round has
+ * an audio entry (v7 adds timer/storage only), so sound must wait for a later
+ * ABI. This is stated again in docs/GAME_3D.md.
  *
  * ---------------------------------------------------------------------------
  * WHAT IT IS NOT

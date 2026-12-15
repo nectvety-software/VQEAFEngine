@@ -33,7 +33,8 @@ Mở bằng tab cạnh mã nguồn trong dự án QEAPP hoặc `Ctrl+Shift+D`.
 ## Chọn font cho ứng dụng
 
 Header có combo **Font**, liệt kê sáu family trong `fonts/font_catalog.json`.
-Chọn xong là áp ngay cho preview và ghi vào ba nơi:
+Mặc định cho dự án mới là **Roboto**. Chọn xong là áp ngay cho preview và ghi
+vào ba nơi:
 
 | Nơi | Nội dung |
 |---|---|
