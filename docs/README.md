@@ -46,6 +46,9 @@ giao diện/installer là tương tự.
 - [Thư viện đồ họa 2D / 3D](GRAPHICS_LIBRARY.md) — `qeaf_game.h`,
   `qeaf_game3d.h`, joystick/particles, sample portrait/landscape, timer v7 và
   giới hạn ABI.
+- [Thư viện videoplayer & musicplayer](MEDIA_LIBRARIES.md) — QEAF
+  `qeaf_videoplayer.h` (QVF, không tiếng) và `qeaf_musicplayer.h` (model/UI,
+  ABI v7 không có audio); thư viện OS native phát MP3/WAV và video Chromium.
 - [Ký ứng dụng và nhà phát hành tin cậy](SIGNING.md) — HMAC phát hiện sửa gói;
   Ed25519 (`publisher.key`, `PUBLISHER.SIG`, `qeaf trust`) trả lời *ai* đóng gói,
   và giới hạn thật: LinuxViolet **không xác thực HMAC lẫn Ed25519**.
