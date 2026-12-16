@@ -1,7 +1,7 @@
 {
   "format": "qeapp",
   "format_version": 2,
-  "abi_version": 7,
+  "abi_version": 6,
   "runtime": "native",
   "id": "org.vqeaf.gamepad-ui",
   "name": "Gamepad UI",
@@ -12,7 +12,7 @@
   "entry": "native/arm64/app.qen",
   "icon": "assets/icon.rgba",
   "font": "roboto",
-  "orientation": "landscape",
+  "orientation": "portrait",
   "min_os": "0.2.0",
   "architecture": [
     "arm64"

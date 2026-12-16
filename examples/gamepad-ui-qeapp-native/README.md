@@ -50,14 +50,17 @@ qeaf_gamepad_draw(api, &gp);
 
 ## Demo QEAPP
 
-`src/main.c` draws a dark canvas, the library and a title; the only input is
-touch, no assets, no audio. Build:
+`src/main.c` is a portrait 720x1560 demo (the prebuilt qeaf-sim is portrait):
+it draws a dark canvas, the library and a title; input is touch, no assets,
+no audio. The library also ships the 1560x720 landscape preset used by DOOM.
+Build:
 
 ```sh
 python sdk/cli/qeaf.py build examples/gamepad-ui-qeapp-native --config release
 ```
 
-Output: `build/releases/vqeaf-gamepad-ui.qeapp`.
+Output: `build/releases/vqeaf-gamepad-ui.qeapp` (arm64) and
+`vqeaf-gamepad-ui-x86_64.qeapp` for the VM.
 
 Host preview (fake v6 API → RGB565 PPM):
 
@@ -68,7 +71,11 @@ gcc -O2 -I framework/application_api \
 ```
 
 The test injects a dragged stick plus held A and X, then verifies axes and
-button edges (`axis=-877,188 A=1 X=1`).
+button edges (`axis=-877,188 A=1 X=1`). The VM can run the x86 package:
+
+```sh
+python sdk/cli/qeaf.py simulate examples/gamepad-ui-qeapp-native/build/releases/vqeaf-gamepad-ui-x86_64.qeapp --device violet --screenshot out.png
+```
 
 ## DOOM integration
 
