@@ -85,9 +85,11 @@ nếu có thể đặt trong overlay.
   `height/units_per_em` của face trước khi rasterise để khớp
   `QFont::setPixelSize()`. Đừng truyền thẳng số đó vào `PxScale` — chữ sẽ nhỏ
   hơn bản xem trước khoảng 20%.
-- Game 2D/3D chỉ là header tĩnh gọi API v6/v7. ABI v6 **không có đồng hồ,
+- Game 2D/3D chỉ là header tĩnh gọi API v6–v8. ABI v6 **không có đồng hồ,
   audio hay `request_frame()`**; game chạy theo `dt_ms`. ABI v7 thêm
-  `now_ms`/`on_tick` và storage, nhưng `qeaf-sim.exe` vẫn là v6.
+  `now_ms`/`on_tick` và storage; ABI v8 thêm clipboard hệ thống, bàn phím OS
+  overlay và font scale. `qeaf-sim.exe` vẫn là v6; v7/v8 chạy bằng
+  `qeaf-run-host` hoặc thiết bị.
 
 ## 3. Quy trình làm việc
 

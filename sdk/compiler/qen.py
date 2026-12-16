@@ -8,7 +8,7 @@ Header layout (64 bytes, little-endian)::
 
     0   char[9]  magic "QEAF-QEN1"
     9   u8       module_version (1)
-    10  u8       abi_version (2/3/4/5/6/7)
+    10  u8       abi_version (2/3/4/5/6/7/8)
     11  u8       arch (1 = arm64, 2 = x86_64)
     12  u8       flags (0)
     13  u16      header_size (64)
@@ -56,8 +56,10 @@ IMPORT_API_V4 = "qeaf_app_api_v4"
 IMPORT_API_V5 = "qeaf_app_api_v5"
 IMPORT_API_V6 = "qeaf_app_api_v6"
 IMPORT_API_V7 = "qeaf_app_api_v7"
+IMPORT_API_V8 = "qeaf_app_api_v8"
 IMPORT_BY_ABI = {2: IMPORT_API_V2, 3: IMPORT_API_V3, 4: IMPORT_API_V4,
-                 5: IMPORT_API_V5, 6: IMPORT_API_V6, 7: IMPORT_API_V7}
+                 5: IMPORT_API_V5, 6: IMPORT_API_V6, 7: IMPORT_API_V7,
+                 8: IMPORT_API_V8}
 SUPPORTED_ABI_VERSIONS = tuple(sorted(IMPORT_BY_ABI))
 
 _HEADER = struct.Struct("<9sBBBBHHIIIIIIIIIH9s")
@@ -250,7 +252,7 @@ def validate_module(data, expected_arch=None):
     if module_version != MODULE_VERSION:
         errors.append("module_version must be %d" % MODULE_VERSION)
     if abi_version not in SUPPORTED_ABI_VERSIONS:
-        errors.append("abi_version must be 2, 3, 4, 5, 6 or 7")
+        errors.append("abi_version must be 2, 3, 4, 5, 6, 7 or 8")
     if abi_version in SUPPORTED_ABI_VERSIONS and code_size and min_api != abi_version:
         errors.append("min_api must equal abi_version")
     if abi_version in SUPPORTED_ABI_VERSIONS and imports_size:

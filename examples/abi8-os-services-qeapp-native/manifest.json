@@ -1,0 +1,20 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 8,
+  "runtime": "native",
+  "id": "org.vqeaf.abi8-probe",
+  "name": "VQEAF ABI v8 Probe",
+  "version": "1.0.0",
+  "description": "ABI v8 shared clipboard, system IME contract and font-scale acceptance sample",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/x86_64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "roboto",
+  "min_os": "0.3.0",
+  "architecture": ["x86_64"],
+  "permissions": ["ui.display", "input.receive", "storage.read", "storage.write.app"],
+  "dependencies": [],
+  "signature": null
+}

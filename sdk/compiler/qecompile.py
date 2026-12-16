@@ -245,7 +245,7 @@ def compile_project(project, mode, sdk, target=None):
         arch = canonical_arch((manifest.get("architecture") or ["arm64"])[0])
         abi_version = int(manifest.get("abi_version") or 6)
         if abi_version not in qen.SUPPORTED_ABI_VERSIONS:
-            raise ValueError("native abi_version must be 2, 3, 4, 5, 6 or 7, got %s"
+            raise ValueError("native abi_version must be 2, 3, 4, 5, 6, 7 or 8, got %s"
                              % abi_version)
         language = config.get("language")
         if language not in (None, "c", "rust"):

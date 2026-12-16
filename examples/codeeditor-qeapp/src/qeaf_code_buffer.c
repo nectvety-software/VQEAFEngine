@@ -413,48 +413,6 @@ int qeaf_buffer_outdent(qeaf_buffer_t *b)
     return 1;
 }
 
-int qeaf_buffer_copy(qeaf_buffer_t *b)
-{
-    int lo = 0, hi = b->len;
-    if(qeaf_buffer_has_sel(b)) qeaf_buffer_sel_range(b, &lo, &hi);
-    if(hi <= lo) return 0;
-    b->clip_len = hi - lo;
-    if(b->clip_len > QEAF_CLIP_MAX - 1) b->clip_len = QEAF_CLIP_MAX - 1;
-    memcpy(b->clip, b->text + lo, (size_t)b->clip_len);
-    b->clip[b->clip_len] = '\0';
-    return b->clip_len;
-}
-
-int qeaf_buffer_cut(qeaf_buffer_t *b)
-{
-    int lo, hi, n;
-    if(qeaf_buffer_has_sel(b)) qeaf_buffer_sel_range(b, &lo, &hi);
-    else { lo = 0; hi = b->len; }
-    n = hi - lo;
-    if(n <= 0) return 0;
-    b->clip_len = n;
-    if(b->clip_len > QEAF_CLIP_MAX - 1) b->clip_len = QEAF_CLIP_MAX - 1;
-    memcpy(b->clip, b->text + lo, (size_t)b->clip_len);
-    b->clip[b->clip_len] = '\0';
-    qeaf_buffer_undo_push(b);
-    field_cut_range(b, lo, hi);
-    qeaf_buffer_clear_sel(b);
-    b->pref_col = -1;
-    return n;
-}
-
-int qeaf_buffer_paste(qeaf_buffer_t *b)
-{
-    int i, n = b->clip_len;
-    if(n <= 0) return 0;
-    qeaf_buffer_undo_push(b);
-    remove_selection(b);
-    if(b->len + n > QEAF_CODE_LEN - 1) n = QEAF_CODE_LEN - 1 - b->len;
-    for(i = 0; i < n; i++) field_put(b, b->clip[i]);
-    b->pref_col = -1;
-    return n;
-}
-
 int qeaf_buffer_find(qeaf_buffer_t *b, const char *query)
 {
     int q = qeaf_strlen(query);

@@ -13,14 +13,14 @@ pre{background:#0b0f16;padding:12px;border-radius:6px;overflow:auto}
 </head>
 <body>
 <h1>VQEAFEngine</h1>
-<p>IDE và SDK cho ứng dụng <b>QEAPP native</b> trên QEAF OS và Máy ảo VQEAF. Canvas cố định <b>720×1560</b>, module <code>.qen</code> ABI v6/v7, gói <code>.qeapp</code> có chữ ký HMAC.</p>
+<p>IDE và SDK cho ứng dụng <b>QEAPP native</b> trên QEAF OS và Máy ảo VQEAF. Canvas cố định <b>720×1560</b>, module <code>.qen</code> ABI v2–v8 (hiện hành v8: bàn phím hệ thống, clipboard dùng chung, cỡ chữ hệ thống), gói <code>.qeapp</code> có chữ ký HMAC.</p>
 <p><b>VQEAFEngine và VXPEngine là hai dự án khác nhau.</b> Chỉ vỏ giao diện/installer giống nhau; runtime, định dạng dự án và quy trình build khác hoàn toàn. Không dùng MRE, <code>.vxp</code>, VXPEmu hay <code>coremre</code>.</p>
 
 <h2>Công cụ</h2>
 <ul>
 <li>SDK QEAF: <code>sdk/cli/qeaf.py</code> (create/build/validate/preview/simulate/sign), compiler C/C++ và Rust, <code>qenlink</code></li>
 <li>Runtime host: <code>build/qeapp-simulator/qeaf-sim.exe</code> (Máy ảo VQEAF)</li>
-<li>Module <code>.qen</code> ABI v6/v7 cho <code>x86_64</code>/<code>arm64</code></li>
+<li>Module <code>.qen</code> ABI v2–v8 cho <code>x86_64</code>/<code>arm64</code></li>
 <li>Gói <code>.qeapp</code> có chữ ký; gói nâng cao <code>.vqea</code> bọc payload, font và tài nguyên</li>
 <li>Rust app SDK <code>sdk/rust</code> (<code>no_std</code>) và Rust tooling <code>crates/</code> (binary <code>vqeaf</code>)</li>
 <li>Game header-only: <code>qeaf_game.h</code> (2D), <code>qeaf_game3d.h</code> (2.5D/3D)</li>
@@ -72,6 +72,8 @@ qeaf-sim.exe app.qeapp --device violet --fb out.raw</code></pre>
 <li><code>docs/FONTS.md</code> — catalog font, <code>manifest.font</code>, chọn font theo dự án, giấy phép</li>
 <li><code>docs/GAME_ENGINE.md</code>, <code>docs/GAME_3D.md</code> — game 2D và 2.5D/3D</li>
 <li><code>docs/VQEA_FORMAT.md</code> — định dạng gói nâng cao</li>
+<li><code>docs/ABI_V8.md</code> — dịch vụ OS dùng chung: clipboard 4 loại, bàn phím hệ thống, cỡ chữ 85–150%</li>
+<li><code>docs/KEYBOARD.md</code>, <code>docs/OS_SERVICES.md</code> — dùng bàn phím OS (không tự vẽ), clipboard dùng chung, nhấn giữ chọn văn bản với handle + menu</li>
 <li><code>docs/OS_ALIGNMENT.md</code> — hành vi thật của <code>qeaf-install</code>/<code>qeaf-run</code> trên LinuxViolet</li>
 <li><code>crates/README.md</code> — Rust tooling; <code>sdk/cli/README.md</code> — Python SDK</li>
 <li><code>docs/RUST_MIGRATION_AUDIT.md</code> — trạng thái chuyển đổi Rust</li>

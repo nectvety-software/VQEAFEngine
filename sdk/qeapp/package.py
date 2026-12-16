@@ -271,8 +271,8 @@ def _validate_manifest(manifest):
         if runtime != "native":
             _manifest_error("runtime must be native for format_version 2")
         abi = manifest.get("abi_version")
-        if type(abi) is not int or abi not in (2, 3, 4, 5, 6, 7):
-            _manifest_error("abi_version must be integer 2, 3, 4, 5, 6 or 7")
+        if type(abi) is not int or abi not in (2, 3, 4, 5, 6, 7, 8):
+            _manifest_error("abi_version must be integer 2, 3, 4, 5, 6, 7 or 8")
 
     entry = manifest["entry"]
     suffix = ".qe" if version == 1 else ".qen"

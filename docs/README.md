@@ -6,11 +6,28 @@ giao diện/installer là tương tự.
 
 ## Tài liệu hiện hành
 
+- [Nhật ký thay đổi theo ABI/SDK](../CHANGELOG.md) — **SDK 0.1.0**, ABI v8
+  (dịch vụ hệ thống), v7 (timer/storage), v6 và các bản trước.
+- [ABI v8: dịch vụ hệ thống dùng chung](ABI_V8.md) — clipboard 4 loại, bàn
+  phím hệ thống (IME), cỡ chữ 85–150%; bảng 224 byte; wrapper C/Rust; runtime
+  LinuxViolet `qeaf-run` hỗ trợ, simulator tối đa v7.
+- [Prompt dịch vụ OS](OS_SERVICES_PROMPT.md) — đặc tả clipboard/IME/font scale
+  và trạng thái đã triển khai ở ABI v8.
+- [Bàn phím hệ thống](KEYBOARD.md) — `qeaf_ime_request/poll/cancel`, overlay
+  `nova-kb` của `qeaf-run`, quy tắc không tự vẽ bàn phím, chọn văn bản +
+  handle + menu nhấn giữ.
+- [Dịch vụ OS](OS_SERVICES.md) — clipboard 4 loại dùng chung, lịch sử 24 mục,
+  cỡ chữ 85–150%, menu Sao chép/Dán, checklist review và kiểm chứng.
+- [ABI v8 probe](../examples/abi8-os-services-qeapp-native/README.md) — mẫu
+  kiểm chứng clipboard/font scale/IME headless, chạy trong
+  LinuxViolet `tools/qeaf/test-host.sh` (`ABI8_OK`).
+- [Ví dụ CodeEditor ABI v8](../examples/codeeditor-qeapp/README.md) — bàn phím
+  hệ thống, clipboard dùng chung, nhấn giữ chọn văn bản với handle + menu.
 - [Máy ảo VQEAF](VM.md) — `qeaf-sim`, khung Redmi Note 7 Pro, nhúng framebuffer,
   cầu chạm, shell QEAF OS, chụp ảnh/quay video và đồng bộ thiết kế.
 - [Mạng & Dịch vụ hệ thống](NETWORK.md) — `sdk/net`: HTTP/HTTPS, REST/JSON, CLI
   `qeaf net`, và năm dịch vụ host (window, activity, connectivity, content,
-  location). Ghi rõ **vì sao app không tự gọi mạng được** (ABI v6/v7) và điều
+  location). Ghi rõ **vì sao app không tự gọi mạng được** (ABI v6–v8) và điều
   kiện để có broker mạng.
 - [Thiết kế giao diện QEAPP](UI_DESIGNER.md) — kéo-thả thành phần, tỉ lệ màn
   hình, sinh `design/ui.json` + `src/ui_design.c/h` và xem trước trực tiếp.
@@ -41,8 +58,8 @@ giao diện/installer là tương tự.
   thi công một màn hình: bảng toạ độ phải khớp, bốn luật trạng thái giỏ hàng và
   điều kiện PASS. Dùng khi muốn app khác có cùng hình dạng.
 - [Prompt: tích hợp SDK/API với LinuxViolet](../ai/prompts/sdk-os-integration-prompt.md)
-  — quy trình hai chiều SDK ↔ OS, audit hợp đồng, ABI v7 timer/storage,
-  test bắt buộc và định dạng báo cáo.
+  — quy trình hai chiều SDK ↔ OS, audit hợp đồng, ABI v7 timer/storage và ABI v8
+dịch vụ OS, test bắt buộc và định dạng báo cáo.
 - [Thư viện đồ họa 2D / 3D](GRAPHICS_LIBRARY.md) — `qeaf_game.h`,
   `qeaf_game3d.h`, joystick/particles, sample portrait/landscape, timer v7 và
   giới hạn ABI.
@@ -67,7 +84,7 @@ giao diện/installer là tương tự.
   `qeaf-install`/`qeaf-run`: `.vqea` chỉ chép payload + `fonts/` + `advanced/`,
   `assets/` ngoài payload bị bỏ, chữ ký và `manifest.font` không được máy đọc.
 - [Font giao diện](FONTS.md) — sáu family, đăng ký Qt, menu và đóng gói.
-- [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6/v7.
+- [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6–v8.
 - [Engine game 2.5D / 3D](GAME_3D.md) — `qeaf_game3d.h`: camera, depth buffer, billboards, iso, SFX.
 - [Mục tiêu build arm64](ARM64.md) — chọn `architecture` trong manifest, vì sao
   **không có GOT thật** (loader không áp relocation), cách `qenlink` relax cặp

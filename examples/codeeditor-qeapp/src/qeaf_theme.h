@@ -29,12 +29,12 @@
 #define TH_EDIT_Y (TH_TABS_Y + TH_TABS_H)
 
 #define TH_KEYBAR_H 80
-#define TH_KB_ROWS 4
-#define TH_KEY_H 104
-#define TH_KEY_GAP 10
-#define TH_KB_PAD 10
-#define TH_KB_H (TH_KB_ROWS * TH_KEY_H + (TH_KB_ROWS - 1) * TH_KEY_GAP + 2 * TH_KB_PAD)
-#define TH_KB_Y (TH_H - TH_KB_H)
+/* The OS keyboard is an overlay drawn by qeaf-run at the bottom of the panel,
+ * not part of this app's node tree. Its height maps to about 564 canvas px;
+ * the editor's own toolbar sits just above it and nothing interactive is
+ * placed inside the reserved band. */
+#define TH_KB_RESERVE 564
+#define TH_KB_Y (TH_H - TH_KB_RESERVE)
 #define TH_KEYBAR_Y (TH_KB_Y - TH_KEYBAR_H)
 
 #define TH_EDIT_H (TH_KEYBAR_Y - TH_EDIT_Y)
@@ -73,8 +73,8 @@
  * 6*W + 5*gap == TH_FIELD_W, so the last chip ends flush with the field. */
 #define TH_CHIP_N 6
 #define TH_CHIP_W ((TH_FIELD_W - (TH_CHIP_N - 1) * TH_CHIP_GAP) / TH_CHIP_N)
-#define TH_CREATE_Y (TH_KB_Y - TH_KEYBAR_H + 8)           /* 1022 */
-#define TH_CREATE_H (TH_KEYBAR_H - 16)                    /* 64 */
+#define TH_CREATE_Y (TH_CHIP_Y + TH_CHIP_H + 40)
+#define TH_CREATE_H 72
 
 /* ---- run console ------------------------------------------------------- */
 /* Covers the editor and the key toolbar but stops at the keyboard, so the
@@ -98,6 +98,7 @@
 #define TH_C_ACCENT QEAF_MD_RGB565(0, 200, 83)
 #define TH_C_WARN QEAF_MD_RGB565(255, 179, 71)
 #define TH_C_CARET QEAF_MD_RGB565(0, 230, 118)
+#define TH_C_SEL QEAF_MD_RGB565(20, 82, 58)
 
 /* ---- syntax ------------------------------------------------------------ */
 #define TH_C_KEYWORD QEAF_MD_RGB565(255, 123, 114)

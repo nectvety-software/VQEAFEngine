@@ -1,9 +1,10 @@
 # VQEAFEngine
 
 IDE PySide6 để phát triển ứng dụng **QEAPP native** chạy trên QEAF OS và
-**Máy ảo VQEAF**. SDK QEAF biên dịch C/C++17 hoặc Rust `no_std` freestanding
-thành module `.qen` (ABI v6/v7), đóng gói thành `.qeapp` có chữ ký, rồi chạy thử
-trên máy ảo host.
+**Máy ảo VQEAF**. SDK QEAF (**VQEAF SDK 0.1.0**) biên dịch C/C++17 hoặc Rust
+`no_std` freestanding thành module `.qen` (**ABI v2–v8**; hiện hành v8),
+đóng gói thành `.qeapp` có chữ ký, rồi chạy thử trên máy ảo host. Nhật ký
+thay đổi theo ABI/SDK: [CHANGELOG.md](CHANGELOG.md).
 
 > **VQEAFEngine và VXPEngine là hai dự án khác nhau.**
 > Chúng chỉ dùng chung vỏ giao diện người dùng/installer. VQEAFEngine không dùng
@@ -265,7 +266,7 @@ sdk/qeapp/                   đọc/kiểm gói .qeapp, chữ ký HMAC, publishe
 sdk/simulator/, sdk/rust/, sdk/templates/   scanout, API Rust no_std, scaffold
 sdk/toolchain/               zig (tải bằng `qeaf toolchain install`, KHÔNG commit)
 crates/                      Rust tooling: qeaf-format/zip/sign/pack/vqea/cli
-framework/application_api/   header ABI v2–v6 + qeaf_material.h + qeaf_game*.h
+framework/application_api/   header ABI v2–v8 + qeaf_material.h + qeaf_game*.h
 build/qeapp-simulator/       qeaf-sim.exe đóng sẵn (runtime host)
 app/                         IDE PySide6, font manager, runner
 template_qeapp_native/       scaffold QEAPP C ABI v6
@@ -275,6 +276,8 @@ examples/gamepad-qeapp-native/ game mẫu full-screen, joystick analog, không H
 examples/gamepad-landscape-qeapp-native/ game mẫu landscape 1560x720, joystick, visual SFX
 examples/flappy-bird-qeapp-native/ Flappy Bird 720x1560: flap, pipe, score, retry
 examples/abi7-timer-storage-qeapp-native/ ABI v7 on_tick + app-private storage probe
+examples/abi8-os-services-qeapp-native/  ABI v8 clipboard/IME/font-scale probe
+examples/codeeditor-qeapp/   CodeEditor ABI v8: OS keyboard, shared clipboard, long-press handles
 examples/notifications-qeapp-native/ notification manager + badges, filter, mark/clear
 examples/furry-guardian-qeapp-native/ native 3D vertical slice port (qeaf_game3d)
 examples/game3d-qeapp-native/ game mẫu 2.5D/3D dùng qeaf_game3d.h
@@ -320,7 +323,11 @@ cargo test --locked
 ## Tài liệu
 
 - [Máy ảo VQEAF](docs/VM.md)
+- [ABI v8: dịch vụ hệ thống dùng chung](docs/ABI_V8.md) — clipboard 4 loại, bàn phím hệ thống, cỡ chữ 85–150%
 - [ABI v7: timer + storage](docs/ABI_V7.md)
+- [Bàn phím hệ thống](docs/KEYBOARD.md) — `qeaf_ime_*`, không tự vẽ bàn phím, chọn văn bản + handle
+- [Dịch vụ OS](docs/OS_SERVICES.md) — shared clipboard, font scale, menu nhấn giữ
+- [Ví dụ CodeEditor ABI v8](examples/codeeditor-qeapp/README.md)
 - [Đối chiếu với LinuxViolet](docs/OS_ALIGNMENT.md)
 - [Thiết kế giao diện QEAPP](docs/UI_DESIGNER.md)
 - [Engine game `qeaf_game.h`](docs/GAME_ENGINE.md)

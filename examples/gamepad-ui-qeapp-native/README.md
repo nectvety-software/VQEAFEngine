@@ -71,7 +71,9 @@ gcc -O2 -I framework/application_api \
 ```
 
 The test injects a dragged stick plus held A and X, then verifies axes and
-button edges (`axis=-877,188 A=1 X=1`). The VM can run the x86 package:
+button edges (`axis=-877,188 A=1 X=1`). The VM can run the x86 package. Note: the prebuilt qeaf-sim scanout swaps the
+R/B channels of RGB565, so its screenshots show red where the device shows
+blue; the host preview and the device use RGB565 order.
 
 ```sh
 python sdk/cli/qeaf.py simulate examples/gamepad-ui-qeapp-native/build/releases/vqeaf-gamepad-ui-x86_64.qeapp --device violet --screenshot out.png

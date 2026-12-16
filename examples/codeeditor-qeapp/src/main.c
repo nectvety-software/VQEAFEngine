@@ -1,32 +1,30 @@
-/* main.c - CodeEditor QEAPP for VQEAF OS (native ABI v6, v7 when present).
+/* main.c - CodeEditor QEAPP for VQEAF OS (native ABI v8).
  *
- * A touch-first source editor for Python, C/C++, HTML, CSS and JavaScript,
- * with a project list in front of it and a Run button in it.
+ * A touch-first source editor for Python, C/C++, HTML, CSS, JavaScript and
+ * Rust, with a project list in front of it and a Run check in it.
  *
  * Three screens:
  *   LIST  the projects on this device, a "new project" action, and a badge
  *         saying whether they actually persist (DISK) or only last the
  *         session (RAM).
- *   NEW   a name field typed on the same on-screen keyboard and a language
+ *   NEW   a name field edited with the system OS keyboard and a language
  *         picker.
- *   EDIT  tabs, gutter, syntax runs, caret, key toolbar and keyboard.
- * plus a console sheet over the editor for Run.
+ *   EDIT  tabs, gutter, syntax runs, caret, an app-owned editing toolbar and
+ *         long-press selection handles with a Copy/Paste menu.
  *
- * Storage is the one place this app cares which ABI revision it got. v6 has
- * no write call, so the store falls back to RAM and the UI says so instead of
- * pretending to save. A v7 host (write_file/list_dir/remove_file) turns the
- * same code into real files. See qeaf_store.h.
+ * OS integration (ABI v8, qeaf_os_services.h):
+ *   - text entry uses the OS keyboard via qeaf_ime_request/qeaf_ime_poll;
+ *     this app never draws or defines an input keyboard. On a runtime without
+ *     the system keyboard (host preview) the request fails and the app
+ *     degrades without faking keys.
+ *   - copy/cut/paste uses the shared OS clipboard history via qeaf_clip_*.
+ *   - all text sizes scale from qeaf_font_scale_percent() read once at start.
  *
- * Input arrives two ways, because the device only has one of them:
- *   - touch, which drives the on-screen keyboard (the only way to type on the
- *     phone: `qeaf-run` forwards EV_KEY, and a phone has no letter keys);
- *   - QEAF_INPUT_KEY, whose `code` is a Linux input-event code (KEY_A = 30,
- *     KEY_UP = 103), not an ASCII byte.
- *
- * Run does not execute anything: the runtime has no interpreter. It reports
- * what the tokeniser can prove about the file, and shows the shipped demo's
- * expected output labelled DEMO while the file is still unmodified. See
- * qeaf_check.h.
+ * Input arrives two ways:
+ *   - touch, which drives carets, selection handles, toolbar actions and the
+ *     system keyboard request (qeaf-run forwards touches above the overlay to
+ *     the app and keys inside it to the OS keyboard);
+ *   - QEAF_INPUT_KEY, whose `code` is a Linux input-event code.
  */
 #include <stdint.h>
 #include <string.h>
@@ -34,14 +32,15 @@
 #include "qeaf_api.h"
 #include "qeaf_material.h"
 #include "qeaf_native_abi.h"
+#include "qeaf_os_services.h"
 
 #include "qeaf_check.h"
 #include "qeaf_code_util.h"
 #include "qeaf_editor.h"
-#include "qeaf_keyboard.h"
 #include "qeaf_keymap.h"
 #include "qeaf_store.h"
 #include "qeaf_theme.h"
+#include "qeaf_toolbar.h"
 
 typedef enum {
     SC_LIST = 0,
@@ -49,26 +48,58 @@ typedef enum {
     SC_EDIT
 } screen_t;
 
+enum { SEL_NONE = 0, SEL_EDITOR = 1, SEL_NAME = 2 };
+enum { CTX_NONE = 0, CTX_EDITOR = 1, CTX_NAME = 2 };
+enum { DRAG_NONE = 0, DRAG_LO = 1, DRAG_HI = 2 };
+enum { TARGET_NONE = 0, TARGET_NAME = 1, TARGET_EDITOR = 2 };
+
+#define NAME_LEN_MAX 12
+#define LONG_PRESS_MS 450
+#define HANDLE_HIT_R 34
+#define CTX_BTN_W 128
+#define CTX_BTN_H 52
+#define CTX_BTN_GAP 8
+#define CTX_BUTTONS 4
+
 typedef struct {
     const qeaf_app_api_v6 *api;
     qeaf_editor_t ed;
     store_t store;
     screen_t screen;
     int started;
+    int font_pct;
+    uint64_t now_ms;
+    int dirty;
 
-    /* editor */
-    int layer; /* 0 letters, 1 symbols */
-    int shift;
-    qeaf_key_t keys[QK_MAX_KEYS];
-    int key_count;
-    qeaf_key_t bar[QK_BAR_KEYS];
+    /* app-owned editing toolbar */
+    qeaf_tb_key_t bar[TB_BAR_KEYS];
     int bar_count;
+    int shift; /* hardware shift modifier (QEAF_INPUT_KEY) */
+
+    /* touch / long press */
     int touching;
+    int press_pending;
+    int moved;
     int dragging;
-    int last_y;
+    int long_fired;
+    int down_x, down_y;
+    int last_x, last_y;
+    uint64_t down_ms;
+
+    /* selection + context menu */
+    int sel_field;
+    int sel_drag;
+    int ctx_show;
+    int ctx_x, ctx_y;
+    int name_sel_a, name_sel_b;
+    int name_cur;
+
+    /* system IME request */
+    int ime_open;
+    int ime_target;
 
     /* list */
-    int confirm_del; /* index armed for a second tap, or -1 */
+    int confirm_del;
 
     /* new project */
     char new_name[STORE_NAME_MAX];
@@ -78,22 +109,102 @@ typedef struct {
     int console;
     check_report_t report;
 
-    /* transient failure message, cleared on the next tap */
+    /* transient messages (ASCII only: the raster is the 8x8 face) */
     char error[32];
+    char toast[40];
+    uint64_t toast_until;
 
     char open_name[STORE_NAME_MAX];
 } app_t;
 
 static app_t g_app;
+static char g_clip_buf[QEAF_CODE_LEN + 1];
 
-/* ---- text ------------------------------------------------------------- */
+/* ---- forward declarations --------------------------------------------- */
 
-static int text_w(const char *s, uint32_t size)
+static void render(const qeaf_app_api_v6 *api);
+static void ime_blur(void);
+static void back_to_list(void);
+static void create_project(void);
+static void run_check(void);
+static void toast_set(const char *msg);
+static void clear_field_selection(void);
+static void ctx_act(int action);
+static int ctx_hit(int x, int y);
+static void on_press(int x, int y);
+
+/* ---- font scale + text helpers ---------------------------------------- */
+
+/* Map a Material cell count through the OS font scale. The runtime rounds
+ * text down to whole 8 px cells, so we round the scaled cell count to the
+ * nearest whole cell; 100% reproduces the old sizes exactly. */
+static uint32_t scale_px(uint32_t base)
 {
+    uint32_t cells = base / 8u;
+    uint32_t pct = g_app.font_pct > 0 ? (uint32_t)g_app.font_pct : 100u;
+    uint32_t out;
+    if(cells == 0u) cells = 1u;
+    out = (cells * pct + 50u) / 100u;
+    if(out == 0u) out = 1u;
+    return out * 8u;
+}
+
+static int text_w(const char *s, uint32_t base)
+{
+    uint32_t cell = scale_px(base);
     int n = 0;
     if(s == NULL) return 0;
     while(s[n] != '\0') n++;
-    return n * (int)size;
+    return n * (int)cell;
+}
+
+static void ui_text(const qeaf_app_api_v6 *api, int x, int y, const char *s,
+                    uint32_t base, uint32_t weight, uint16_t fg, uint16_t bg)
+{
+    qeaf_md_text(api, x, y, s, scale_px(base), weight, fg, bg);
+}
+
+static void ui_text_centered(const qeaf_app_api_v6 *api, int x, int y, int w,
+                             int h, const char *s, uint32_t base,
+                             uint32_t weight, uint16_t fg, uint16_t bg)
+{
+    qeaf_md_text_centered(api, x, y, w, h, s, scale_px(base), weight, fg, bg);
+}
+
+/* Draw `s` truncated to fit `max_w` canvas pixels at the scaled size. Keeps
+ * large system font scales from spilling headers/hints into neighbouring
+ * controls without shrinking the selected type scale. */
+static void ui_text_fit(const qeaf_app_api_v6 *api, int x, int y,
+                        const char *s, uint32_t base, uint32_t weight,
+                        uint16_t fg, uint16_t bg, int max_w)
+{
+    char tmp[72];
+    uint32_t cell = scale_px(base);
+    int maxc, n = 0;
+    if(s == NULL || max_w <= 0) return;
+    maxc = max_w / (int)cell;
+    if(maxc > (int)sizeof(tmp) - 1) maxc = (int)sizeof(tmp) - 1;
+    while(s[n] != '\0' && n < maxc) {
+        tmp[n] = s[n];
+        n++;
+    }
+    tmp[n] = '\0';
+    if(n > 0) ui_text(api, x, y, tmp, base, weight, fg, bg);
+}
+
+static uint64_t app_now_ms(void)
+{
+    const qeaf_app_api_v7 *v7;
+    if(g_app.api == NULL) return g_app.now_ms;
+    v7 = qeaf_api_v7(g_app.api);
+    if(v7 != NULL && v7->now_ms != NULL) return (uint64_t)v7->now_ms();
+    return g_app.now_ms;
+}
+
+static void toast_set(const char *msg)
+{
+    qeaf_copy_trunc(g_app.toast, msg, (int)sizeof(g_app.toast));
+    g_app.toast_until = app_now_ms() + 1800u;
 }
 
 static const char *lang_name(int lang)
@@ -167,20 +278,17 @@ static int append_langs(char *buf, int cap, int p, unsigned int langs)
 
 /* ---- chrome ----------------------------------------------------------- */
 
-/* Same geometry as the OS launcher's status_bar(): clock at the 48 px margin,
- * signal / Wi-Fi / battery / percentage right-aligned to the bar's right edge.
- * The values are the OS sample's, because the ABI exposes neither a clock nor
- * a battery reading; this is chrome, not a measurement. */
 static void draw_status_bar(const qeaf_app_api_v6 *api)
 {
     uint16_t bg = TH_C_BG, fg = TH_C_FG;
+    uint32_t clock = scale_px(32);
+    uint32_t pct = scale_px(8);
+    int cy = (TH_STATUS_H - (int)clock) / 2;
+    int px = 624 - text_w("78%", 8);
 
-    /* Paint the band first. Each text call fills only its own cell rectangle,
-     * so without this the top 48 px stay at the framebuffer's initial black
-     * and the bar reads as a separate strip above the #101820 app bar. */
     (void)api->fill_rounded_rect(0, 0, TH_W, TH_STATUS_H, 0, bg);
-
-    qeaf_md_text(api, 32, 8, "05:00", 32, QEAF_TEXT_WEIGHT_BOLD, fg, bg);
+    if(cy < 0) cy = 0;
+    qeaf_md_text(api, 32, cy, "05:00", clock, QEAF_TEXT_WEIGHT_BOLD, fg, bg);
 
     /* signal: four bars, right-aligned */
     (void)api->fill_rounded_rect(484, 30, 5, 9, 1, fg);
@@ -194,10 +302,9 @@ static void draw_status_bar(const qeaf_app_api_v6 *api)
     (void)api->fill_rounded_rect(544, 26, 17, 5, 0, fg);
     (void)api->fill_rounded_rect(550, 35, 5, 5, 0, fg);
 
-    /* The percentage is an 8 px glyph cell in the OS bar, right-aligned to
-     * x=624 and centred in the 48 px band. Passing y=0 here drew it over the
-     * Wi-Fi wedge, because draw_text_ex takes the cell top, not a baseline. */
-    qeaf_md_text(api, 600, 20, "78%", 8, QEAF_TEXT_WEIGHT_REGULAR, fg, bg);
+    /* percentage right-aligned to x=624, centred in the band */
+    qeaf_md_text(api, px, (TH_STATUS_H - (int)pct) / 2, "78%", pct,
+                 QEAF_TEXT_WEIGHT_REGULAR, fg, bg);
 
     /* battery frame, inset and nub */
     (void)api->fill_rounded_rect(630, 10, 53, 28, 4, fg);
@@ -206,18 +313,13 @@ static void draw_status_bar(const qeaf_app_api_v6 *api)
     (void)api->fill_rounded_rect(684, 18, 4, 12, 1, fg);
 }
 
-/* A left-pointing arrow icon drawn inside the standard 56x56 app-bar button.
- * Coordinates are relative to the button top-left (bx, by). */
 static void draw_back_icon(const qeaf_app_api_v6 *api, int bx, int by,
                            uint16_t fg, uint16_t bg)
 {
-    int cy = by + 28; /* vertical centre of 56 px button */
+    int cy = by + 28;
 
     (void)api->fill_rounded_rect(bx, by, 56, 56, 16, bg);
-
-    /* shaft */
     (void)api->fill_rounded_rect(bx + 18, cy - 3, 22, 6, 2, fg);
-    /* arrow head: stacked horizontal strips forming a left-pointing triangle */
     (void)api->fill_rounded_rect(bx + 18, cy - 9, 14, 4, 2, fg);
     (void)api->fill_rounded_rect(bx + 14, cy - 6, 10, 4, 2, fg);
     (void)api->fill_rounded_rect(bx + 10, cy - 3, 10, 6, 2, fg);
@@ -226,25 +328,23 @@ static void draw_back_icon(const qeaf_app_api_v6 *api, int bx, int by,
 }
 
 static void draw_app_bar(const qeaf_app_api_v6 *api, const char *title,
-                         const char *subtitle, int title_x)
+                         const char *subtitle, int title_x, int max_w)
 {
     (void)api->fill_rounded_rect(0, TH_APPBAR_Y, TH_W, TH_APPBAR_H, 0,
                                  TH_C_PANEL);
-    qeaf_md_text(api, title_x, TH_APPBAR_Y + 18, title, 24,
-                 QEAF_TEXT_WEIGHT_BOLD, TH_C_FG, TH_C_PANEL);
-    qeaf_md_text(api, title_x, TH_APPBAR_Y + 64, subtitle, 16,
-                 QEAF_TEXT_WEIGHT_REGULAR, TH_C_DIM, TH_C_PANEL);
+    ui_text_fit(api, title_x, TH_APPBAR_Y + 14, title, 24,
+                QEAF_TEXT_WEIGHT_BOLD, TH_C_FG, TH_C_PANEL, max_w);
+    ui_text_fit(api, title_x, TH_APPBAR_Y + 64, subtitle, 16,
+                QEAF_TEXT_WEIGHT_REGULAR, TH_C_DIM, TH_C_PANEL, max_w);
 }
 
-/* A pill button with a centred label; the caller owns the rect so the hit
- * test and the drawing cannot disagree about where it is. */
 static void draw_pill(const qeaf_app_api_v6 *api, int x, int y, int w, int h,
                       const char *label, uint32_t size, uint16_t fg,
                       uint16_t bg)
 {
     (void)api->fill_rounded_rect(x, y, w, h, h / 2, bg);
-    qeaf_md_text_centered(api, x, y, w, h, label, size,
-                          QEAF_TEXT_WEIGHT_BOLD, fg, bg);
+    ui_text_centered(api, x, y, w, h, label, size,
+                     QEAF_TEXT_WEIGHT_BOLD, fg, bg);
 }
 
 /* ---- screen: project list --------------------------------------------- */
@@ -283,28 +383,25 @@ static void draw_card(const qeaf_app_api_v6 *api, int index)
     (void)api->fill_rounded_rect(TH_CARD_X, y, TH_CARD_W, TH_CARD_H, 20,
                                  TH_C_PANEL);
 
-    qeaf_md_text(api, TH_CARD_X + 24, y + 26, e->name, 28,
-                 QEAF_TEXT_WEIGHT_BOLD, TH_C_FG, TH_C_PANEL);
+    ui_text(api, TH_CARD_X + 24, y + 20, e->name, 28,
+            QEAF_TEXT_WEIGHT_BOLD, TH_C_FG, TH_C_PANEL);
 
     p = qeaf_append_int(meta, (int)sizeof(meta), p, e->files);
     p = qeaf_append_str(meta, (int)sizeof(meta), p, " files  -  ");
     (void)append_size(meta, (int)sizeof(meta), p, e->bytes);
-    qeaf_md_text(api, TH_CARD_X + 24, y + 76, meta, 16,
-                 QEAF_TEXT_WEIGHT_REGULAR, TH_C_DIM, TH_C_PANEL);
+    ui_text(api, TH_CARD_X + 24, y + 72, meta, 16,
+            QEAF_TEXT_WEIGHT_REGULAR, TH_C_DIM, TH_C_PANEL);
 
     langs[0] = '\0';
     (void)append_langs(langs, (int)sizeof(langs), 0, e->langs);
-    qeaf_md_text(api, TH_CARD_X + 24, y + 110, langs, 16,
-                 QEAF_TEXT_WEIGHT_BOLD, TH_C_ACCENT, TH_C_PANEL);
+    ui_text(api, TH_CARD_X + 24, y + 112, langs, 16,
+            QEAF_TEXT_WEIGHT_BOLD, TH_C_ACCENT, TH_C_PANEL);
 
-    /* The delete button is a second tap away from acting: the first tap arms
-     * it and the button says SURE?, because there is no dialog to fall back
-     * on and no undo once the file is gone. */
     (void)api->fill_rounded_rect(delete_x(), delete_y(index), TH_DELETE_W,
                                  TH_DELETE_H, 16, del_bg);
-    qeaf_md_text_centered(api, delete_x(), delete_y(index), TH_DELETE_W,
-                          TH_DELETE_H, armed ? "SURE?" : "DEL", 16,
-                          QEAF_TEXT_WEIGHT_BOLD, del_fg, del_bg);
+    ui_text_centered(api, delete_x(), delete_y(index), TH_DELETE_W,
+                     TH_DELETE_H, armed ? "SURE?" : "DEL", 16,
+                     QEAF_TEXT_WEIGHT_BOLD, del_fg, del_bg);
 }
 
 static int new_button_y(void)
@@ -323,7 +420,7 @@ static void draw_list(const qeaf_app_api_v6 *api)
     p = qeaf_append_str(sub, (int)sizeof(sub), p,
                         g_app.store.disk ? " projects  -  saved to device"
                                          : " projects  -  session only");
-    draw_app_bar(api, "Projects", sub, 32);
+    draw_app_bar(api, "Projects", sub, 32, badge_x() - 8 - 32);
 
     draw_pill(api, badge_x(), TH_APPBAR_Y + 34, BADGE_W, BADGE_H,
               store_mode(&g_app.store), 16,
@@ -337,21 +434,18 @@ static void draw_list(const qeaf_app_api_v6 *api)
     draw_pill(api, TH_CARD_X, by, TH_CARD_W, TH_NEW_BTN_H, "NEW PROJECT", 20,
               TH_C_BG, TH_C_ACCENT);
 
-    /* The storage note is the honest part of this screen: on a v6 host there
-     * is no write call, so saying "saved" would be a lie the user only
-     * discovers after closing the app. */
-    qeaf_md_text(api, TH_CARD_X, by + TH_NEW_BTN_H + 24,
-                 g_app.store.disk ? "each project is one .qep file under"
-                                  : "no write call in ABI v6: edits last until",
-                 16, QEAF_TEXT_WEIGHT_REGULAR, TH_C_DIM, TH_C_BG);
-    qeaf_md_text(api, TH_CARD_X, by + TH_NEW_BTN_H + 48,
-                 g_app.store.disk ? "apps/codeeditor/projects"
-                                  : "the app closes (ABI v7 adds write_file)",
-                 16, QEAF_TEXT_WEIGHT_REGULAR, TH_C_FAINT, TH_C_BG);
+    ui_text(api, TH_CARD_X, by + TH_NEW_BTN_H + 20,
+            g_app.store.disk ? "each project is one .qep file under"
+                             : "disk storage needs ABI v7/v8 permissions:",
+            16, QEAF_TEXT_WEIGHT_REGULAR, TH_C_DIM, TH_C_BG);
+    ui_text(api, TH_CARD_X, by + TH_NEW_BTN_H + 44,
+            g_app.store.disk ? "apps/codeeditor/projects"
+                             : "edits last until the app closes",
+            16, QEAF_TEXT_WEIGHT_REGULAR, TH_C_FAINT, TH_C_BG);
 
     if(g_app.error[0] != '\0')
-        qeaf_md_text(api, TH_CARD_X, by + TH_NEW_BTN_H + 84, g_app.error, 16,
-                     QEAF_TEXT_WEIGHT_BOLD, TH_C_KEYWORD, TH_C_BG);
+        ui_text(api, TH_CARD_X, by + TH_NEW_BTN_H + 80, g_app.error, 16,
+                QEAF_TEXT_WEIGHT_BOLD, TH_C_KEYWORD, TH_C_BG);
 }
 
 /* ---- screen: new project ---------------------------------------------- */
@@ -361,42 +455,89 @@ static int chip_x(int i)
     return TH_FIELD_X + i * (TH_CHIP_W + TH_CHIP_GAP);
 }
 
-/* One table for both the draw loop and the hit test. They used to be two
- * identical literals, which meant a chip could be drawn in a slot the touch
- * handler did not know about; keeping a single copy makes that impossible.
- * Plain ints, so no .rodata pointer relocations for qenlink to choke on. */
 static const int k_chip_langs[TH_CHIP_N] = {
     QEAF_LANG_PY, QEAF_LANG_C, QEAF_LANG_HTML,
     QEAF_LANG_CSS, QEAF_LANG_JS, QEAF_LANG_RS
 };
 
-static void draw_new(const qeaf_app_api_v6 *api)
+static int name_sel_range(int *lo, int *hi)
 {
-    int i, n;
+    int a, b, len = qeaf_strlen(g_app.new_name);
+    if(g_app.sel_field != SEL_NAME) return 0;
+    a = g_app.name_sel_a;
+    b = g_app.name_sel_b;
+    if(a < 0 || b < 0 || a == b) return 0;
+    if(a > b) {
+        int t = a;
+        a = b;
+        b = t;
+    }
+    if(a < 0) a = 0;
+    if(b > len) b = len;
+    if(b <= a) return 0;
+    *lo = a;
+    *hi = b;
+    return 1;
+}
 
-    draw_status_bar(api);
-    draw_back_icon(api, 16, TH_APPBAR_Y + 28, TH_C_FG, TH_C_KEY);
-    draw_app_bar(api, "New project", "name it, pick a language", 88);
+static void draw_name_part(const qeaf_app_api_v6 *api, int start, int end,
+                           int ty, uint32_t cell, uint16_t fg, uint16_t bg)
+{
+    char tmp[STORE_NAME_MAX];
+    int n = 0, i;
+    if(start < 0) start = 0;
+    if(end < start) return;
+    for(i = start; i < end && n < (int)sizeof(tmp) - 1; i++)
+        tmp[n++] = g_app.new_name[i];
+    tmp[n] = '\0';
+    if(n == 0) return;
+    ui_text(api, TH_FIELD_X + 24 + start * (int)cell, ty, tmp, 24,
+            QEAF_TEXT_WEIGHT_REGULAR, fg, bg);
+}
 
-    qeaf_md_text(api, TH_FIELD_X, TH_FIELD_Y - 36, "NAME", 16,
-                 QEAF_TEXT_WEIGHT_BOLD, TH_C_FAINT, TH_C_BG);
+static void draw_name_field(const qeaf_app_api_v6 *api)
+{
+    uint32_t cell = scale_px(24);
+    int ty = TH_FIELD_Y + (TH_FIELD_H - (int)cell) / 2;
+    int len = qeaf_strlen(g_app.new_name);
+    int lo, hi;
 
     (void)api->fill_rounded_rect(TH_FIELD_X, TH_FIELD_Y, TH_FIELD_W,
                                  TH_FIELD_H, 16, TH_C_PANEL);
-    if(g_app.new_name[0] == '\0') {
-        qeaf_md_text(api, TH_FIELD_X + 24, TH_FIELD_Y + 26, "untitled", 24,
-                     QEAF_TEXT_WEIGHT_REGULAR, TH_C_FAINT, TH_C_PANEL);
-    } else {
-        qeaf_md_text(api, TH_FIELD_X + 24, TH_FIELD_Y + 26, g_app.new_name, 24,
-                     QEAF_TEXT_WEIGHT_REGULAR, TH_C_FG, TH_C_PANEL);
-        n = text_w(g_app.new_name, 24);
-        (void)api->fill_rounded_rect(TH_FIELD_X + 24 + n + 2,
-                                     TH_FIELD_Y + 24, 2, TH_FIELD_H - 48, 0,
-                                     TH_C_CARET);
+    if(len == 0) {
+        ui_text(api, TH_FIELD_X + 24, ty, "untitled", 24,
+                QEAF_TEXT_WEIGHT_REGULAR, TH_C_FAINT, TH_C_PANEL);
+        return;
     }
+    if(name_sel_range(&lo, &hi)) {
+        draw_name_part(api, 0, lo, ty, cell, TH_C_FG, TH_C_PANEL);
+        draw_name_part(api, lo, hi, ty, cell, TH_C_FG, TH_C_SEL);
+        draw_name_part(api, hi, len, ty, cell, TH_C_FG, TH_C_PANEL);
+    } else {
+        int cur = g_app.name_cur;
+        draw_name_part(api, 0, len, ty, cell, TH_C_FG, TH_C_PANEL);
+        if(cur < 0) cur = 0;
+        if(cur > len) cur = len;
+        (void)api->fill_rounded_rect(TH_FIELD_X + 24 + cur * (int)cell + 2,
+                                     ty, 2, (int)cell, 0, TH_C_CARET);
+    }
+}
 
-    qeaf_md_text(api, TH_FIELD_X, TH_CHIP_Y - 36, "LANGUAGE", 16,
-                 QEAF_TEXT_WEIGHT_BOLD, TH_C_FAINT, TH_C_BG);
+static void draw_new(const qeaf_app_api_v6 *api)
+{
+    int i;
+
+    draw_status_bar(api);
+    draw_back_icon(api, 16, TH_APPBAR_Y + 28, TH_C_FG, TH_C_KEY);
+    draw_app_bar(api, "New project", "name it, pick a language", 88,
+                 TH_W - 88 - 32);
+
+    ui_text(api, TH_FIELD_X, TH_FIELD_Y - 36, "NAME", 16,
+            QEAF_TEXT_WEIGHT_BOLD, TH_C_FAINT, TH_C_BG);
+    draw_name_field(api);
+
+    ui_text(api, TH_FIELD_X, TH_CHIP_Y - 36, "LANGUAGE", 16,
+            QEAF_TEXT_WEIGHT_BOLD, TH_C_FAINT, TH_C_BG);
 
     for(i = 0; i < TH_CHIP_N; i++) {
         int sel = (k_chip_langs[i] == g_app.new_lang);
@@ -404,17 +545,22 @@ static void draw_new(const qeaf_app_api_v6 *api)
         uint16_t fg = sel ? TH_C_BG : TH_C_DIM;
         (void)api->fill_rounded_rect(chip_x(i), TH_CHIP_Y, TH_CHIP_W,
                                      TH_CHIP_H, 16, bg);
-        qeaf_md_text_centered(api, chip_x(i), TH_CHIP_Y, TH_CHIP_W, TH_CHIP_H,
-                              lang_tag(k_chip_langs[i]), 20,
-                              QEAF_TEXT_WEIGHT_BOLD, fg, bg);
+        ui_text_centered(api, chip_x(i), TH_CHIP_Y, TH_CHIP_W, TH_CHIP_H,
+                         lang_tag(k_chip_langs[i]), 20,
+                         QEAF_TEXT_WEIGHT_BOLD, fg, bg);
     }
 
     draw_pill(api, TH_FIELD_X, TH_CREATE_Y, TH_FIELD_W, TH_CREATE_H, "CREATE",
               20, TH_C_BG, TH_C_ACCENT);
 
     if(g_app.error[0] != '\0')
-        qeaf_md_text(api, TH_FIELD_X, TH_CREATE_Y - 28, g_app.error, 16,
-                     QEAF_TEXT_WEIGHT_BOLD, TH_C_KEYWORD, TH_C_BG);
+        ui_text(api, TH_FIELD_X, TH_CREATE_Y - 32, g_app.error, 16,
+                QEAF_TEXT_WEIGHT_BOLD, TH_C_KEYWORD, TH_C_BG);
+
+    ui_text_fit(api, TH_FIELD_X, TH_CREATE_Y + TH_CREATE_H + 24,
+                "Tap NAME to type, Enter OK",
+                16, QEAF_TEXT_WEIGHT_REGULAR, TH_C_FAINT, TH_C_BG,
+                TH_W - 2 * TH_FIELD_X);
 }
 
 /* ---- screen: editor --------------------------------------------------- */
@@ -422,7 +568,6 @@ static void draw_new(const qeaf_app_api_v6 *api)
 static int tab_width(const qeaf_editor_t *ed)
 {
     int w = (TH_W - 32 - (ed->count - 1) * 8) / ed->count;
-    /* One file would otherwise become a single 688 px tab. */
     if(w > 200) w = 200;
     return w;
 }
@@ -446,36 +591,51 @@ static void draw_tabs(const qeaf_app_api_v6 *api)
         if(active)
             (void)api->fill_rounded_rect(tab_x(&g_app.ed, i), y + h - 4, w, 4,
                                          2, TH_C_ACCENT);
-        qeaf_md_text_centered(api, tab_x(&g_app.ed, i), y, w, h,
-                              g_app.ed.files[i].ext, 16, QEAF_TEXT_WEIGHT_BOLD,
-                              fg, bg);
+        ui_text_centered(api, tab_x(&g_app.ed, i), y, w, h,
+                         g_app.ed.files[i].ext, 16, QEAF_TEXT_WEIGHT_BOLD,
+                         fg, bg);
     }
+}
+
+static int editor_sel_range(int *lo, int *hi)
+{
+    if(g_app.sel_field != SEL_EDITOR) return 0;
+    if(!qeaf_buffer_has_sel(&g_app.ed.buf)) return 0;
+    qeaf_buffer_sel_range(&g_app.ed.buf, lo, hi);
+    return *hi > *lo;
 }
 
 static void draw_runs(const qeaf_app_api_v6 *api, const char *text,
                       const uint8_t *roles, int start, int len, int y,
-                      int skip, uint16_t bg)
+                      int skip, uint16_t bg, int sel_lo, int sel_hi)
 {
     char run[64];
-    int limit, i;
+    qeaf_editor_t *ed = &g_app.ed;
+    int limit, i, cell;
 
     if(skip < 0) skip = 0;
-    limit = skip + TH_EDIT_COLS;
+    limit = skip + ed->cols;
     if(limit > len) limit = len;
+    cell = ed->cell_w;
 
     i = skip;
     while(i < limit) {
-        uint8_t role = roles[start + i];
+        int abs = start + i;
+        uint8_t role = roles[abs];
+        int selected = sel_lo >= 0 && abs >= sel_lo && abs < sel_hi;
+        uint16_t cbg = selected ? TH_C_SEL : bg;
         int n = 0, j = i;
         while(j < limit && roles[start + j] == role &&
-              n < (int)sizeof(run) - 1) {
+              n < (int)sizeof(run) - 1 &&
+              (sel_lo >= 0 && start + j >= sel_lo && start + j < sel_hi) ==
+                  selected) {
             run[n++] = text[start + j];
             j++;
         }
         run[n] = '\0';
         if(n == 0) break;
-        qeaf_md_text(api, TH_TEXT_X + (i - skip) * TH_ADV, y, run, 16,
-                     QEAF_TEXT_WEIGHT_REGULAR, role_colour(role), bg);
+        ui_text(api, ed->text_x + (i - skip) * cell, y, run, 16,
+                QEAF_TEXT_WEIGHT_REGULAR, role_colour(role), cbg);
         i = j;
     }
 }
@@ -484,18 +644,23 @@ static void draw_editor_text(const qeaf_app_api_v6 *api)
 {
     const char *text = qeaf_buffer_text(&g_app.ed.buf);
     const uint8_t *roles = ed_roles(&g_app.ed);
-    int cur_line = ed_line(&g_app.ed);
-    int cur_col = ed_col(&g_app.ed);
-    int lines = ed_line_count(&g_app.ed);
+    qeaf_editor_t *ed = &g_app.ed;
+    int cur_line = ed_line(ed);
+    int cur_col = ed_col(ed);
+    int lines = ed_line_count(ed);
+    int sel_lo = -1, sel_hi = -1;
+    int has_sel = editor_sel_range(&sel_lo, &sel_hi);
+    int cell = (int)scale_px(16);
+    int text_off = (ed->line_h - cell) / 2;
     int i;
 
     (void)api->fill_rounded_rect(0, TH_EDIT_Y, TH_W, TH_EDIT_H, 0, TH_C_BG);
-    (void)api->fill_rounded_rect(0, TH_EDIT_Y, TH_GUTTER_W, TH_EDIT_H, 0,
+    (void)api->fill_rounded_rect(0, TH_EDIT_Y, ed->gutter_w, TH_EDIT_H, 0,
                                  TH_C_GUTTER);
 
-    for(i = 0; i < TH_EDIT_ROWS; i++) {
-        int line = g_app.ed.scroll_line + i;
-        int y = TH_EDIT_Y + i * TH_LINE_H;
+    for(i = 0; i < ed->rows; i++) {
+        int line = ed->scroll_line + i;
+        int y = TH_EDIT_Y + i * ed->line_h;
         int start, len;
         uint16_t line_bg;
         char num[8];
@@ -506,49 +671,185 @@ static void draw_editor_text(const qeaf_app_api_v6 *api)
         line_bg = (line == cur_line) ? TH_C_LINEHL : TH_C_BG;
 
         if(line == cur_line)
-            (void)api->fill_rounded_rect(0, y, TH_W, TH_LINE_H, 0, line_bg);
+            (void)api->fill_rounded_rect(0, y, TH_W, ed->line_h, 0, line_bg);
 
         (void)qeaf_int_str(line + 1, num);
-        qeaf_md_text(api, TH_GUTTER_W - 10 - text_w(num, 16), y + 4, num, 16,
-                     QEAF_TEXT_WEIGHT_REGULAR,
-                     (line == cur_line) ? TH_C_DIM : TH_C_FAINT,
-                     (line == cur_line) ? line_bg : TH_C_GUTTER);
+        ui_text(api, ed->gutter_w - 10 - text_w(num, 16), y + text_off, num, 16,
+                QEAF_TEXT_WEIGHT_REGULAR,
+                (line == cur_line) ? TH_C_DIM : TH_C_FAINT,
+                (line == cur_line) ? line_bg : TH_C_GUTTER);
 
-        draw_runs(api, text, roles, start, len, y + 4, g_app.ed.scroll_col,
-                  line_bg);
+        draw_runs(api, text, roles, start, len, y + text_off, ed->scroll_col,
+                  line_bg, has_sel ? sel_lo : -1, has_sel ? sel_hi : -1);
 
-        if(line == cur_line) {
-            int cx = TH_TEXT_X + (cur_col - g_app.ed.scroll_col) * TH_ADV;
-            if(cur_col >= g_app.ed.scroll_col &&
-               cur_col <= g_app.ed.scroll_col + TH_EDIT_COLS)
-                (void)api->fill_rounded_rect(cx, y + 3, 2, TH_LINE_H - 6, 0,
+        if(line == cur_line && !has_sel) {
+            int cx = ed->text_x + (cur_col - ed->scroll_col) * ed->cell_w;
+            if(cur_col >= ed->scroll_col &&
+               cur_col <= ed->scroll_col + ed->cols)
+                (void)api->fill_rounded_rect(cx, y + 3, 2, ed->line_h - 6, 0,
                                              TH_C_CARET);
         }
     }
 }
 
-static void draw_keys(const qeaf_app_api_v6 *api, const qeaf_key_t *keys, int n)
+static void draw_toolbar(const qeaf_app_api_v6 *api)
 {
     int i;
-    for(i = 0; i < n; i++) {
-        uint32_t size = (keys[i].kind == QK_CHAR) ? 24u : 16u;
-        int lit = (keys[i].kind == QK_SHIFT && g_app.shift);
-        int run_key = (keys[i].kind == QK_RUN);
-        uint16_t bg = run_key ? TH_C_ACCENT : (lit ? TH_C_KEY_ACT : TH_C_KEY);
-        uint16_t fg = run_key ? TH_C_BG
-                              : (lit ? TH_C_ACCENT
-                                     : ((keys[i].kind == QK_CHAR) ? TH_C_FG
-                                                                  : TH_C_DIM));
-
-        (void)api->fill_rounded_rect(keys[i].x, keys[i].y, keys[i].w,
-                                     keys[i].h, 12, bg);
-        qeaf_md_text_centered(api, keys[i].x, keys[i].y, keys[i].w,
-                              keys[i].h, keys[i].label, size,
-                              (keys[i].kind == QK_CHAR)
-                                  ? QEAF_TEXT_WEIGHT_REGULAR
-                                  : QEAF_TEXT_WEIGHT_BOLD,
-                              fg, bg);
+    g_app.bar_count = tb_layout(g_app.bar, TB_BAR_KEYS);
+    for(i = 0; i < g_app.bar_count; i++) {
+        int run_key = (g_app.bar[i].kind == TB_RUN);
+        uint16_t bg = run_key ? TH_C_ACCENT : TH_C_KEY;
+        uint16_t fg = run_key ? TH_C_BG : TH_C_FG;
+        uint32_t lsz = scale_px(16);
+        int w = g_app.bar[i].w;
+        while(lsz > 8 && qeaf_strlen(g_app.bar[i].label) * (int)lsz > w - 6)
+            lsz -= 8;
+        (void)api->fill_rounded_rect(g_app.bar[i].x, g_app.bar[i].y,
+                                     w, g_app.bar[i].h, 12, bg);
+        qeaf_md_text_centered(api, g_app.bar[i].x, g_app.bar[i].y,
+                              w, g_app.bar[i].h, g_app.bar[i].label, lsz,
+                              QEAF_TEXT_WEIGHT_BOLD, fg, bg);
     }
+}
+
+static void draw_handle(const qeaf_app_api_v6 *api, int x, int y)
+{
+    (void)api->fill_rounded_rect(x - 10, y - 10, 20, 20, 10, TH_C_ACCENT);
+    (void)api->fill_rounded_rect(x - 4, y - 4, 8, 8, 4, TH_C_BG);
+}
+
+static int handle_pos(int which, int *hx, int *hy)
+{
+    int lo, hi;
+    if(g_app.sel_field == SEL_EDITOR && editor_sel_range(&lo, &hi)) {
+        int x, y;
+        int pos = (which == DRAG_LO) ? lo : hi;
+        if(!ed_pos_xy(&g_app.ed, pos, &x, &y)) return 0;
+        *hx = x;
+        *hy = y + g_app.ed.line_h;
+        return 1;
+    }
+    if(g_app.sel_field == SEL_NAME && name_sel_range(&lo, &hi)) {
+        uint32_t cell = scale_px(24);
+        int pos = (which == DRAG_LO) ? lo : hi;
+        *hx = TH_FIELD_X + 24 + pos * (int)cell;
+        *hy = TH_FIELD_Y + TH_FIELD_H;
+        return 1;
+    }
+    return 0;
+}
+
+static void draw_selection_handles(const qeaf_app_api_v6 *api)
+{
+    int x, y;
+    if(handle_pos(DRAG_LO, &x, &y)) draw_handle(api, x, y);
+    if(handle_pos(DRAG_HI, &x, &y)) draw_handle(api, x, y);
+}
+
+static void ctx_rect(int *x, int *y, int *w, int *h)
+{
+    int tw = CTX_BUTTONS * CTX_BTN_W + (CTX_BUTTONS - 1) * CTX_BTN_GAP;
+    int th = CTX_BTN_H;
+    int px = g_app.ctx_x - tw / 2;
+    int py = g_app.ctx_y - th - 28;
+    if(px < 16) px = 16;
+    if(px + tw > TH_W - 16) px = TH_W - 16 - tw;
+    if(py < 56) py = g_app.ctx_y + 60;
+    if(py + th > TH_KEYBAR_Y - 4) py = TH_KEYBAR_Y - 4 - th;
+    if(py < 56) py = 56;
+    *x = px;
+    *y = py;
+    *w = tw;
+    *h = th;
+}
+
+static int ctx_hit(int x, int y)
+{
+    int rx, ry, rw, rh, i;
+    if(!g_app.ctx_show) return -1;
+    ctx_rect(&rx, &ry, &rw, &rh);
+    if(y < ry || y >= ry + rh) return -1;
+    for(i = 0; i < CTX_BUTTONS; i++) {
+        int bx = rx + i * (CTX_BTN_W + CTX_BTN_GAP);
+        if(x >= bx && x < bx + CTX_BTN_W) return i;
+    }
+    return -1;
+}
+
+static void draw_context(const qeaf_app_api_v6 *api)
+{
+    static const char labels[CTX_BUTTONS][8] = {
+        "CUT", "COPY", "PASTE", "ALL"
+    };
+    int rx, ry, rw, rh, i;
+
+    if(!g_app.ctx_show || g_app.sel_field == SEL_NONE) return;
+    ctx_rect(&rx, &ry, &rw, &rh);
+    (void)api->draw_elevation(rx, ry, rw, rh, 16, QEAF_ELEVATION_MEDIUM);
+    (void)api->fill_rounded_rect(rx, ry, rw, rh, 16, TH_C_KEY_ACT);
+    for(i = 0; i < CTX_BUTTONS; i++) {
+        int bx = rx + i * (CTX_BTN_W + CTX_BTN_GAP);
+        int bw = CTX_BTN_W;
+        if(i == CTX_BUTTONS - 1) bw = rx + rw - bx;
+        (void)api->fill_rounded_rect(bx + 3, ry + 3, bw - 6, rh - 6, 12,
+                                     TH_C_KEY);
+        ui_text_centered(api, bx, ry, bw, rh, labels[i], 16,
+                         QEAF_TEXT_WEIGHT_BOLD, TH_C_FG, TH_C_KEY);
+    }
+}
+
+static void draw_console(const qeaf_app_api_v6 *api)
+{
+    int i, y, row_h = (int)scale_px(16) + 4;
+    int bottom = TH_CON_Y + TH_CON_H - 40;
+
+    (void)api->draw_elevation(16, TH_CON_Y, TH_W - 32, TH_CON_H, 24,
+                              QEAF_ELEVATION_HIGH);
+    (void)api->fill_rounded_rect(16, TH_CON_Y, TH_W - 32, TH_CON_H, 24,
+                                 TH_C_PANEL);
+
+    ui_text(api, 48, TH_CON_Y + 24, "RUN", 24, QEAF_TEXT_WEIGHT_BOLD,
+            TH_C_ACCENT, TH_C_PANEL);
+    ui_text(api, 48 + text_w("RUN", 24) + 16, TH_CON_Y + 32,
+            ed_name(&g_app.ed), 16, QEAF_TEXT_WEIGHT_REGULAR, TH_C_DIM,
+            TH_C_PANEL);
+    ui_text(api, TH_W - 48 - text_w("CLOSE", 16), TH_CON_Y + 32, "CLOSE", 16,
+            QEAF_TEXT_WEIGHT_BOLD, TH_C_ACCENT, TH_C_PANEL);
+
+    y = TH_CON_TEXT_Y;
+    for(i = 0; i < g_app.report.count; i++) {
+        const char *row = g_app.report.rows[i];
+        uint16_t col = TH_C_FG;
+        if(strncmp(row, "run ", 4) == 0) col = TH_C_ACCENT;
+        else if(strncmp(row, "DEMO", 4) == 0) col = TH_C_WARN;
+        else if(strncmp(row, "brackets: balanced", 18) == 0) col = TH_C_DIM;
+        else if(strncmp(row, "strings: closed", 15) == 0) col = TH_C_DIM;
+        else if(strncmp(row, "brackets:", 9) == 0) col = TH_C_KEYWORD;
+        else if(strncmp(row, "strings:", 8) == 0) col = TH_C_KEYWORD;
+        else if(strncmp(row, "demo output skipped", 19) == 0) col = TH_C_FAINT;
+        if(y + row_h > bottom) break;
+        ui_text(api, 48, y, row, 16, QEAF_TEXT_WEIGHT_REGULAR, col,
+                TH_C_PANEL);
+        y += row_h;
+    }
+
+    ui_text(api, 48, TH_CON_Y + TH_CON_H - 36,
+            "no interpreter on this runtime: checks only", 16,
+            QEAF_TEXT_WEIGHT_REGULAR, TH_C_FAINT, TH_C_PANEL);
+}
+
+static void draw_toast(const qeaf_app_api_v6 *api)
+{
+    uint32_t cell = scale_px(16);
+    int tw, x, y;
+    if(g_app.toast[0] == '\0') return;
+    tw = text_w(g_app.toast, 16) + 32;
+    x = (TH_W - tw) / 2;
+    if(g_app.screen == SC_LIST) y = TH_H - 110;
+    else y = TH_KEYBAR_Y - 64;
+    (void)api->fill_rounded_rect(x, y, tw, (int)cell + 20, 12, TH_C_KEY_ACT);
+    ui_text(api, x + 16, y + 10, g_app.toast, 16, QEAF_TEXT_WEIGHT_BOLD,
+            TH_C_FG, TH_C_KEY_ACT);
 }
 
 static void draw_edit(const qeaf_app_api_v6 *api)
@@ -566,13 +867,12 @@ static void draw_edit(const qeaf_app_api_v6 *api)
 
     (void)api->fill_rounded_rect(0, TH_APPBAR_Y, TH_W, TH_APPBAR_H, 0,
                                  TH_C_PANEL);
-    /* back to the project list */
     draw_back_icon(api, 16, TH_APPBAR_Y + 28, TH_C_FG, TH_C_KEY);
 
-    qeaf_md_text(api, 88, TH_APPBAR_Y + 18, "Code Editor", 24,
-                 QEAF_TEXT_WEIGHT_BOLD, TH_C_FG, TH_C_PANEL);
-    qeaf_md_text(api, 88, TH_APPBAR_Y + 64, sub, 16, QEAF_TEXT_WEIGHT_REGULAR,
-                 TH_C_DIM, TH_C_PANEL);
+    ui_text(api, 88, TH_APPBAR_Y + 14, "Code Editor", 24,
+            QEAF_TEXT_WEIGHT_BOLD, TH_C_FG, TH_C_PANEL);
+    ui_text_fit(api, 88, TH_APPBAR_Y + 64, sub, 16, QEAF_TEXT_WEIGHT_REGULAR,
+                TH_C_DIM, TH_C_PANEL, TH_W - 32 - 150 - 8 - 88);
 
     draw_pill(api, TH_W - 32 - 150, TH_APPBAR_Y + 30, 150, 52,
               lang_name(ed_lang(&g_app.ed)), 16, TH_C_ACCENT, TH_C_KEY_ACT);
@@ -581,53 +881,11 @@ static void draw_edit(const qeaf_app_api_v6 *api)
     draw_editor_text(api);
 
     (void)api->fill_rounded_rect(0, TH_KEYBAR_Y, TH_W, TH_KEYBAR_H, 0, TH_C_BG);
-    draw_keys(api, g_app.bar, g_app.bar_count);
-
-    (void)api->fill_rounded_rect(0, TH_KB_Y, TH_W, TH_KB_H, 0, TH_C_PANEL);
-    draw_keys(api, g_app.keys, g_app.key_count);
-}
-
-/* ---- run console ------------------------------------------------------ */
-
-static uint16_t row_colour(const char *row)
-{
-    if(strncmp(row, "run ", 4) == 0) return TH_C_ACCENT;
-    if(strncmp(row, "DEMO", 4) == 0) return TH_C_WARN;
-    if(strncmp(row, "brackets: balanced", 18) == 0) return TH_C_DIM;
-    if(strncmp(row, "strings: closed", 15) == 0) return TH_C_DIM;
-    if(strncmp(row, "brackets:", 9) == 0) return TH_C_KEYWORD;
-    if(strncmp(row, "strings:", 8) == 0) return TH_C_KEYWORD;
-    if(strncmp(row, "demo output skipped", 19) == 0) return TH_C_FAINT;
-    return TH_C_FG;
-}
-
-static void draw_console(const qeaf_app_api_v6 *api)
-{
-    int i, y;
-
-    (void)api->draw_elevation(16, TH_CON_Y, TH_W - 32, TH_CON_H, 24,
-                              QEAF_ELEVATION_HIGH);
-    (void)api->fill_rounded_rect(16, TH_CON_Y, TH_W - 32, TH_CON_H, 24,
-                                 TH_C_PANEL);
-
-    qeaf_md_text(api, 48, TH_CON_Y + 28, "RUN", 24, QEAF_TEXT_WEIGHT_BOLD,
-                 TH_C_ACCENT, TH_C_PANEL);
-    qeaf_md_text(api, 48 + 4 * 24 + 16, TH_CON_Y + 34, ed_name(&g_app.ed), 16,
-                 QEAF_TEXT_WEIGHT_REGULAR, TH_C_DIM, TH_C_PANEL);
-    qeaf_md_text(api, TH_W - 48 - 5 * 16, TH_CON_Y + 34, "CLOSE", 16,
-                 QEAF_TEXT_WEIGHT_BOLD, TH_C_ACCENT, TH_C_PANEL);
-
-    y = TH_CON_TEXT_Y;
-    for(i = 0; i < g_app.report.count; i++) {
-        qeaf_md_text(api, 48, y, g_app.report.rows[i], 16,
-                     QEAF_TEXT_WEIGHT_REGULAR, row_colour(g_app.report.rows[i]),
-                     TH_C_PANEL);
-        y += TH_CON_ROW_H;
-    }
-
-    qeaf_md_text(api, 48, TH_CON_Y + TH_CON_H - 40,
-                 "no interpreter on this runtime: checks only", 16,
-                 QEAF_TEXT_WEIGHT_REGULAR, TH_C_FAINT, TH_C_PANEL);
+    draw_toolbar(api);
+    ui_text_fit(api, TH_FIELD_X, TH_KEYBAR_Y + TH_KEYBAR_H + 20,
+                "Tap code for OS keyboard",
+                16, QEAF_TEXT_WEIGHT_REGULAR, TH_C_FAINT, TH_C_BG,
+                TH_W - 2 * TH_FIELD_X);
 }
 
 /* ---- render ----------------------------------------------------------- */
@@ -640,27 +898,278 @@ static void render(const qeaf_app_api_v6 *api)
 
     if(g_app.screen == SC_LIST) {
         draw_list(api);
+        draw_toast(api);
         return;
     }
     if(g_app.screen == SC_NEW) {
-        /* The name field and the keyboard share the layout, so the keyboard
-         * geometry is rebuilt here exactly as it is for the editor. */
-        g_app.key_count = kb_layout(g_app.layer, g_app.shift, g_app.keys,
-                                    QK_MAX_KEYS);
         draw_new(api);
-        (void)api->fill_rounded_rect(0, TH_KB_Y, TH_W, TH_KB_H, 0, TH_C_PANEL);
-        draw_keys(api, g_app.keys, g_app.key_count);
+        draw_selection_handles(api);
+        draw_context(api);
+        draw_toast(api);
         return;
     }
 
-    /* Rebuild the geometry every frame: it is pure arithmetic over 40 keys, and
-     * sharing one source with the hit test is what keeps a key from drawing in
-     * one place and responding in another. */
-    g_app.key_count = kb_layout(g_app.layer, g_app.shift, g_app.keys,
-                                QK_MAX_KEYS);
-    g_app.bar_count = kb_keybar_layout(g_app.bar, QK_BAR_KEYS);
+    g_app.bar_count = tb_layout(g_app.bar, TB_BAR_KEYS);
     draw_edit(api);
+    draw_selection_handles(api);
+    draw_context(api);
     if(g_app.console) draw_console(api);
+    draw_toast(api);
+}
+
+/* ---- clipboard, selection and context actions ------------------------- */
+
+static int name_char_ok(char c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+           (c >= '0' && c <= '9') || c == '-' || c == '_' || c == ' ';
+}
+
+static int app_copy_range(const char *text, int lo, int hi)
+{
+    int n = hi - lo;
+    if(n <= 0) return 0;
+    if(n > QEAF_CODE_LEN) n = QEAF_CODE_LEN;
+    memcpy(g_clip_buf, text + lo, (size_t)n);
+    g_clip_buf[n] = '\0';
+    return qeaf_clip_set_text(g_app.api, g_clip_buf) == 0;
+}
+
+static int app_clip_read(void)
+{
+    int kind = qeaf_clip_peek(g_app.api, QEAF_CLIP_TEXT, g_clip_buf,
+                              sizeof(g_clip_buf));
+    if(kind <= 0)
+        kind = qeaf_clip_peek(g_app.api, QEAF_CLIP_URI, g_clip_buf,
+                              sizeof(g_clip_buf));
+    if(kind <= 0)
+        kind = qeaf_clip_peek(g_app.api, 0, g_clip_buf, sizeof(g_clip_buf));
+    return kind > 0 && g_clip_buf[0] != '\0';
+}
+
+static void name_delete_range(int lo, int hi)
+{
+    int len = qeaf_strlen(g_app.new_name);
+    if(lo < 0) lo = 0;
+    if(hi > len) hi = len;
+    if(hi <= lo) return;
+    memmove(g_app.new_name + lo, g_app.new_name + hi,
+            (size_t)(len - hi + 1));
+    g_app.name_cur = lo;
+}
+
+static int name_insert_filtered(const char *s)
+{
+    char tmp[STORE_NAME_MAX];
+    int n = 0, i, len = qeaf_strlen(g_app.new_name), cur;
+    int lo, hi;
+
+    if(s == NULL) return 0;
+    if(name_sel_range(&lo, &hi)) {
+        name_delete_range(lo, hi);
+        len = qeaf_strlen(g_app.new_name);
+    }
+    cur = g_app.name_cur;
+    if(cur < 0) cur = 0;
+    if(cur > len) cur = len;
+    for(i = 0; s[i] != '\0' && n < NAME_LEN_MAX; i++) {
+        if(name_char_ok(s[i])) tmp[n++] = s[i];
+    }
+    tmp[n] = '\0';
+    if(n == 0) return 0;
+    if(len + n > NAME_LEN_MAX) n = NAME_LEN_MAX - len;
+    if(n <= 0) return 0;
+    memmove(g_app.new_name + cur + n, g_app.new_name + cur,
+            (size_t)(len - cur + 1));
+    memcpy(g_app.new_name + cur, tmp, (size_t)n);
+    g_app.name_cur = cur + n;
+    return n;
+}
+
+static void name_set_from_text(const char *s)
+{
+    char tmp[STORE_NAME_MAX];
+    int n = 0, i;
+    for(i = 0; s != NULL && s[i] != '\0' && n < NAME_LEN_MAX; i++) {
+        if(name_char_ok(s[i])) tmp[n++] = s[i];
+    }
+    tmp[n] = '\0';
+    qeaf_copy_trunc(g_app.new_name, tmp, STORE_NAME_MAX);
+    g_app.name_cur = n;
+    g_app.name_sel_a = -1;
+    g_app.name_sel_b = -1;
+    g_app.sel_field = SEL_NONE;
+    g_app.ctx_show = CTX_NONE;
+}
+
+static void clear_field_selection(void)
+{
+    if(g_app.sel_field == SEL_EDITOR) ed_clear_selection(&g_app.ed);
+    g_app.name_sel_a = -1;
+    g_app.name_sel_b = -1;
+    g_app.sel_field = SEL_NONE;
+    g_app.sel_drag = DRAG_NONE;
+    g_app.ctx_show = CTX_NONE;
+}
+
+static void ctx_act(int action)
+{
+    int field = g_app.sel_field;
+    int lo, hi, has;
+
+    if(field == SEL_EDITOR) {
+        const char *text = qeaf_buffer_text(&g_app.ed.buf);
+        has = editor_sel_range(&lo, &hi);
+        if(action == 0) { /* CUT */
+            if(has && app_copy_range(text, lo, hi)) {
+                (void)ed_delete_selection(&g_app.ed);
+                toast_set("Cut");
+                clear_field_selection();
+            } else if(has) {
+                toast_set("Clipboard unavailable");
+            } else {
+                toast_set("Nothing selected");
+            }
+        } else if(action == 1) { /* COPY */
+            if(has && app_copy_range(text, lo, hi)) {
+                toast_set("Copied");
+                clear_field_selection();
+            } else if(has) {
+                toast_set("Clipboard unavailable");
+            } else {
+                toast_set("Nothing selected");
+            }
+        } else if(action == 2) { /* PASTE */
+            if(app_clip_read()) {
+                (void)ed_insert_text(&g_app.ed, g_clip_buf);
+                toast_set("Pasted");
+                clear_field_selection();
+            } else {
+                toast_set("Clipboard empty");
+            }
+        } else if(action == 3) { /* SELECT ALL */
+            int len = qeaf_buffer_len(&g_app.ed.buf);
+            if(len > 0) {
+                ed_set_selection(&g_app.ed, 0, len);
+                g_app.sel_field = SEL_EDITOR;
+                g_app.ctx_show = CTX_EDITOR;
+                g_app.ctx_x = TH_W / 2;
+                g_app.ctx_y = TH_EDIT_Y + 180;
+                toast_set("Selected all");
+            } else {
+                toast_set("Nothing to select");
+            }
+        }
+        return;
+    }
+
+    if(field == SEL_NAME) {
+        has = name_sel_range(&lo, &hi);
+        if(action == 0) { /* CUT */
+            if(has && app_copy_range(g_app.new_name, lo, hi)) {
+                name_delete_range(lo, hi);
+                toast_set("Cut");
+                clear_field_selection();
+            } else if(has) {
+                toast_set("Clipboard unavailable");
+            } else {
+                toast_set("Nothing selected");
+            }
+        } else if(action == 1) { /* COPY */
+            if(has && app_copy_range(g_app.new_name, lo, hi)) {
+                toast_set("Copied");
+                clear_field_selection();
+            } else if(has) {
+                toast_set("Clipboard unavailable");
+            } else {
+                toast_set("Nothing selected");
+            }
+        } else if(action == 2) { /* PASTE */
+            if(app_clip_read()) {
+                if(name_insert_filtered(g_clip_buf))
+                    toast_set("Pasted");
+                else
+                    toast_set("No valid name text");
+                clear_field_selection();
+            } else {
+                toast_set("Clipboard empty");
+            }
+        } else if(action == 3) { /* SELECT ALL */
+            int len = qeaf_strlen(g_app.new_name);
+            if(len > 0) {
+                g_app.name_sel_a = 0;
+                g_app.name_sel_b = len;
+                g_app.name_cur = len;
+                g_app.sel_field = SEL_NAME;
+                g_app.ctx_show = CTX_NAME;
+                g_app.ctx_x = TH_FIELD_X + TH_FIELD_W / 2;
+                g_app.ctx_y = TH_FIELD_Y;
+                toast_set("Selected all");
+            } else {
+                toast_set("Nothing to select");
+            }
+        }
+        return;
+    }
+}
+
+/* ---- system IME (OS keyboard) ----------------------------------------- */
+
+static void ime_blur(void)
+{
+    if(g_app.ime_open) {
+        qeaf_ime_cancel(g_app.api);
+        g_app.ime_open = 0;
+    }
+    g_app.ime_target = TARGET_NONE;
+}
+
+static int ime_begin(int target)
+{
+    const char *initial = "";
+    int id;
+
+    if(g_app.ime_open) {
+        if(g_app.ime_target == target) return 1;
+        ime_blur();
+    }
+    if(target == TARGET_NAME) initial = g_app.new_name;
+    id = qeaf_ime_request(g_app.api, QEAF_IME_TEXT, initial);
+    if(id <= 0) {
+        toast_set("System keyboard unavailable");
+        return 0;
+    }
+    g_app.ime_open = 1;
+    g_app.ime_target = target;
+    return 1;
+}
+
+/* Returns 1 when the request completed/cancelled and a redraw is needed. */
+static int ime_poll_once(void)
+{
+    char out[160];
+    int r, target;
+
+    if(!g_app.ime_open) return 0;
+    out[0] = '\0';
+    r = qeaf_ime_poll(g_app.api, out, sizeof(out));
+    if(r == 0) return 0;
+    target = g_app.ime_target;
+    g_app.ime_open = 0;
+    g_app.ime_target = TARGET_NONE;
+    if(r == 1) {
+        if(target == TARGET_NAME) {
+            name_set_from_text(out);
+        } else if(target == TARGET_EDITOR) {
+            if(out[0] != '\0') {
+                (void)ed_insert_text(&g_app.ed, out);
+                toast_set("Inserted");
+            }
+            clear_field_selection();
+        }
+    }
+    g_app.dirty = 1;
+    return 1;
 }
 
 /* ---- project actions -------------------------------------------------- */
@@ -676,6 +1185,8 @@ static void save_current(void)
 
 static void open_project(const char *name)
 {
+    ime_blur();
+    clear_field_selection();
     if(store_load(&g_app.store, name, &g_app.ed) != 0) {
         qeaf_copy_trunc(g_app.error, "could not open", (int)sizeof(g_app.error));
         return;
@@ -684,12 +1195,12 @@ static void open_project(const char *name)
     qeaf_copy_trunc(g_app.open_name, name, STORE_NAME_MAX);
     g_app.screen = SC_EDIT;
     g_app.console = 0;
-    g_app.layer = 0;
-    g_app.shift = 0;
 }
 
 static void back_to_list(void)
 {
+    ime_blur();
+    clear_field_selection();
     save_current();
     g_app.console = 0;
     g_app.screen = SC_LIST;
@@ -701,6 +1212,7 @@ static void create_project(void)
 {
     char name[STORE_NAME_MAX];
 
+    ime_blur();
     if(g_app.new_name[0] != '\0') {
         if(!store_name_valid(g_app.new_name)) {
             qeaf_copy_trunc(g_app.error, "name: letters, digits, - _",
@@ -713,6 +1225,7 @@ static void create_project(void)
     }
 
     ed_single(&g_app.ed, g_app.new_lang);
+    ed_set_layout(&g_app.ed, (int)scale_px(16), (int)scale_px(16) * 4);
     if(store_save(&g_app.store, name, &g_app.ed) != 0) {
         qeaf_copy_trunc(g_app.error,
                         g_app.store.disk ? "could not write" : "RAM slots full",
@@ -720,6 +1233,10 @@ static void create_project(void)
         return;
     }
     g_app.new_name[0] = '\0';
+    g_app.name_cur = 0;
+    g_app.name_sel_a = -1;
+    g_app.name_sel_b = -1;
+    clear_field_selection();
     qeaf_copy_trunc(g_app.open_name, name, STORE_NAME_MAX);
     g_app.screen = SC_EDIT;
     g_app.console = 0;
@@ -736,67 +1253,169 @@ static void delete_project(int index)
 
 static void run_check(void)
 {
+    ime_blur();
+    clear_field_selection();
     check_run(&g_app.ed, &g_app.report);
     g_app.console = 1;
 }
 
 /* ---- input ------------------------------------------------------------ */
 
+static int in_editor(int x, int y)
+{
+    (void)x;
+    return y >= TH_EDIT_Y && y < TH_EDIT_Y + TH_EDIT_H;
+}
+
+static int in_name_field(int x, int y)
+{
+    return x >= TH_FIELD_X && x < TH_FIELD_X + TH_FIELD_W &&
+           y >= TH_FIELD_Y && y < TH_FIELD_Y + TH_FIELD_H;
+}
+
+static int in_toolbar_area(int y)
+{
+    return y >= TH_KEYBAR_Y && y < TH_KEYBAR_Y + TH_KEYBAR_H;
+}
+
 static void name_type(char c)
 {
     int n = qeaf_strlen(g_app.new_name);
-    int ok;
-
-    if(n >= STORE_NAME_MAX - 2) return;
-    ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-         (c >= '0' && c <= '9') || c == '-' || c == '_' || c == ' ';
-    if(!ok) return;
+    if(!name_char_ok(c) || n >= NAME_LEN_MAX) return;
     g_app.new_name[n] = c;
     g_app.new_name[n + 1] = '\0';
+    g_app.name_cur = n + 1;
 }
 
 static void name_backspace(void)
 {
     int n = qeaf_strlen(g_app.new_name);
-    if(n > 0) g_app.new_name[n - 1] = '\0';
+    if(n > 0) {
+        g_app.new_name[n - 1] = '\0';
+        g_app.name_cur = n - 1;
+    }
 }
 
-static void apply_key(const qeaf_key_t *key)
+static void name_tap(int x)
 {
-    switch(key->kind) {
-    case QK_CHAR: {
-        char c = key->ch;
-        if(g_app.shift && c >= 'a' && c <= 'z') c = (char)(c - 32);
-        if(g_app.screen == SC_NEW) name_type(c);
-        else ed_insert(&g_app.ed, c);
-        if(g_app.shift) g_app.shift = 0;
-        break;
+    uint32_t cell = scale_px(24);
+    int col = (x - (TH_FIELD_X + 24)) / (int)cell;
+    int len = qeaf_strlen(g_app.new_name);
+    if(col < 0) col = 0;
+    if(col > len) col = len;
+    g_app.name_cur = col;
+    clear_field_selection();
+}
+
+static void editor_drag_to(int which, int x, int y)
+{
+    qeaf_editor_t *ed = &g_app.ed;
+    int lo, hi, off;
+
+    if(!qeaf_buffer_has_sel(&ed->buf)) return;
+    qeaf_buffer_sel_range(&ed->buf, &lo, &hi);
+    off = ed_offset_at(ed, x, y);
+    if(which == DRAG_LO) {
+        lo = off;
+        if(lo > hi) {
+            int t = lo;
+            lo = hi;
+            hi = t;
+            g_app.sel_drag = DRAG_HI;
+        }
+    } else {
+        hi = off;
+        if(hi < lo) {
+            int t = hi;
+            hi = lo;
+            lo = t;
+            g_app.sel_drag = DRAG_LO;
+        }
     }
-    case QK_SPACE:
-        if(g_app.screen == SC_NEW) name_type(' ');
-        else ed_insert(&g_app.ed, ' ');
-        break;
-    case QK_BACK:
-        if(g_app.screen == SC_NEW) name_backspace();
-        else ed_backspace(&g_app.ed);
-        break;
-    case QK_ENTER:
-        if(g_app.screen == SC_NEW) create_project();
-        else ed_enter(&g_app.ed);
-        break;
-    case QK_TAB: ed_tab(&g_app.ed); break;
-    case QK_UNDO: ed_undo(&g_app.ed); break;
-    case QK_RUN: run_check(); break;
-    case QK_LEFT: ed_move_h(&g_app.ed, -1); break;
-    case QK_RIGHT: ed_move_h(&g_app.ed, 1); break;
-    case QK_UP: ed_move_v(&g_app.ed, -1); break;
-    case QK_DOWN: ed_move_v(&g_app.ed, 1); break;
-    case QK_SHIFT: g_app.shift = !g_app.shift; break;
-    case QK_LAYER:
-        g_app.layer = g_app.layer ? 0 : 1;
-        g_app.shift = 0;
-        break;
+    ed_set_selection(ed, lo, hi);
+}
+
+static void name_drag_to(int which, int x)
+{
+    uint32_t cell = scale_px(24);
+    int len = qeaf_strlen(g_app.new_name);
+    int col = (x - (TH_FIELD_X + 24)) / (int)cell;
+    int lo, hi;
+
+    if(col < 0) col = 0;
+    if(col > len) col = len;
+    if(!name_sel_range(&lo, &hi)) return;
+    if(which == DRAG_LO) {
+        lo = col;
+        if(lo > hi) {
+            int t = lo;
+            lo = hi;
+            hi = t;
+            g_app.sel_drag = DRAG_HI;
+        }
+    } else {
+        hi = col;
+        if(hi < lo) {
+            int t = hi;
+            hi = lo;
+            lo = t;
+            g_app.sel_drag = DRAG_LO;
+        }
+    }
+    g_app.name_sel_a = lo;
+    g_app.name_sel_b = hi;
+    g_app.sel_field = SEL_NAME;
+    g_app.name_cur = hi;
+}
+
+static void apply_key(const qeaf_tb_key_t *key)
+{
+    qeaf_editor_t *ed = &g_app.ed;
+    ime_blur();
+    clear_field_selection();
+    switch(key->kind) {
+    case TB_TAB: ed_tab(ed); break;
+    case TB_LEFT: ed_move_h(ed, -1); break;
+    case TB_RIGHT: ed_move_h(ed, 1); break;
+    case TB_UP: ed_move_v(ed, -1); break;
+    case TB_DOWN: ed_move_v(ed, 1); break;
+    case TB_UNDO: ed_undo(ed); break;
+    case TB_DEL: ed_backspace(ed); break;
+    case TB_ENTER: ed_enter(ed); break;
+    case TB_RUN: run_check(); break;
     default: break;
+    }
+}
+
+static void long_press_fire(void)
+{
+    if(g_app.screen == SC_EDIT && in_editor(g_app.down_x, g_app.down_y) &&
+       !g_app.console) {
+        int off;
+        ime_blur();
+        off = ed_offset_at(&g_app.ed, g_app.down_x, g_app.down_y);
+        (void)ed_select_word(&g_app.ed, off);
+        g_app.sel_field = SEL_EDITOR;
+        g_app.ctx_show = CTX_EDITOR;
+        g_app.ctx_x = g_app.down_x;
+        g_app.ctx_y = g_app.down_y;
+        g_app.long_fired = 1;
+        g_app.press_pending = 0;
+        g_app.dirty = 1;
+    } else if(g_app.screen == SC_NEW &&
+              in_name_field(g_app.down_x, g_app.down_y)) {
+        int len = qeaf_strlen(g_app.new_name);
+        ime_blur();
+        g_app.name_sel_a = 0;
+        g_app.name_sel_b = len;
+        g_app.name_cur = len;
+        g_app.sel_field = SEL_NAME;
+        g_app.ctx_show = CTX_NAME;
+        g_app.ctx_x = g_app.down_x;
+        g_app.ctx_y = g_app.down_y;
+        g_app.long_fired = 1;
+        g_app.press_pending = 0;
+        g_app.dirty = 1;
     }
 }
 
@@ -812,19 +1431,47 @@ static void hw_key(uint32_t code, uint32_t pressed)
     }
     if(!pressed) return;
 
+    if(code == QK_KEY_BACK || code == QK_KEY_ESC) {
+        if(g_app.console) {
+            g_app.console = 0;
+        } else if(g_app.ctx_show || g_app.sel_field != SEL_NONE) {
+            clear_field_selection();
+        } else if(g_app.ime_open) {
+            ime_blur();
+        } else if(g_app.screen == SC_EDIT) {
+            back_to_list();
+        } else if(g_app.screen == SC_NEW) {
+            g_app.screen = SC_LIST;
+            g_app.error[0] = '\0';
+        }
+        return;
+    }
+
+    if(g_app.ime_open) ime_blur();
+
     c = qk_hw_char(code, g_app.shift);
     if(c != 0) {
-        if(g_app.screen == SC_NEW) name_type(c);
-        else if(g_app.screen == SC_EDIT) ed_insert(&g_app.ed, c);
+        if(g_app.screen == SC_NEW) {
+            clear_field_selection();
+            name_type(c);
+        } else if(g_app.screen == SC_EDIT) {
+            clear_field_selection();
+            ed_insert(&g_app.ed, c);
+        }
         if(g_app.shift) g_app.shift = 0;
         return;
     }
 
     if(g_app.screen != SC_EDIT) {
         if(code == QK_KEY_ENTER && g_app.screen == SC_NEW) create_project();
+        else if(code == QK_KEY_BACKSPACE && g_app.screen == SC_NEW) {
+            clear_field_selection();
+            name_backspace();
+        }
         return;
     }
 
+    clear_field_selection();
     switch(code) {
     case QK_KEY_ENTER: ed_enter(&g_app.ed); break;
     case QK_KEY_BACKSPACE: ed_backspace(&g_app.ed); break;
@@ -849,9 +1496,10 @@ static void list_press(int x, int y)
        x >= TH_CARD_X && x < TH_CARD_X + TH_CARD_W) {
         g_app.screen = SC_NEW;
         g_app.new_name[0] = '\0';
+        g_app.name_cur = 0;
+        g_app.name_sel_a = -1;
+        g_app.name_sel_b = -1;
         g_app.new_lang = QEAF_LANG_PY;
-        g_app.layer = 0;
-        g_app.shift = 0;
         g_app.confirm_del = -1;
         return;
     }
@@ -877,9 +1525,11 @@ static void list_press(int x, int y)
 
 static void new_press(int x, int y)
 {
-    int i, k;
+    int i;
 
     if(y >= TH_APPBAR_Y && y < TH_APPBAR_Y + TH_APPBAR_H && x >= 16 && x < 72) {
+        ime_blur();
+        clear_field_selection();
         g_app.screen = SC_LIST;
         g_app.error[0] = '\0';
         return;
@@ -899,11 +1549,6 @@ static void new_press(int x, int y)
         create_project();
         return;
     }
-
-    if(y >= TH_KB_Y) {
-        k = kb_hit(x, y, g_app.keys, g_app.key_count);
-        if(k >= 0) apply_key(&g_app.keys[k]);
-    }
 }
 
 static void edit_press(int x, int y)
@@ -915,8 +1560,9 @@ static void edit_press(int x, int y)
             back_to_list();
             return;
         }
-        /* language pill: cycles the tab, so it is not a dead end */
         if(x >= TH_W - 32 - 150 && x < TH_W - 32) {
+            ime_blur();
+            clear_field_selection();
             ed_select(&g_app.ed, (g_app.ed.active + 1) % g_app.ed.count);
             return;
         }
@@ -927,6 +1573,8 @@ static void edit_press(int x, int y)
         for(i = 0; i < g_app.ed.count; i++) {
             int tx = tab_x(&g_app.ed, i);
             if(x >= tx && x < tx + w) {
+                ime_blur();
+                clear_field_selection();
                 ed_select(&g_app.ed, i);
                 return;
             }
@@ -934,24 +1582,15 @@ static void edit_press(int x, int y)
         return;
     }
 
-    if(y >= TH_KEYBAR_Y && y < TH_KEYBAR_Y + TH_KEYBAR_H) {
-        k = kb_hit(x, y, g_app.bar, g_app.bar_count);
+    if(in_toolbar_area(y)) {
+        k = tb_hit(x, y, g_app.bar, g_app.bar_count);
         if(k >= 0) apply_key(&g_app.bar[k]);
         return;
-    }
-
-    if(y >= TH_KB_Y) {
-        k = kb_hit(x, y, g_app.keys, g_app.key_count);
-        if(k >= 0) apply_key(&g_app.keys[k]);
     }
 }
 
 static void on_press(int x, int y)
 {
-    g_app.error[0] = '\0';
-
-    /* The console is modal in the simplest possible way: any tap dismisses it.
-     * A dismiss region that missed would trap the user behind a sheet. */
     if(g_app.console) {
         g_app.console = 0;
         return;
@@ -964,43 +1603,159 @@ static void on_press(int x, int y)
     }
 }
 
-static int in_editor(int y)
-{
-    return y >= TH_EDIT_Y && y < TH_EDIT_Y + TH_EDIT_H;
-}
-
 static void on_touch(const qeaf_input_event_t *event)
 {
+    int x = event->x, y = event->y;
+
     if(event->pressed) {
         if(g_app.touching) {
-            /* Repeated press events are moves. Past a small threshold the
-             * gesture is a scroll, not a caret placement, so a drag never
-             * moves the cursor by accident. */
-            int dy = event->y - g_app.last_y;
-            if(g_app.screen != SC_EDIT || g_app.console) return;
-            if(!g_app.dragging && (dy > 16 || dy < -16)) g_app.dragging = 1;
-            if(g_app.dragging && dy != 0) {
-                int lines = dy / TH_LINE_H;
+            /* Pointer move while held. */
+            if(g_app.sel_drag != DRAG_NONE) {
+                if(g_app.sel_field == SEL_EDITOR)
+                    editor_drag_to(g_app.sel_drag, x, y);
+                else if(g_app.sel_field == SEL_NAME)
+                    name_drag_to(g_app.sel_drag, x);
+                return;
+            }
+            if(g_app.long_fired && g_app.sel_field == SEL_EDITOR) {
+                int lo, hi;
+                if(editor_sel_range(&lo, &hi)) {
+                    ed_set_selection(&g_app.ed, lo,
+                                     ed_offset_at(&g_app.ed, x, y));
+                }
+                return;
+            }
+            if(g_app.long_fired && g_app.sel_field == SEL_NAME) {
+                uint32_t cell = scale_px(24);
+                int len = qeaf_strlen(g_app.new_name);
+                int col = (x - (TH_FIELD_X + 24)) / (int)cell;
+                if(col < 0) col = 0;
+                if(col > len) col = len;
+                g_app.name_sel_b = col;
+                if(g_app.name_sel_b < g_app.name_sel_a) {
+                    int t = g_app.name_sel_a;
+                    g_app.name_sel_a = g_app.name_sel_b;
+                    g_app.name_sel_b = t;
+                }
+                g_app.name_cur = g_app.name_sel_b;
+                return;
+            }
+            if(!g_app.moved) {
+                int dx = x - g_app.down_x;
+                int dy = y - g_app.down_y;
+                if(dx < 0) dx = -dx;
+                if(dy < 0) dy = -dy;
+                if(dx > 16 || dy > 16) {
+                    g_app.moved = 1;
+                    g_app.press_pending = 0;
+                    if(g_app.screen == SC_EDIT &&
+                       in_editor(g_app.down_x, g_app.down_y))
+                        g_app.dragging = 1;
+                    g_app.last_y = y;
+                }
+            }
+            if(g_app.dragging && g_app.screen == SC_EDIT) {
+                int dy = y - g_app.last_y;
+                int lines = dy / g_app.ed.line_h;
                 if(lines != 0) {
                     ed_scroll(&g_app.ed, -lines);
-                    g_app.last_y += lines * TH_LINE_H;
+                    g_app.last_y += lines * g_app.ed.line_h;
                 }
             }
             return;
         }
+
         g_app.touching = 1;
+        g_app.press_pending = 0;
+        g_app.moved = 0;
         g_app.dragging = 0;
-        g_app.last_y = event->y;
-        on_press(event->x, event->y);
+        g_app.long_fired = 0;
+        g_app.down_x = x;
+        g_app.down_y = y;
+        g_app.last_x = x;
+        g_app.last_y = y;
+        g_app.now_ms = app_now_ms();
+        g_app.down_ms = g_app.now_ms;
+        g_app.sel_drag = DRAG_NONE;
+
+        /* Context menu owns the tap when it is open. */
+        if(g_app.ctx_show) {
+            int b = ctx_hit(x, y);
+            if(b >= 0) ctx_act(b);
+            else clear_field_selection();
+            return;
+        }
+
+        /* Selection handles are dragged, not tapped through. */
+        if(g_app.sel_field != SEL_NONE) {
+            int hx, hy;
+            if(handle_pos(DRAG_LO, &hx, &hy)) {
+                int dx = x - hx, dy = y - hy;
+                if(dx * dx + dy * dy <= HANDLE_HIT_R * HANDLE_HIT_R) {
+                    g_app.sel_drag = DRAG_LO;
+                    g_app.ctx_show = CTX_NONE;
+                    return;
+                }
+            }
+            if(handle_pos(DRAG_HI, &hx, &hy)) {
+                int dx = x - hx, dy = y - hy;
+                if(dx * dx + dy * dy <= HANDLE_HIT_R * HANDLE_HIT_R) {
+                    g_app.sel_drag = DRAG_HI;
+                    g_app.ctx_show = CTX_NONE;
+                    return;
+                }
+            }
+            clear_field_selection();
+        }
+
+        if(g_app.console) {
+            g_app.console = 0;
+            return;
+        }
+
+        if(g_app.screen == SC_EDIT && in_editor(x, y)) {
+            g_app.press_pending = 1;
+            return;
+        }
+        if(g_app.screen == SC_NEW && in_name_field(x, y)) {
+            g_app.press_pending = 1;
+            return;
+        }
+        on_press(x, y);
         return;
     }
 
     if(!g_app.touching) return;
     g_app.touching = 0;
-    if(!g_app.dragging && g_app.screen == SC_EDIT && !g_app.console &&
-       in_editor(event->y))
-        ed_tap(&g_app.ed, event->x, event->y);
-    g_app.dragging = 0;
+
+    if(g_app.sel_drag != DRAG_NONE) {
+        g_app.sel_drag = DRAG_NONE;
+        g_app.ctx_show = CTX_NONE;
+        return;
+    }
+    if(g_app.long_fired) {
+        g_app.long_fired = 0;
+        g_app.press_pending = 0;
+        return;
+    }
+    if(g_app.moved || g_app.dragging) {
+        g_app.moved = 0;
+        g_app.dragging = 0;
+        g_app.press_pending = 0;
+        return;
+    }
+    if(g_app.press_pending) {
+        g_app.press_pending = 0;
+        if(g_app.screen == SC_EDIT && in_editor(g_app.down_x, g_app.down_y)) {
+            clear_field_selection();
+            ed_tap(&g_app.ed, x, y);
+            (void)ime_begin(TARGET_EDITOR);
+        } else if(g_app.screen == SC_NEW &&
+                  in_name_field(g_app.down_x, g_app.down_y)) {
+            name_tap(x);
+            (void)ime_begin(TARGET_NAME);
+        }
+    }
 }
 
 /* ---- lifecycle -------------------------------------------------------- */
@@ -1008,15 +1763,14 @@ static void on_touch(const qeaf_input_event_t *event)
 static void seed_if_empty(void)
 {
     if(g_app.store.count > 0) return;
-    /* First launch: keep the five-language demo reachable instead of opening
-     * on an empty list. It is an ordinary project from then on. */
     ed_init(&g_app.ed);
+    ed_set_layout(&g_app.ed, (int)scale_px(16), (int)scale_px(16) * 4);
     (void)store_save(&g_app.store, "demo", &g_app.ed);
 }
 
 void *create(const qeaf_app_api_v6 *api)
 {
-    if(api == NULL || api->abi_version < VQEAF_APP_API_V6_VERSION) return NULL;
+    if(api == NULL || qeaf_api_v8(api) == NULL) return NULL;
     if(api->draw_text_ex == NULL || api->fill_rounded_rect == NULL ||
        api->measure_text == NULL)
         return NULL;
@@ -1026,13 +1780,18 @@ void *create(const qeaf_app_api_v6 *api)
     g_app.screen = SC_LIST;
     g_app.confirm_del = -1;
     g_app.new_lang = QEAF_LANG_PY;
+    g_app.name_sel_a = -1;
+    g_app.name_sel_b = -1;
+    g_app.font_pct = qeaf_font_scale_percent(api);
 
     ed_init(&g_app.ed);
+    ed_set_layout(&g_app.ed, (int)scale_px(16), (int)scale_px(16) * 4);
+    g_app.bar_count = tb_layout(g_app.bar, TB_BAR_KEYS);
     (void)store_init(&g_app.store, api);
     seed_if_empty();
 
-    api->log_utf8(g_app.store.disk ? "CodeEditor: storage DISK"
-                                   : "CodeEditor: storage RAM (no ABI v7)");
+    api->log_utf8(g_app.store.disk ? "CodeEditor ABI v8: storage DISK"
+                                   : "CodeEditor ABI v8: storage RAM");
     return &g_app;
 }
 
@@ -1041,7 +1800,8 @@ int start(void *handle)
     (void)handle;
     if(g_app.api == NULL) return -1;
     g_app.started = 1;
-    g_app.api->log_utf8("CodeEditor QEAPP v6: start");
+    g_app.now_ms = app_now_ms();
+    g_app.api->log_utf8("CodeEditor QEAPP v8: start");
     render(g_app.api);
     return 0;
 }
@@ -1050,10 +1810,9 @@ int pause(void *handle)
 {
     (void)handle;
     if(g_app.api == NULL) return -1;
-    /* Save on the way out: the runtime can pause an app without warning and
-     * losing the buffer would be silent. */
+    ime_blur();
     save_current();
-    g_app.api->log_utf8("CodeEditor QEAPP v6: pause");
+    g_app.api->log_utf8("CodeEditor QEAPP v8: pause");
     return 0;
 }
 
@@ -1068,6 +1827,7 @@ int resume(void *handle)
 int stop(void *handle)
 {
     (void)handle;
+    ime_blur();
     save_current();
     g_app.started = 0;
     return 0;
@@ -1076,9 +1836,36 @@ int stop(void *handle)
 void destroy(void *handle)
 {
     (void)handle;
+    ime_blur();
     save_current();
     g_app.started = 0;
     g_app.api = NULL;
+}
+
+int on_tick(void *handle, uint64_t now_ms, uint32_t dt_ms)
+{
+    int changed = 0;
+    (void)handle;
+    (void)dt_ms;
+    if(g_app.api == NULL) return 0;
+    g_app.now_ms = now_ms;
+    if(g_app.press_pending && g_app.touching && !g_app.long_fired &&
+       !g_app.moved && g_app.sel_drag == DRAG_NONE &&
+       now_ms >= g_app.down_ms &&
+       now_ms - g_app.down_ms >= LONG_PRESS_MS) {
+        long_press_fire();
+        changed = 1;
+    }
+    if(ime_poll_once()) changed = 1;
+    if(g_app.toast[0] != '\0' && now_ms >= g_app.toast_until) {
+        g_app.toast[0] = '\0';
+        changed = 1;
+    }
+    if(changed || g_app.dirty) {
+        g_app.dirty = 0;
+        render(g_app.api);
+    }
+    return 0;
 }
 
 void on_input(void *handle, const qeaf_input_event_t *event)

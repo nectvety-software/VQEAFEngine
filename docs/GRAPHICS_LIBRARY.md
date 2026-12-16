@@ -46,9 +46,10 @@ không có GPU/shader API trong ABI v6.
 - billboard + depth sort + iso helpers;
 - `qeaf_g3_particles_*`, flash, camera shake.
 
-SFX trong cả hai thư viện là **visual effect**. ABI v6/v7 không có entry âm
+SFX trong cả hai thư viện là **visual effect**. ABI v6–v8 không có entry âm
 thanh; audio thật cần một ABI sau này và mixer trong OS. ABI v7 thêm timer
-(`now_ms`/`on_tick`) và app-private storage, không thêm audio.
+(`now_ms`/`on_tick`) và app-private storage; ABI v8 thêm clipboard/bàn phím/cỡ
+chữ, không thêm audio.
 
 ## Sample
 

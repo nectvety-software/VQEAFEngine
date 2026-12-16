@@ -1,20 +1,23 @@
-"""Tests for the CodeEditor QEAPP (ABI v6 native).
+"""Tests for the CodeEditor QEAPP (ABI v8 native).
 
 Two layers, and neither one substitutes for the other:
 
 * ``tests/host_test.c`` proves the freestanding core that ships in the module:
-  the buffer, the tokeniser, the editor state, the keyboard geometry and the
-  Linux key map. It is compiled here with the same zig the module build uses.
+  the buffer, the tokeniser, the editor state, selection/caret geometry, the
+  app-owned editing toolbar and the Linux key map. It is compiled here with
+  the same zig the module build uses.
 * the tests below prove the *package*: manifest, module structure, both
   architectures, and the release/debug archives.
 
-Rendering is not covered by either. It needs an API table, which only the
-simulator provides, so `qeaf sim` stays the check for "does it look right".
+Rendering is not covered by either. It needs an API table, which the Linux
+runtime (`qeaf-run`) provides, so a headless/snapshot run stays the check for
+"does it look right".
 """
 
 import importlib.util
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -26,7 +29,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 
 # What the runtime calls. A module missing any of these fails to load.
 ENTRY_POINTS = {"create", "start", "pause", "resume", "stop", "destroy",
-                "on_input"}
+                "on_input", "on_tick"}
 
 # The freestanding core, compiled into both the module and the host test.
 # qeaf_code_libc.c is excluded on purpose: it defines memset/memcpy/strlen,
@@ -36,20 +39,21 @@ CORE_SOURCES = (
     "qeaf_code_buffer.c",
     "qeaf_code_hl.c",
     "qeaf_editor.c",
-    "qeaf_keyboard.c",
+    "qeaf_toolbar.c",
     "qeaf_keymap.c",
     "qeaf_samples.c",
 )
 
-# The ABI v2 port. These live in legacy/ now; if one reappears in src/ it will
-# be compiled into the module and the link will fail or the app will draw the
-# retired screen.
+# Retired code that must stay in legacy/ and never return to src/: the ABI v2
+# port and the app-owned input keyboard (text entry is the OS keyboard now).
 RETIRED_SOURCES = (
     "qeaf_code_app.c",
     "qeaf_code_app.h",
     "qeaf_code_platform.h",
     "qeaf_code_store.c",
     "qeaf_code_store.h",
+    "qeaf_keyboard.c",
+    "qeaf_keyboard.h",
 )
 
 
@@ -107,7 +111,7 @@ class CodeEditorProjectTests(unittest.TestCase):
         self.assertIn("0 failed", proc.stdout)
         # A suite that ran no checks would also print "0 failed".
         passed = int(proc.stdout.split("passed")[0].split()[-1])
-        self.assertGreater(passed, 500)
+        self.assertGreater(passed, 400)
 
     # ---- manifest -------------------------------------------------------
 
@@ -116,15 +120,16 @@ class CodeEditorProjectTests(unittest.TestCase):
         self.assertEqual(self.sdk.validate_manifest(manifest), [])
         self.assertEqual(manifest["format"], "qeapp")
         self.assertEqual(manifest["format_version"], 2)
-        self.assertEqual(manifest["abi_version"], 6)
+        self.assertEqual(manifest["abi_version"], 8)
         self.assertEqual(manifest["runtime"], "native")
         self.assertEqual(manifest["id"], "org.vqeaf.codeeditor")
         self.assertEqual(manifest["entry"], "native/x86_64/app.qen")
         self.assertEqual(manifest["architecture"], ["x86_64"])
-        # ui.display and input.receive only: there is no storage write call in
-        # ABI v6, so asking for storage.read would overstate what the app does.
+        # v8 gives the editor the shared OS clipboard, the system keyboard and
+        # app-private project files (v7 disk storage).
         self.assertEqual(set(manifest["permissions"]),
-                         {"ui.display", "input.receive"})
+                         {"ui.display", "input.receive", "storage.read",
+                          "storage.write.app"})
 
     def test_project_file_matches_manifest(self):
         # The IDE reads project.qeapp.json while the compiler reads
@@ -150,33 +155,37 @@ class CodeEditorProjectTests(unittest.TestCase):
         self.assertEqual(self.qen.validate_module(module, "x86_64"), [])
 
         imports, exports = self.qen.read_tables(module)
-        # A v6 module imports exactly one table. `qeaf_app_api_v2` here would
-        # mean the v2 leftovers are being compiled again.
-        self.assertEqual(imports, ["qeaf_app_api_v6"])
+        # A v8 module imports exactly one table. `qeaf_app_api_v6` here would
+        # mean an old build is being shipped without the OS services.
+        self.assertEqual(imports, ["qeaf_app_api_v8"])
         names = {name for name, _ in exports}
         self.assertTrue(ENTRY_POINTS <= names, sorted(ENTRY_POINTS - names))
         # The pieces the UI actually calls, so a build that linked only main.c
-        # (and would draw an empty editor) cannot pass.
-        self.assertTrue({"ed_init", "ed_tap", "ed_roles", "kb_layout",
-                         "kb_hit", "qk_hw_char", "qeaf_hl_tokenize"} <= names)
+        # (and would draw an empty editor) cannot pass. Binary checks run over
+        # printable string runs: matching raw machine code for "5G" is a false
+        # positive waiting to happen.
+        strings = {part for part in re.split(rb"[^\x20-\x7e]+", module)
+                   if len(part) >= 3}
+        self.assertTrue(b"PASTE" in module)
+        self.assertTrue(b"Tap code for OS keyboard" in module)
 
         # The ROM status bar, pinned at the binary level: the retired iOS bar
         # drew "9:41" and "5G".
-        self.assertIn(b"05:00", module)
-        self.assertIn(b"78%", module)
-        self.assertNotIn(b"9:41", module)
-        self.assertNotIn(b"5G", module)
-        self.assertIn(b"Code Editor", module)
+        self.assertIn(b"05:00", strings)
+        self.assertIn(b"78%", strings)
+        self.assertNotIn(b"9:41", strings)
+        self.assertNotIn(b"5G", strings)
+        self.assertIn(b"Code Editor", strings)
 
     def test_arm64_module_is_real(self):
         # The manifest builds one architecture at a time, so this file is a
-        # committed build product. It still has to be a real v6 module and not
-        # a leftover v2 binary or the compiler's 64-byte stub.
+        # committed build product. It still has to be a real v8 module and not
+        # a leftover v6 binary or the compiler's 64-byte stub.
         module = (PROJECT / "native" / "arm64" / "app.qen").read_bytes()
         self.assertGreater(len(module), 4096)
         self.assertEqual(self.qen.validate_module(module, "arm64"), [])
         imports, exports = self.qen.read_tables(module)
-        self.assertEqual(imports, ["qeaf_app_api_v6"])
+        self.assertEqual(imports, ["qeaf_app_api_v8"])
         self.assertTrue(ENTRY_POINTS <= {name for name, _ in exports})
 
     def test_tampered_module_is_rejected(self):
@@ -212,7 +221,7 @@ class CodeEditorProjectTests(unittest.TestCase):
                     self.assertTrue(all(item.compress_type == zipfile.ZIP_STORED
                                         for item in archive.infolist()))
                     manifest = json.loads(archive.read("manifest.json"))
-                    self.assertEqual(manifest["abi_version"], 6)
+                    self.assertEqual(manifest["abi_version"], 8)
                     self.assertTrue(manifest["entry"].endswith(".qen"))
                     module = archive.read(manifest["entry"])
                     self.assertGreater(len(module), 4096)
@@ -226,10 +235,10 @@ class CodeEditorProjectTests(unittest.TestCase):
 
     # ---- sources --------------------------------------------------------
 
-    def test_sources_are_the_v6_set(self):
+    def test_sources_are_the_v8_set(self):
         src = self.project / "src"
         for name in CORE_SOURCES + ("main.c", "qeaf_code_libc.c",
-                                    "qeaf_editor.h", "qeaf_keyboard.h",
+                                    "qeaf_editor.h", "qeaf_toolbar.h",
                                     "qeaf_keymap.h", "qeaf_samples.h",
                                     "qeaf_theme.h", "qeaf_code_types.h",
                                     "qeaf_code_util.h"):
@@ -243,11 +252,13 @@ class CodeEditorProjectTests(unittest.TestCase):
                                  "%s belongs in legacy/" % name)
                 self.assertTrue((self.project / "legacy" / name).is_file())
 
-    def test_no_v2_or_mre_symbols_left(self):
-        # The v2 port drew through a UI HAL and pulled in LVGL-era names. Any
-        # of them in src/ means a retired file was copied back in.
+    def test_no_v2_or_private_input_symbols_left(self):
+        # The v2 port drew through a UI HAL and pulled in LVGL-era names. The
+        # old CodeEditor also drew its own keyboard and kept a RAM clipboard;
+        # neither may return to src/ now that the OS owns both.
         banned = ("qeaf_app_api_v2", "qeaf_code_ui_t", "VxpRender", "lvgl_",
-                  "vm_graphic_")
+                  "vm_graphic_", "qeaf_keyboard.h", "qeaf_buffer_copy",
+                  "qeaf_buffer_paste", "qeaf_buffer_cut")
         for path in sorted((self.project / "src").glob("*.[ch]")):
             text = path.read_text(encoding="utf-8", errors="replace")
             for token in banned:

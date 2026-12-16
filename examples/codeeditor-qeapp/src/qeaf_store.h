@@ -32,7 +32,9 @@
 #define STORE_NAME_MAX 16
 #define STORE_SLOTS 4
 #define STORE_BLOB_MAX 4096
-#define STORE_DIR "/apps/codeeditor/projects"
+/* Relative to the app's private data directory (ABI v7/v8 rejects absolute
+ * paths in write_file/list_dir/remove_file, and QEAF_APP_DATA roots it). */
+#define STORE_DIR "apps/codeeditor/projects"
 
 typedef struct {
     char name[STORE_NAME_MAX];

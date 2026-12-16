@@ -97,10 +97,11 @@ qeaf_storage_remove(api, "best.txt");
 
 ## 5. Runtime availability
 
-| Runtime | ABI v6 | ABI v7 |
-| --- | --- | --- |
-| LinuxViolet `qeaf-run` (host and device) | yes | yes |
-| `qeaf-sim.exe` (prebuilt) | yes | **no** |
+| Runtime | ABI v6 | ABI v7 | ABI v8 |
+| --- | --- | --- | --- |
+| LinuxViolet `qeaf-run` (host and device) | yes | yes | yes |
+| `qeaf-sim.exe` (prebuilt) | yes | **no** | **no** |
+| Simulator build từ source (`qeaf.py simulate`) | yes | yes | **no** |
 
 `qeaf-sim.exe`'s C sources are not in this checkout. `qeaf simulate` therefore
 rejects v7 packages with a clear message; v7 execution tests use

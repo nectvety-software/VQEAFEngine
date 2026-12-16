@@ -29,6 +29,16 @@ pub type ListDirFn =
     Option<unsafe extern "C" fn(*const c_char, *mut c_char, u32) -> i32>;
 pub type RemoveFileFn = Option<unsafe extern "C" fn(*const c_char) -> i32>;
 pub type NowMsFn = Option<unsafe extern "C" fn() -> u64>;
+pub type ClipSetTextFn = Option<unsafe extern "C" fn(*const c_char) -> i32>;
+pub type ClipSetUriFn = Option<unsafe extern "C" fn(*const c_char) -> i32>;
+pub type ClipSetFileFn = Option<unsafe extern "C" fn(*const c_char) -> i32>;
+pub type ClipPeekFn = Option<unsafe extern "C" fn(i32, *mut c_char, usize) -> i32>;
+pub type ClipCountFn = Option<unsafe extern "C" fn() -> i32>;
+pub type ClipClearFn = Option<unsafe extern "C" fn()>;
+pub type ImeRequestFn = Option<unsafe extern "C" fn(u32, *const c_char) -> i32>;
+pub type ImePollFn = Option<unsafe extern "C" fn(*mut c_char, usize) -> i32>;
+pub type ImeCancelFn = Option<unsafe extern "C" fn()>;
+pub type FontScalePercentFn = Option<unsafe extern "C" fn() -> i32>;
 
 #[repr(C)]
 pub struct ApiV2Raw {
@@ -125,6 +135,21 @@ pub struct ApiV7Raw {
     pub now_ms: NowMsFn,
 }
 
+#[repr(C)]
+pub struct ApiV8Raw {
+    pub v7: ApiV7Raw,
+    pub clip_set_text: ClipSetTextFn,
+    pub clip_set_uri: ClipSetUriFn,
+    pub clip_set_file: ClipSetFileFn,
+    pub clip_peek: ClipPeekFn,
+    pub clip_count: ClipCountFn,
+    pub clip_clear: ClipClearFn,
+    pub ime_request: ImeRequestFn,
+    pub ime_poll: ImePollFn,
+    pub ime_cancel: ImeCancelFn,
+    pub font_scale_percent: FontScalePercentFn,
+}
+
 #[derive(Clone, Copy)]
 pub struct ApiV2 {
     raw: *const ApiV2Raw,
@@ -155,12 +180,18 @@ pub struct ApiV7 {
     raw: *const ApiV7Raw,
 }
 
+#[derive(Clone, Copy)]
+pub struct ApiV8 {
+    raw: *const ApiV8Raw,
+}
+
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV2Raw>() == 48) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV3Raw>() == 64) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV4Raw>() == 72) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV5Raw>() == 80) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV6Raw>() == 112) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV7Raw>() == 144) as usize];
+const _: [(); 1] = [(); (core::mem::size_of::<ApiV8Raw>() == 224) as usize];
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -396,6 +427,7 @@ impl_api_deref!(ApiV4, ApiV4Raw);
 impl_api_deref!(ApiV5, ApiV5Raw);
 impl_api_deref!(ApiV6, ApiV6Raw);
 impl_api_deref!(ApiV7, ApiV7Raw);
+impl_api_deref!(ApiV8, ApiV8Raw);
 
 macro_rules! impl_common_api {
     ($name:ident, $raw:ty, $version:expr) => {
@@ -498,6 +530,7 @@ impl_common_api!(ApiV4, ApiV4Raw, 4);
 impl_common_api!(ApiV5, ApiV5Raw, 5);
 impl_common_api!(ApiV6, ApiV6Raw, 6);
 impl_common_api!(ApiV7, ApiV7Raw, 7);
+impl_common_api!(ApiV8, ApiV8Raw, 8);
 
 impl ApiV7 {
     pub unsafe fn now_ms(&self) -> Result<u64> {
@@ -600,6 +633,7 @@ impl_media_api!(ApiV4);
 impl_media_api!(ApiV5);
 impl_media_api!(ApiV6);
 impl_media_api!(ApiV7);
+impl_media_api!(ApiV8);
 
 impl ApiV4 {
     pub unsafe fn draw_text_weighted(&self, x: i32, y: i32, text: &str, weight: u32) -> Result<()> {
@@ -858,6 +892,120 @@ impl ApiV7 {
         } else {
             Err(ApiError::Runtime(status))
         }
+    }
+}
+
+impl ApiV8 {
+    fn as_v7(&self) -> ApiV7 {
+        ApiV7 { raw: self.raw.cast::<ApiV7Raw>() }
+    }
+
+    pub unsafe fn clip_set_text(&self, text: &str) -> Result<()> {
+        let mut value = NulString::<262_145>::new();
+        value.write(text.as_bytes())?;
+        let callback = self.clip_set_text.ok_or(ApiError::Unavailable)?;
+        let status = callback(value.as_cstr().as_ptr());
+        if status == 0 { Ok(()) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn clip_set_uri(&self, uri: &str) -> Result<()> {
+        let mut value = NulString::<4096>::new();
+        value.write(uri.as_bytes())?;
+        let callback = self.clip_set_uri.ok_or(ApiError::Unavailable)?;
+        let status = callback(value.as_cstr().as_ptr());
+        if status == 0 { Ok(()) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn clip_set_file(&self, path: &str) -> Result<()> {
+        let mut value = NulString::<4096>::new();
+        value.write(path.as_bytes())?;
+        let callback = self.clip_set_file.ok_or(ApiError::Unavailable)?;
+        let status = callback(value.as_cstr().as_ptr());
+        if status == 0 { Ok(()) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn clip_peek(&self, want_kind: i32, out: &mut [u8]) -> Result<i32> {
+        if out.is_empty() { return Err(ApiError::InvalidArgument); }
+        out.fill(0);
+        let callback = self.clip_peek.ok_or(ApiError::Unavailable)?;
+        let status = callback(want_kind, out.as_mut_ptr().cast::<c_char>(), out.len());
+        if status >= 0 || status == -1 { Ok(status) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn clip_count(&self) -> Result<usize> {
+        let callback = self.clip_count.ok_or(ApiError::Unavailable)?;
+        let count = callback();
+        if count >= 0 { Ok(count as usize) } else { Err(ApiError::Runtime(count)) }
+    }
+
+    pub unsafe fn clip_clear(&self) -> Result<()> {
+        let callback = self.clip_clear.ok_or(ApiError::Unavailable)?;
+        callback();
+        Ok(())
+    }
+
+    pub unsafe fn ime_request(&self, kind: u32, initial: &str) -> Result<i32> {
+        if kind > 2 { return Err(ApiError::InvalidArgument); }
+        let mut value = NulString::<256>::new();
+        value.write(initial.as_bytes())?;
+        let callback = self.ime_request.ok_or(ApiError::Unavailable)?;
+        let request = callback(kind, value.as_cstr().as_ptr());
+        if request > 0 { Ok(request) } else { Err(ApiError::Runtime(request)) }
+    }
+
+    pub unsafe fn ime_poll(&self, out: &mut [u8]) -> Result<i32> {
+        if out.is_empty() { return Err(ApiError::InvalidArgument); }
+        out.fill(0);
+        let callback = self.ime_poll.ok_or(ApiError::Unavailable)?;
+        Ok(callback(out.as_mut_ptr().cast::<c_char>(), out.len()))
+    }
+
+    pub unsafe fn ime_cancel(&self) -> Result<()> {
+        let callback = self.ime_cancel.ok_or(ApiError::Unavailable)?;
+        callback();
+        Ok(())
+    }
+
+    pub unsafe fn font_scale_percent(&self) -> Result<i32> {
+        let callback = self.font_scale_percent.ok_or(ApiError::Unavailable)?;
+        Ok(callback())
+    }
+
+    pub unsafe fn now_ms(&self) -> Result<u64> { self.as_v7().now_ms() }
+    pub unsafe fn write_file(&self, path: &str, data: &[u8]) -> Result<usize> {
+        self.as_v7().write_file(path, data)
+    }
+    pub unsafe fn write_text(&self, path: &str, text: &str) -> Result<usize> {
+        self.as_v7().write_text(path, text)
+    }
+    pub unsafe fn list_dir(&self, path: &str, out: &mut [u8]) -> Result<usize> {
+        self.as_v7().list_dir(path, out)
+    }
+    pub unsafe fn remove_file(&self, path: &str) -> Result<()> {
+        self.as_v7().remove_file(path)
+    }
+    pub unsafe fn draw_text_weighted(&self, x: i32, y: i32, text: &str, weight: u32) -> Result<()> {
+        self.as_v7().draw_text_weighted(x, y, text, weight)
+    }
+    pub unsafe fn layout_split_weighted(&self, x: i32, y: i32, w: i32, h: i32,
+                                        axis: u32, weights: &[u32], gap: u32,
+                                        out: &mut [Rect]) -> Result<()> {
+        self.as_v7().layout_split_weighted(x, y, w, h, axis, weights, gap, out)
+    }
+    pub unsafe fn measure_text(&self, text: &str, size_px: u32) -> Result<TextMetrics> {
+        self.as_v7().measure_text(text, size_px)
+    }
+    pub unsafe fn draw_text_ex(&self, x: i32, y: i32, text: &str, size_px: u32,
+                               weight: u32, fg: u16, bg: u16) -> Result<()> {
+        self.as_v7().draw_text_ex(x, y, text, size_px, weight, fg, bg)
+    }
+    pub unsafe fn fill_rounded_rect(&self, x: i32, y: i32, w: i32, h: i32,
+                                     radius: i32, colour: u16) -> Result<()> {
+        self.as_v7().fill_rounded_rect(x, y, w, h, radius, colour)
+    }
+    pub unsafe fn draw_elevation(&self, x: i32, y: i32, w: i32, h: i32,
+                                 radius: i32, level: u32) -> Result<()> {
+        self.as_v7().draw_elevation(x, y, w, h, radius, level)
     }
 }
 

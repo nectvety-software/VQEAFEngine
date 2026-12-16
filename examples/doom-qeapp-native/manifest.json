@@ -1,0 +1,27 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 7,
+  "runtime": "native",
+  "id": "org.vqeaf.doom",
+  "name": "DOOM",
+  "version": "1.0.0",
+  "description": "DOOM shareware (doomgeneric) native QEAPP, 320x200 scaled to the landscape canvas; silent because ABI v7 has no audio",
+  "publisher": "Qeafivels Software",
+  "author": "id Software / doomgeneric port",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "roboto",
+  "orientation": "landscape",
+  "min_os": "0.2.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive",
+    "storage.read"
+  ],
+  "dependencies": [],
+  "signature": null
+}

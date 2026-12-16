@@ -55,6 +55,9 @@ R_X86_64_REX_GOTPCRELX = 42
 # aarch64 relocation types
 R_AARCH64_NONE = 0
 R_AARCH64_ABS64 = 257
+# QEN modules are mapped at this fixed base so data pointer tables can be
+# resolved at link time; the device loader must map at the same address.
+QEN_IMAGE_BASE = 0x40000000
 R_AARCH64_PREL64 = 260
 R_AARCH64_PREL32 = 261
 R_AARCH64_PREL16 = 262
@@ -167,10 +170,16 @@ def _patch32(buf, off, value):
     struct.pack_into("<i", buf, off, value)
 
 
-def _apply_x86(buf, place, rtype, sym_val, addend, image_place=None):
+def _apply_x86(buf, place, rtype, sym_val, addend, image_place=None,
+               data_start=0):
     if image_place is None:
         image_place = place
     if rtype == R_X86_64_NONE:
+        return
+    if rtype == R_X86_64_64:
+        if image_place < data_start:
+            raise LinkError("x86_64 R_X86_64_64 relocation inside code")
+        struct.pack_into("<Q", buf, place, sym_val + addend)
         return
     if rtype in (R_X86_64_PC32, R_X86_64_PLT32):
         _patch32(buf, place, sym_val + addend - image_place)
@@ -195,7 +204,8 @@ def _apply_x86(buf, place, rtype, sym_val, addend, image_place=None):
                     "(absolute/GOT); use -fPIC freestanding code" % rtype)
 
 
-def _apply_aarch64(buf, place, rtype, sym_val, addend, image_place=None):
+def _apply_aarch64(buf, place, rtype, sym_val, addend, image_place=None,
+                    data_start=0):
     if image_place is None:
         image_place = place
     if rtype == R_AARCH64_NONE:
@@ -255,6 +265,12 @@ def _apply_aarch64(buf, place, rtype, sym_val, addend, image_place=None):
         rn = (insn >> 5) & 0x1F
         insn = 0x91000000 | ((target & 0xFFF) << 10) | (rn << 5) | rt
         struct.pack_into("<I", buf, place, insn)
+        return
+    if rtype == R_AARCH64_ABS64:
+        if image_place < data_start:
+            raise LinkError("aarch64 ABS64 relocation inside code; "
+                            "only data pointer tables are supported")
+        struct.pack_into("<Q", buf, place, sym_val + addend)
         return
     insn = struct.unpack_from("<I", buf, place)[0]
     target = sym_val + addend
@@ -462,7 +478,12 @@ def link_objects(paths, arch):
             # they differ by len(code), which silently truncated every
             # stored pointer such as a const char * table.
             image_place = place + bases[cat]
-            apply_reloc(blob, place, rtype, value, r_addend, image_place)
+            if rtype in (R_AARCH64_ABS64, R_X86_64_64):
+                sym = obj.symbols[sym_index]
+                if sym["shndx"] != 0xFFF1:
+                    value += QEN_IMAGE_BASE
+            apply_reloc(blob, place, rtype, value, r_addend, image_place,
+                        len(code))
             if rtype in (R_AARCH64_ADR_GOT_PAGE, R_AARCH64_LD64_GOT_LO12_NC,
                          R_X86_64_GOTPCREL, R_X86_64_REX_GOTPCRELX):
                 # Recorded so the build can report which indirections were

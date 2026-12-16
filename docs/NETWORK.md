@@ -148,7 +148,7 @@ int (QEAF_APP_CALL *service_call)(const char *service,      /* "net.http" */
 Điều kiện để làm được:
 
 1. **Source runtime.** `D:\os-system\LinuxViolet\tools\qeaf\src\qeaf_host.c`
-   dựng bảng v6/v7 — sửa được cho đường **thiết bị** (aarch64). Đường
+   dựng bảng v6–v8 — sửa được cho đường **thiết bị** (aarch64). Đường
    **simulator của IDE** vẫn cần source `qeaf-sim.exe` mà hiện không còn.
 2. **Quyền mới** `net.http` trong `qeaf_native_abi.h` + bit tương ứng.
 3. **Đồng hồ.** ABI v7 đã có `now_ms`/`on_tick`, nên broker bất đồng bộ có thể

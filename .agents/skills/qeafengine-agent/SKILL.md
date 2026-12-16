@@ -1,6 +1,6 @@
 ---
 name: qeafengine-agent
-description: Develop, inspect, validate, run and document VQEAFEngine QEAPP native apps (C and Rust), the Python QEAF SDK, the Rust tooling crates (vqeaf), and the header-only game layers. Use for .qeapp/.qen ABI v6 (default) and v7 (timer/storage on LinuxViolet), Material UI, per-app font selection from fonts/font_catalog.json, 720x1560 canvas, qeaf-sim v6 runtime, package signatures, touch input, framebuffer proof, .vqea bundles, and the VQEAF virtual device. Never use MRE/VXP/VXPEmu.
+description: Develop, inspect, validate, run and document VQEAFEngine QEAPP native apps (C and Rust), the Python QEAF SDK, the Rust tooling crates (vqeaf), and the header-only game layers. Use for .qeapp/.qen ABI v6 (default), v7 (timer/storage on LinuxViolet) and v8 (system keyboard IME, shared clipboard history, font scale), Material UI, per-app font selection from fonts/font_catalog.json, 720x1560 canvas, qeaf-sim v6 runtime, package signatures, touch input, framebuffer proof, .vqea bundles, and the VQEAF virtual device. Never use MRE/VXP/VXPEmu.
 ---
 
 # QEAFEngine Agent
@@ -15,7 +15,7 @@ current repository state, `crates/README.md`, `sdk/cli/README.md` and
 
 For a new QEAPP native app:
 
-`manifest.json → src/main.c or src/main.rs → .qen ABI v6 (or v7) → .qeapp (signed) → qeaf.py validate → qeaf.py simulate (v6) / qeaf-run-host (v7)`
+`manifest.json → src/main.c or src/main.rs → .qen ABI v6 (or v7/v8) → .qeapp (signed) → qeaf.py validate → qeaf.py simulate (v6) / qeaf-run-host (v7–v8)`
 
 For product changes:
 
@@ -24,7 +24,7 @@ for VQEAFEngine-specific behaviour.
 
 ## Required rules
 
-1. Target the QEAPP canvas **720×1560**, format version 2. Default to **ABI v6**; use **ABI v7** only when the app needs `now_ms`, `on_tick` or app-private storage, and run it on LinuxViolet rather than the v6-only qeaf-sim.
+1. Target the QEAPP canvas **720×1560**, format version 2. Default to **ABI v6**; use **ABI v7** only when the app needs `now_ms`, `on_tick` or app-private storage, and **ABI v8** when it needs the system keyboard (`qeaf_ime_*`), shared clipboard (`qeaf_clip_*`) or system font scale (`qeaf_font_scale_percent`). v7/v8 modules must run on LinuxViolet `qeaf-run` / `qeaf-run-host`, not the v6-only prebuilt qeaf-sim.
 2. There is no MRE/VXP layer. Do not mention or invoke `.vxp`, VXPEmu, `coremre`,
    ARM GCC or S30+ tools.
 3. Validate a package with `qeaf.py validate` before executing it.
@@ -51,6 +51,18 @@ for VQEAFEngine-specific behaviour.
 11. Preserve unknown manifest keys and existing project files when editing.
 12. Do not commit/push, do not touch signing keys, and do not reset unrelated
     working-tree changes unless asked.
+13. Never draw your own keyboard, keep a private clipboard, or hard-code a
+    text zoom in an app. Text entry uses the system keyboard
+    (`qeaf_ime_*`, docs/KEYBOARD.md, docs/KEYBOARD_PROMPT.md); copy/paste
+    uses the shared OS clipboard history (`qeaf_clip_*`,
+    docs/OS_SERVICES.md, docs/OS_SERVICES_PROMPT.md); text sizes scale by
+    `qeaf_font_scale_percent()`. Implemented in ABI v8
+    (`qeaf_app_api_v8`, `qeaf_os_services.h`); v6/v7 tables stay frozen.
+    On host preview headless `qeaf_ime_request` returns -1: degrade
+    without drawing fake keys; password/PIN content never reaches the
+    clipboard or logs. Long-press text selection must show highlighted
+    text, two draggable selection handles and a menu whose Copy/Cut/Paste
+    actions call `qeaf_clip_*`. Details: `references/os-services.md`.
 
 ## Key references
 
@@ -67,6 +79,13 @@ for VQEAFEngine-specific behaviour.
 - `docs/OS_ALIGNMENT.md` — what LinuxViolet's `qeaf-install`/`qeaf-run` actually
   do (payload install, `fonts/`+`advanced/` copy, no `assets/`, no signature
   verification, 8×8 text).
+- `references/os-services.md` — system keyboard / shared clipboard / font
+  scale rules for apps and runtime work.
+- `docs/KEYBOARD.md`, `docs/OS_SERVICES.md` — ABI v8 usage guide: system
+  keyboard lifecycle, shared clipboard history, font scale, long-press
+  selection handles and Copy/Paste menu.
+- `docs/KEYBOARD_PROMPT.md`, `docs/OS_SERVICES_PROMPT.md` — canonical
+  prompts/rules for IME, clipboard and font-scale APIs.
 - `references/workflows.md` — build/validate/run commands.
 - `references/project-layout.md` — QEAPP and Rust tree ownership.
 - `references/troubleshooting.md` — ABI, signature, font, simulator and touch failures.

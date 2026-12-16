@@ -1,4 +1,4 @@
-/* QEAPP native ABI v2-v7 - module/simulator contract.
+/* QEAPP native ABI v2-v8 - module/simulator contract.
  *
  * The framework call table lives in qeaf_api.h. This header defines the
  * permission bits, lifecycle event ids, module export/import names, the
@@ -57,15 +57,16 @@ typedef enum {
  * QEAPP_IMPORT_API_V6 (abi_version byte 6) and add measured/scalable text,
  * rounded surfaces and elevation for Material Design layouts. v7 modules import
  * QEAPP_IMPORT_API_V7 (abi_version byte 7) and add `now_ms`, app-private
- * write/list/remove storage and the optional on_tick callback. The runtime
- * passes a v6-shaped table to v2-v6 modules and the v7 table only to v7
- * modules. */
+ * write/list/remove storage and the optional on_tick callback. ABI v8 adds
+ * shared OS clipboard, system IME and font-scale calls. The runtime passes
+ * the matching frozen table to each module revision. */
 #define QEAPP_IMPORT_API_V2 "qeaf_app_api_v2"
 #define QEAPP_IMPORT_API_V3 "qeaf_app_api_v3"
 #define QEAPP_IMPORT_API_V4 "qeaf_app_api_v4"
 #define QEAPP_IMPORT_API_V5 "qeaf_app_api_v5"
 #define QEAPP_IMPORT_API_V6 "qeaf_app_api_v6"
 #define QEAPP_IMPORT_API_V7 "qeaf_app_api_v7"
+#define QEAPP_IMPORT_API_V8 "qeaf_app_api_v8"
 
 /* Maps a manifest permission string to its bit, or 0 when unknown. */
 static inline uint32_t qeaf_permission_bit(const char *name)

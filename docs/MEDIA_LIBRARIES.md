@@ -4,7 +4,7 @@ Hai tầng, hai hợp đồng khác nhau:
 
 | Tầng | Header | Phát video | Phát tiếng |
 |---|---|---|---|
-| QEAPP (ABI v3+/v6+) | `qeaf_videoplayer.h`, `qeaf_musicplayer.h` | QVF RGB565+LZ4 trong canvas app | **Không** — ABI v7 không có audio output |
+| QEAPP (ABI v3+/v6+) | `qeaf_videoplayer.h`, `qeaf_musicplayer.h` | QVF RGB565+LZ4 trong canvas app | **Không** — ABI v7/v8 không có audio output |
 | OS native (LinuxViolet) | `tools/media/nova-music-player.h`, `nova-video-player.h` | MP4/WebM qua Chromium | MP3/WAV qua mpg123/aplay |
 
 ## 1. QEAF `qeaf_videoplayer.h`
@@ -25,7 +25,7 @@ qeaf_videoplayer_draw(&vp, 0, 0, 720, 1560);
 - `next`/`prev`/`seek` đổi frame; `set_loop(0)` giữ frame cuối.
 - Lỗi được trả bằng `qeaf_videoplayer_note()` (`NO VIDEO FILE`,
   `BAD FRAME ENTRY`, `FRAME DECODE FAILED`, …); không vẽ ảnh giả.
-- Không có âm thanh: QVF không có track audio và ABI v7 không có audio output.
+- Không có âm thanh: QVF không có track audio và ABI v7/v8 không có audio output.
 
 Test host: `gcc -I framework/application_api test.c` với một QVF tổng hợp;
 bản mẫu đầy đủ vẫn ở `examples/videoplayer-qeapp`.
@@ -50,7 +50,11 @@ sink.
 
 ## 3. OS native `nova-music-player`
 
-`tools/media/nova-music-player.h` — thư viện C có trạng thái, playlist, poll:
+Thư viện C `tools/media/nova-music-player.h` (trạng thái, playlist, poll) và
+bản OS hiện hành: `tools/media-rs/crates/nova-music-player` (Rust UI YouTube
+Music-style, Material Icons, cover/fallback màu). App `nova-music`
+(`tools/music/main.c`) dùng backend `mpg123`/`aplay` và có thư viện +
+now-playing full-bleed; `nova-gallery` là app ảnh Google Photos-style.
 
 - MP3 qua `mpg123 -R` (remote): play/pause/stop, seek `JUMP`, vị trí và
   duration từ `@F`, title từ ID3v2.

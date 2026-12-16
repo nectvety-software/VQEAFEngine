@@ -212,6 +212,17 @@ static void disk_path(char *out, int cap, const char *name)
     (void)qeaf_append_str(out, cap, p, ".qep");
 }
 
+/* read_file keeps package-root semantics; only the reserved "data/" prefix
+ * resolves to the app-private directory that write_file/list_dir/remove_file
+ * already use. */
+static void disk_read_path(char *out, int cap, const char *name)
+{
+    int p = 0;
+    p = qeaf_append_str(out, cap, p, "data/" STORE_DIR "/");
+    p = qeaf_append_str(out, cap, p, name);
+    (void)qeaf_append_str(out, cap, p, ".qep");
+}
+
 /* ---- shared helpers ----------------------------------------------------- */
 
 int store_name_valid(const char *name)
@@ -320,7 +331,7 @@ int store_refresh(store_t *s)
                 e->files = 0;
                 e->bytes = 0;
                 e->langs = 0;
-                disk_path(path, (int)sizeof(path), e->name);
+                disk_read_path(path, (int)sizeof(path), e->name);
                 if(s->api->read_file(path, &blob, &size) == 0 && blob != NULL) {
                     if((int)size > 0) {
                         (void)qep_meta((const char *)blob, (int)size, e);
@@ -351,7 +362,7 @@ int store_load(store_t *s, const char *name, qeaf_editor_t *ed)
         size_t size = 0;
         char path[64];
 
-        disk_path(path, (int)sizeof(path), name);
+        disk_read_path(path, (int)sizeof(path), name);
         if(s->api->read_file(path, &blob, &size) != 0 || blob == NULL) return -1;
         rc = qep_decode((const char *)blob, (int)size, ed);
         s->api->free(blob);

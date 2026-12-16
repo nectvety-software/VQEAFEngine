@@ -1,16 +1,16 @@
 /* host_test.c - host-side proofs for the CodeEditor QEAPP core.
  *
  * Everything tested here is freestanding code that ships in the module: the
- * buffer, the tokeniser, the editor state, the keyboard geometry and the
- * Linux key map. main.c itself is not linked, because it needs a real API
- * table; the simulator covers that path end to end.
+ * buffer, the tokeniser, the editor state, selection/caret geometry, the
+ * app-owned editing toolbar and the Linux key map. main.c itself is not linked,
+ * because it needs a real API table; qeaf-run covers that path end to end.
  *
  * Build and run (the Python wrapper does this, with the same zig the module
  * build uses):
  *
  *   zig cc -std=c11 -Wall -Wextra -Werror -I <api> -I src \
  *          -o build/host_test.exe tests/host_test.c \
- *          src/qeaf_editor.c src/qeaf_keyboard.c src/qeaf_keymap.c \
+ *          src/qeaf_editor.c src/qeaf_toolbar.c src/qeaf_keymap.c \
  *          src/qeaf_samples.c src/qeaf_code_buffer.c src/qeaf_code_hl.c
  *
  * qeaf_code_libc.c is deliberately absent: it defines memset/memcpy/strlen,
@@ -24,10 +24,10 @@
 #include "qeaf_code_hl.h"
 #include "qeaf_code_types.h"
 #include "qeaf_editor.h"
-#include "qeaf_keyboard.h"
 #include "qeaf_keymap.h"
 #include "qeaf_samples.h"
 #include "qeaf_theme.h"
+#include "qeaf_toolbar.h"
 
 static int g_pass;
 static int g_fail;
@@ -78,13 +78,7 @@ static int role_of(const char *text, int lang, const char *needle)
     return (int)roles[off];
 }
 
-static int rects_overlap(const qeaf_key_t *a, const qeaf_key_t *b)
-{
-    return a->x < b->x + b->w && b->x < a->x + a->w &&
-           a->y < b->y + b->h && b->y < a->y + a->h;
-}
-
-/* 40 numbered lines, i.e. more than the 31 rows the viewport shows, so the
+/* 40 numbered lines, i.e. more than the rows the viewport shows, so the
  * scrolling tests exercise a real scroll range instead of the clamped-to-zero
  * case the five starter files are too short to reach. */
 static const char *long_buffer(void)
@@ -645,171 +639,108 @@ static void test_roles_cache_invalidates(void)
     CHECK_EQ(ed_roles(&g_ed)[0], QEAF_HL_CMT);
 }
 
-/* ---- keyboard ----------------------------------------------------------- */
+/* ---- selection / caret geometry ---------------------------------------- */
 
-static void check_key_bounds(const qeaf_key_t *keys, int n, int top, int bottom)
+static void test_select_and_insert_text(void)
 {
-    int i;
+    ed_init(&g_ed);
+    qeaf_buffer_set(&g_ed.buf, "alpha beta\ngamma\n");
+    g_ed.roles_dirty = 1;
+
+    CHECK_EQ(ed_select_word(&g_ed, 7), 4); /* "beta" */
+    CHECK_EQ(g_ed.buf.sel_a, 6);
+    CHECK_EQ(g_ed.buf.sel_b, 10);
+    CHECK_EQ(qeaf_buffer_text(&g_ed.buf)[6], 'b');
+
+    /* Inserting text replaces the selected word and invalidates roles. */
+    CHECK_EQ(ed_insert_text(&g_ed, "two words"), 9);
+    CHECK_EQ(strcmp(qeaf_buffer_text(&g_ed.buf), "alpha two words\ngamma\n"), 0);
+    CHECK_EQ(g_ed.roles_dirty, 1);
+    CHECK(!qeaf_buffer_has_sel(&g_ed.buf));
+
+    /* Selecting a range and deleting removes exactly that range. */
+    ed_set_selection(&g_ed, 0, 5);
+    CHECK_EQ(ed_delete_selection(&g_ed), 1);
+    CHECK_EQ(strcmp(qeaf_buffer_text(&g_ed.buf), " two words\ngamma\n"), 0);
+
+    /* Selecting an empty line selects nothing rather than crashing. */
+    qeaf_buffer_set(&g_ed.buf, "x\n\ny\n");
+    CHECK_EQ(ed_select_word(&g_ed, 2), 0);
+}
+
+static void test_editor_metrics_and_offsets(void)
+{
+    int x = 0, y = 0;
+    ed_init(&g_ed);
+    qeaf_buffer_set(&g_ed.buf, "0123456789\nabcdef\n");
+
+    CHECK_EQ(g_ed.cell_w, TH_ADV);
+    CHECK_EQ(g_ed.text_x, TH_TEXT_X);
+    CHECK_EQ(g_ed.line_h, TH_LINE_H);
+    CHECK_EQ(ed_offset_at(&g_ed, TH_TEXT_X + 3 * TH_ADV + 1,
+                          TH_EDIT_Y + TH_LINE_H + 1), 14);
+    CHECK_EQ(ed_pos_xy(&g_ed, 14, &x, &y), 1);
+    CHECK_EQ(x, TH_TEXT_X + 3 * TH_ADV);
+    CHECK_EQ(y, TH_EDIT_Y + TH_LINE_H);
+
+    /* Scaled layout: a 24 px cell makes rows taller and fewer fit, and the
+     * same tap hits the scaled cell. */
+    ed_set_layout(&g_ed, 24, 96);
+    CHECK_EQ(g_ed.cell_w, 24);
+    CHECK_EQ(g_ed.line_h, 32);
+    CHECK_EQ(g_ed.text_x, 104);
+    CHECK_EQ(ed_offset_at(&g_ed, 104 + 4 * 24 + 1, TH_EDIT_Y + 32 + 1), 15);
+    CHECK_EQ(ed_pos_xy(&g_ed, 15, &x, &y), 1);
+    CHECK_EQ(x, 104 + 4 * 24);
+    CHECK_EQ(y, TH_EDIT_Y + 32);
+    CHECK(TH_EDIT_ROWS >= g_ed.rows);
+}
+
+/* ---- editing toolbar ---------------------------------------------------- */
+
+static void check_toolbar_bounds(const qeaf_tb_key_t *keys, int n)
+{
+    int i, j;
 
     for(i = 0; i < n; i++) {
         CHECK(keys[i].w > 0);
         CHECK(keys[i].h > 0);
         CHECK(keys[i].x >= 0);
         CHECK(keys[i].x + keys[i].w <= TH_W);
-        CHECK(keys[i].y >= top);
-        CHECK(keys[i].y + keys[i].h <= bottom);
+        CHECK(keys[i].y >= TH_KEYBAR_Y);
+        CHECK(keys[i].y + keys[i].h <= TH_KB_Y);
         CHECK(keys[i].label[0] != '\0');
-        /* Hit-test round trip: the centre of a key must resolve to that key,
-         * which is what keeps the drawing and the touch area in sync. */
-        CHECK_EQ(kb_hit(keys[i].x + keys[i].w / 2, keys[i].y + keys[i].h / 2,
-                        keys, n), i);
-    }
-}
-
-static void test_keyboard_geometry(void)
-{
-    static qeaf_key_t keys[QK_MAX_KEYS];
-    int i, j, n;
-
-    n = kb_layout(0, 0, keys, QK_MAX_KEYS);
-    CHECK_EQ(n, 33);
-    check_key_bounds(keys, n, TH_KB_Y, TH_H);
-    for(i = 0; i < n; i++)
-        for(j = i + 1; j < n; j++) CHECK(!rects_overlap(&keys[i], &keys[j]));
-
-    /* The last key of each row is flushed to the right padding edge, so the
-     * layout must not leave a ragged column. */
-    CHECK_EQ(keys[n - 1].x + keys[n - 1].w, TH_W - TH_KB_PAD);
-
-    n = kb_layout(1, 0, keys, QK_MAX_KEYS);
-    CHECK_EQ(n, 32);
-    check_key_bounds(keys, n, TH_KB_Y, TH_H);
-    for(i = 0; i < n; i++)
-        for(j = i + 1; j < n; j++) CHECK(!rects_overlap(&keys[i], &keys[j]));
-
-    /* A caller with a buffer too small gets nothing rather than a partial,
-     * overflowing layout. */
-    CHECK_EQ(kb_layout(0, 0, keys, 10), 0);
-    CHECK_EQ(kb_layout(0, 0, NULL, QK_MAX_KEYS), 0);
-}
-
-static void test_keyboard_characters(void)
-{
-    static qeaf_key_t keys[QK_MAX_KEYS];
-    char seen[128];
-    int i, n;
-
-    memset(seen, 0, sizeof(seen));
-
-    n = kb_layout(0, 0, keys, QK_MAX_KEYS);
-    for(i = 0; i < n; i++) {
-        if(keys[i].kind != QK_CHAR) continue;
-        /* Layer 0 is the letters plus the two punctuation keys that a source
-         * file cannot do without: comma and full stop. */
-        CHECK((keys[i].ch >= 'a' && keys[i].ch <= 'z') || keys[i].ch == ',' ||
-              keys[i].ch == '.');
-        CHECK_EQ(keys[i].label[0], keys[i].ch);
-        seen[(unsigned char)keys[i].ch]++;
-    }
-
-    /* Every letter is present exactly once: a duplicated or missing key would
-     * make a letter untypeable on the device, where touch is the only input. */
-    for(i = 'a'; i <= 'z'; i++) CHECK_EQ(seen[i], 1);
-
-    /* Shift changes the label of a letter but not the character the key
-     * reports; main.c applies the case, so the layout stays a pure function of
-     * layer. Punctuation has no shifted label on this layer. */
-    n = kb_layout(0, 1, keys, QK_MAX_KEYS);
-    for(i = 0; i < n; i++) {
-        if(keys[i].kind != QK_CHAR) continue;
-        if(keys[i].ch >= 'a' && keys[i].ch <= 'z') {
-            CHECK(keys[i].label[0] >= 'A' && keys[i].label[0] <= 'Z');
-            CHECK_EQ(keys[i].label[0], keys[i].ch - 32);
-        } else {
-            CHECK_EQ(keys[i].label[0], keys[i].ch);
+        CHECK_EQ(tb_hit(keys[i].x + keys[i].w / 2,
+                        keys[i].y + keys[i].h / 2, keys, n), i);
+        for(j = i + 1; j < n; j++) {
+            int overlap = keys[i].x < keys[j].x + keys[j].w &&
+                          keys[j].x < keys[i].x + keys[i].w &&
+                          keys[i].y < keys[j].y + keys[j].h &&
+                          keys[j].y < keys[i].y + keys[i].h;
+            CHECK(!overlap);
         }
     }
 }
 
-static void test_keyboard_symbols(void)
+static void test_toolbar(void)
 {
-    static qeaf_key_t keys[QK_MAX_KEYS];
-    char seen[128];
-    int i, n;
-
-    memset(seen, 0, sizeof(seen));
-    n = kb_layout(1, 0, keys, QK_MAX_KEYS);
-    for(i = 0; i < n; i++)
-        if(keys[i].kind == QK_CHAR) seen[(unsigned char)keys[i].ch]++;
-
-    /* The punctuation a source file actually needs, and no duplicates. */
-    {
-        const char *need = "0123456789{}[]()<>+-*/=;:'\"\\_";
-        for(i = 0; need[i] != '\0'; i++) {
-            if(seen[(unsigned char)need[i]] != 1) {
-                printf("FAIL symbol '%c' appears %d times\n", need[i],
-                       seen[(unsigned char)need[i]]);
-                g_fail++;
-            }
-        }
-    }
-}
-
-static void test_keyboard_controls(void)
-{
-    static qeaf_key_t keys[QK_MAX_KEYS];
-    int i, n;
-    int shift = 0, back = 0, enter = 0, layer = 0, space = 0;
-
-    n = kb_layout(0, 0, keys, QK_MAX_KEYS);
-    for(i = 0; i < n; i++) {
-        switch(keys[i].kind) {
-        case QK_SHIFT: shift++; break;
-        case QK_BACK: back++; break;
-        case QK_ENTER: enter++; break;
-        case QK_LAYER: layer++; break;
-        case QK_SPACE: space++; break;
-        default: break;
-        }
-    }
-    CHECK_EQ(shift, 1);
-    CHECK_EQ(back, 1);
-    CHECK_EQ(enter, 1);
-    CHECK_EQ(layer, 1);
-    CHECK_EQ(space, 1);
-
-    /* Layer 1 swaps the letter key for an "ABC" return key. */
-    n = kb_layout(1, 0, keys, QK_MAX_KEYS);
-    layer = 0;
-    for(i = 0; i < n; i++)
-        if(keys[i].kind == QK_LAYER) layer++;
-    CHECK_EQ(layer, 1);
-}
-
-static void test_keybar(void)
-{
-    static qeaf_key_t bar[QK_BAR_KEYS];
-    static const uint8_t kinds[QK_BAR_KEYS] = {
-        QK_TAB, QK_LEFT, QK_RIGHT, QK_UP, QK_DOWN, QK_UNDO, QK_RUN
+    static qeaf_tb_key_t bar[TB_BAR_KEYS];
+    static const uint8_t kinds[TB_BAR_KEYS] = {
+        TB_TAB, TB_LEFT, TB_RIGHT, TB_UP, TB_DOWN,
+        TB_UNDO, TB_DEL, TB_ENTER, TB_RUN
     };
-    int i, j;
+    int i;
 
-    CHECK_EQ(kb_keybar_layout(bar, QK_BAR_KEYS), QK_BAR_KEYS);
-    CHECK_EQ(kb_keybar_layout(bar, QK_BAR_KEYS - 1), 0);
-    CHECK_EQ(kb_keybar_layout(NULL, QK_BAR_KEYS), 0);
+    CHECK_EQ(tb_layout(bar, TB_BAR_KEYS), TB_BAR_KEYS);
+    CHECK_EQ(tb_layout(bar, TB_BAR_KEYS - 1), 0);
+    CHECK_EQ(tb_layout(NULL, TB_BAR_KEYS), 0);
 
-    check_key_bounds(bar, QK_BAR_KEYS, TH_KEYBAR_Y, TH_KEYBAR_Y + TH_KEYBAR_H);
-    for(i = 0; i < QK_BAR_KEYS; i++) {
-        CHECK_EQ(bar[i].kind, kinds[i]);
-        for(j = i + 1; j < QK_BAR_KEYS; j++) CHECK(!rects_overlap(&bar[i], &bar[j]));
-    }
-
-    /* The bar must sit entirely above the keyboard; overlapping bands would
-     * make one of the two unreachable at the seam. */
-    for(i = 0; i < QK_BAR_KEYS; i++) CHECK(bar[i].y + bar[i].h <= TH_KB_Y);
-
-    CHECK_EQ(kb_hit(0, 0, bar, QK_BAR_KEYS), -1);
-    CHECK_EQ(kb_hit(0, TH_H, bar, QK_BAR_KEYS), -1);
+    check_toolbar_bounds(bar, TB_BAR_KEYS);
+    for(i = 0; i < TB_BAR_KEYS; i++) CHECK_EQ(bar[i].kind, kinds[i]);
+    /* The toolbar must stay above the system keyboard band. */
+    CHECK_EQ(bar[TB_BAR_KEYS - 1].y + bar[TB_BAR_KEYS - 1].h, TH_KB_Y - 12);
+    CHECK_EQ(tb_hit(0, 0, bar, TB_BAR_KEYS), -1);
+    CHECK_EQ(tb_hit(0, TH_H, bar, TB_BAR_KEYS), -1);
 }
 
 /* ---- key map ------------------------------------------------------------ */
@@ -921,11 +852,9 @@ int main(void)
     test_check_rust();
     test_tokenizer_edges();
     test_roles_cache_invalidates();
-    test_keyboard_geometry();
-    test_keyboard_characters();
-    test_keyboard_symbols();
-    test_keyboard_controls();
-    test_keybar();
+    test_select_and_insert_text();
+    test_editor_metrics_and_offsets();
+    test_toolbar();
     test_keymap_letters();
     test_keymap_digits_and_punctuation();
     test_keymap_actions_are_not_characters();

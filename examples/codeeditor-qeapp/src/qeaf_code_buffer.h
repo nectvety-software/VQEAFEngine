@@ -1,8 +1,9 @@
-/* qeaf_code_buffer.h - editor buffer, selection, undo and clipboard.
+/* qeaf_code_buffer.h - editor buffer, selection and undo.
  *
  * Ported from the MRE original (src/code_input.h) without MRE types, keypad
- * multi-tap or drawing. The caller feeds characters (from a touch keyboard or
- * the host simulator) and control keys.
+ * multi-tap or drawing. The caller feeds characters (from the OS keyboard,
+ * hardware keys or the shared system clipboard) and control keys. The buffer
+ * deliberately owns no clipboard: copy/paste goes through qeaf_clip_*.
  */
 #ifndef QEAF_CODE_BUFFER_H
 #define QEAF_CODE_BUFFER_H
@@ -27,9 +28,6 @@ typedef struct {
     } undo[QEAF_UNDO_DEPTH];
     int undo_head;
     int undo_n;
-
-    char clip[QEAF_CLIP_MAX];
-    int clip_len;
 } qeaf_buffer_t;
 
 void qeaf_buffer_init(qeaf_buffer_t *b, int indent_width, int auto_indent);
@@ -59,10 +57,6 @@ int qeaf_buffer_end(qeaf_buffer_t *b);
 int qeaf_buffer_newline(qeaf_buffer_t *b);
 int qeaf_buffer_indent(qeaf_buffer_t *b);
 int qeaf_buffer_outdent(qeaf_buffer_t *b);
-
-int qeaf_buffer_copy(qeaf_buffer_t *b);
-int qeaf_buffer_cut(qeaf_buffer_t *b);
-int qeaf_buffer_paste(qeaf_buffer_t *b);
 
 /* Case-sensitive search from the caret, wrapping once. Returns the match
  * offset and selects it, or -1 when the query is empty/not found. */

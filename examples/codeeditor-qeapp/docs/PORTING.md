@@ -38,31 +38,47 @@ would be picked up by the build's `src/*.c` glob and break the link.
 The port keeps the original limits: `QEAF_CODE_LEN 1280`, undo depth 5, and
 the syntax roles `PLAIN/KEY/STR/CMT/NUM/PRE/TAG/ATTR/PROP`.
 
-## ABI v6 surface used
+## ABI v8 surface used
 
-`draw_text_ex` (through the `qeaf_md_text` / `qeaf_md_text_centered`
-helpers), `fill_rounded_rect`, `measure_text`, `log_utf8`. Nothing else — no
-images, no sockets, no files. `create()` refuses a table whose
-`abi_version`, `draw_text_ex`, `fill_rounded_rect` or `measure_text` is
-missing, so a v5 host fails at load instead of drawing nothing.
+`qeaf_app_api_v8` (superset of the v7 timer/storage calls and v6 text/shape
+surface). On top of `draw_text_ex`, `fill_rounded_rect`, `measure_text` and
+`log_utf8`, the UI uses `qeaf_os_services.h`:
+
+* `qeaf_ime_request/poll/cancel` — the OS keyboard overlay; no app key grid.
+* `qeaf_clip_set_text` / `qeaf_clip_peek` — shared `/opt/state/clipboard.d`
+  history (Copy/Cut/Paste in the long-press menu).
+* `qeaf_font_scale_percent` — read once in `create()`; scales every text cell
+  and the editor grid/gutter.
+* v7 `write_file/list_dir/read_file/remove_file` — `.qep` projects under the
+  app's private `apps/codeeditor/projects/` directory (read_file uses the
+  reserved `data/` prefix to reach the same directory), with a RAM fallback
+  when the manifest lacks storage permissions.
+
+`create()` refuses a table without `qeaf_api_v8()`, `draw_text_ex`,
+`fill_rounded_rect` or `measure_text`, so an old host fails at load instead
+of drawing a partial screen.
 
 Two details of the text call that cost time:
 
 * `draw_text_ex` takes the **top-left of the glyph cell**, not a baseline.
   Passing `y = 0` for the status percentage drew it over the Wi-Fi wedge.
 * `size_px` is rounded **down to a whole 8 px cell**, so 11 renders as 8 and
-  16 renders as 16.
+  16 renders as 16. Font-scale multiplication therefore works in cell units
+  (`cells * percent`, rounded to nearest cell).
 
-## Why the keyboard exists
+## Why the OS keyboard is requested
 
 The device forwards only `EV_KEY`, and a phone has no letter keys, so
-`on_input` alone cannot type. The on-screen keyboard is therefore the primary
-input path, and the hardware map is the secondary one. Both feed the same
-`ed_insert` / `ed_backspace` / … calls, so there is one editing behaviour.
+`on_input` alone cannot type. The old ABI v6 app drew its own keyboard
+(`qeaf_keyboard.*`); that was renamed to a requirement violation: the OS owns
+the only keyboard (`nova-kb` in LinuxViolet) and the QEAF runtime draws it as
+an overlay on `qeaf_ime_request`. The app keeps only an editing toolbar
+(`qeaf_toolbar.*`: Tab, arrows, Undo, Delete, Return, Run) above the overlay.
 
-`kb_layout` and `kb_hit` read the same geometry function; the renderer and the
-touch test cannot drift apart. The host test pins that by hit-testing the
-centre of every key and expecting that key back.
+Tapping the code or name field opens the OS keyboard; on commit
+`qeaf_ime_poll` returns the typed UTF-8 string and the editor inserts it at
+the caret. Long press opens a context menu with highlighted selection,
+draggable handles and shared-clipboard Cut/Copy/Paste/Select All.
 
 ## arm64 and relocations
 
@@ -90,25 +106,28 @@ The committed `native/arm64/app.qen` was produced that way.
 
 ## Verification
 
-* `tests/host_test.c` — 2000+ assertions on the freestanding core.
-* `tests/test_project.py` — manifest, module, both architectures, archives.
-* Simulator, by pixels rather than by claim:
+* `tests/host_test.c` — 430+ assertions on the freestanding core (buffer,
+  tokeniser, editor metrics/selection, toolbar geometry/hit test, key map).
+* `tests/test_project.py` — manifest, ABI v8 module, both architectures,
+  archives, and bans on private keyboard/clipboard code in `src/`.
+* LinuxViolet runtime, by pixels rather than by claim (from
+  `LinuxViolet/tools/qeaf`):
 
-```powershell
-build\qeapp-simulator\qeaf-sim.exe examples\codeeditor-qeapp\build\releases\codeeditor-qeapp.qeapp --fb out.raw
+```bash
+QEAF_HEADLESS=1 QEAF_SNAPSHOT=/tmp/ce.ppm \
+  ./qeaf-run-host /mnt/d/desktop-webapps/VQEAFEngine/examples/codeeditor-qeapp
 ```
 
-Decode `out.raw` as `720×1560`, `"BGRX"`. `--keys 42,3,11,30,16` types `@0aq`;
-`--touches "60,1490,1;60,1490,0"` switches the keyboard to the symbols layer.
-Touch coordinates are **canvas** pixels.
+`QEAF_TEST_TOUCHES` uses **canvas** coordinates (`x,y,pressed;...`). Holding
+a press while `QEAF_TEST_TICKS=40 QEAF_TICK_MS=16` runs triggers the
+long-press selection menu; the OS keyboard overlay itself requires the
+non-headless device runtime (headless `qeaf_ime_request` returns `-1`).
 
 ## Not ported, and why
 
 | Feature | Why not |
 | --- | --- |
-| Save / save-as | ABI v6 has no write call |
-| File browser, folders | no directory listing in the ABI |
-| Pen-drag range selection | replaced by tap-to-place-caret; the buffer still supports selections, the UI does not expose them |
-| Preference persistence | nothing to write to |
-| Find, symbol palette, name entry | dropped with the multi-screen UI; `qeaf_buffer_find` still exists and is tested |
+| Save as / file browser UI | projects persist under app-private storage on v8, but exposing a folder browser is left for a future screen |
+| Pre-v8 hosts | `create()` requires `qeaf_app_api_v8`; qeaf-sim v6 cannot load the module |
+| Find, symbol palette | dropped with the multi-screen UI; `qeaf_buffer_find` still exists and is tested |
 | Encodings, localization | the raster is ASCII-only |

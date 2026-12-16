@@ -5,9 +5,9 @@ mong muốn hay mô tả của Android/APK. Nguồn sự thật là mã nguồn 
 tại:
 
 - `rootfs-overlay/usr/bin/qeaf-install` — cài `.qeapp` / `.vqea`;
-- `tools/qeaf/src/qeaf-run.c` — chạy app, giải nén `.vqea` trực tiếp, tick v7;
+- `tools/qeaf/src/qeaf-run.c` — chạy app, giải nén `.vqea` trực tiếp, tick v7, chọn bảng v8/v7/v6;
 - `tools/qeaf/src/qen_loader.c` và `qen_loader.h` — kiểm header/module;
-- `tools/qeaf/src/qeaf_host.c` — bảng API v6/v7, quyền, storage, vẽ chữ;
+- `tools/qeaf/src/qeaf_host.c` — bảng API v6–v8, quyền, storage, vẽ chữ, clipboard và overlay bàn phím;
 - `tools/launcher/launcher.c` — đọc `/opt/apps/<id>/app.conf`;
 - `docs/qeaf.md` — mô tả runtime của OS.
 
@@ -151,10 +151,27 @@ ABI v7 thêm ghi/liệt kê/xoá dưới `<app-dir>/data/`:
 
 ### Timer v7
 
-`qeaf-run` chọn bảng v6 cho module ABI 2–6 và bảng v7 cho module ABI 7. Với v7,
-nó gọi export tuỳ chọn `on_tick(handle, now_ms, dt_ms)` khoảng 16 ms/lần; `dt_ms`
-bị kẹp và tick lỡ được gộp. `QEAF_TEST_TICKS`/`QEAF_TICK_MS` chỉ dùng cho test
-headless. `qeaf-sim.exe` không hỗ trợ v7 vì source C của nó không còn trong repo.
+`qeaf-run` chọn bảng v6 cho module ABI 2–6, bảng v7 cho module ABI 7 và bảng
+v8 cho module ABI 8. Với v7/v8 nó gọi export tuỳ chọn
+`on_tick(handle, now_ms, dt_ms)` khoảng 16 ms/lần; `dt_ms` bị kẹp và tick lỡ
+được gộp. `QEAF_TEST_TICKS`/`QEAF_TICK_MS` chỉ dùng cho test headless.
+`qeaf-sim.exe` không hỗ trợ v7/v8 vì source C của nó không còn trong repo.
+
+### Dịch vụ OS v8
+
+- Clipboard: `qeaf_clip_set_text/uri/file`, `qeaf_clip_peek`, `qeaf_clip_count`,
+  `qeaf_clip_clear` dùng chung `nova-clipboard` (`/opt/state/clipboard.d`, đổi
+  bằng `NOVA_STATE_DIR`; 24 mục, TEXT/FILE/IMAGE/URI, dedup-to-front, mirror
+  `/opt/state/clipboard`). `clip_set_file` cần `storage.read` và file thường
+  tồn tại. Cùng kho với Files/browser/launcher/shell.
+- Bàn phím hệ thống: `qeaf_ime_request/poll/cancel` mở overlay cục bộ của
+  `qeaf-run` (`qeaf_host.c`) vẽ bằng `nova-kb`; TEXT có Telex VI + nút
+  Clipboard, NUMERIC trang số, PASSWORD không Telex/clipboard/log. Headless
+  trả `-1` khi request. Không còn Unix socket IME cho app QEAF.
+- Cỡ chữ: `font_scale_percent` đọc `/opt/state/font_scale`, kẹp 85–150; app
+  nhân cỡ chữ Material theo giá trị này (CodeEditor cũng scale grid/gutter).
+- `qeaf-app` ABI 8 phải khai báo `abi_version: 8` và import `qeaf_app_api_v8`;
+  wrapper C ở `framework/application_api/qeaf_os_services.h`, Rust `ApiV8`.
 
 ### Chữ và font
 
@@ -222,7 +239,7 @@ Kỳ vọng package hợp lệ:
 ```text
 INSTALL-OK <id>
 qeaf-run: dir=... perms=0x...
-qeaf-run: abi=6 code=<n> exports=<n>      # hoặc abi=7 với package v7
+qeaf-run: abi=6 code=<n> exports=<n>      # abi=7/8 với package v7/v8
 qeaf-run: start() = 0
 ```
 

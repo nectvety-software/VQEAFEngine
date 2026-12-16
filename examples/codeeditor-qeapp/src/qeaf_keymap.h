@@ -31,6 +31,9 @@
 #define QK_KEY_UP         103
 #define QK_KEY_DOWN       108
 #define QK_KEY_A          30
+/* Android-style back (sent by qeaf-run's edge-back gesture) and Escape. */
+#define QK_KEY_ESC        1
+#define QK_KEY_BACK       158
 
 /* The character `code` types, or 0 when the code is not a character key.
  * `shift` selects the upper symbol of the key (KEY_2 -> '@'). */
