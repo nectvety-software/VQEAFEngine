@@ -1,0 +1,26 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 7,
+  "runtime": "native",
+  "id": "org.vqeaf.gamepad-ui",
+  "name": "Gamepad UI",
+  "version": "1.0.0",
+  "description": "Polished multi-touch virtual joystick and A/B/X/Y face buttons (qeaf_gamepad_ui.h)",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "roboto",
+  "orientation": "landscape",
+  "min_os": "0.2.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive"
+  ],
+  "dependencies": [],
+  "signature": null
+}

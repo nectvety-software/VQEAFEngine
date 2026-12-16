@@ -6,6 +6,7 @@ trong app v7 vì prefix tương thích):
 ```text
 framework/application_api/qeaf_game.h      2D
 framework/application_api/qeaf_game3d.h    3D / 2.5D
+framework/application_api/qeaf_gamepad_ui.h joystick + A/B/X/Y UI
 product/vqeafengine/api/qeaf_game*.h       bản mirror cho build
 ```
 
@@ -19,6 +20,7 @@ không có GPU/shader API trong ABI v6.
 |---|---|
 | Platformer, top-down, tilemap, sprite, UI game | `qeaf_game.h` |
 | 2.5D isometric, camera perspective, mesh, billboard, fog | `qeaf_game3d.h` |
+| Joystick analog + nút A/B/X/Y đa chạm, có glow/ripple | `qeaf_gamepad_ui.h` |
 | Cả hai trong một app | include cả hai; `qeaf_game3d.h` đã include `qeaf_game.h` |
 
 ### 2D — `qeaf_game.h`
