@@ -61,8 +61,8 @@ def validate_manifest(m):
         if m.get("runtime") != "native":
             errors.append("runtime must be native for format_version 2")
         if not isinstance(m.get("abi_version"), int) or \
-                m.get("abi_version") not in (2, 3, 4, 5, 6, 7, 8):
-            errors.append("abi_version must be 2, 3, 4, 5, 6, 7 or 8")
+                m.get("abi_version") not in (2, 3, 4, 5, 6, 7, 8, 9):
+            errors.append("abi_version must be 2, 3, 4, 5, 6, 7, 8 or 9")
         entry = str(m.get("entry", ""))
         if not re.fullmatch(r"^[A-Za-z0-9_./-]+\.qen$", entry) or \
                 entry.startswith("/") or ".." in entry.split("/"):
@@ -271,13 +271,22 @@ def load_qesim():
     return module
 
 
-def simulator_sources_present():
-    """Are the C sources the host simulator is compiled from still on disk?
+@lru_cache(maxsize=1)
+def load_vqe_tool():
+    """The .vqe library packer/verifier/resolver (sdk/tools/vqe.py)."""
+    source = Path(__file__).resolve().parents[1] / "tools" / "vqe.py"
+    spec = importlib.util.spec_from_file_location("qeaf_vqe", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
-    `qesim.CORE_SOURCES` points at `platform/violet/**` and `framework/simulator/**`.
-    Those trees are no longer in this repository, so a rebuild cannot succeed --
-    but a previously built `qeaf-sim.exe` still runs fine, and refusing to use it
-    turned a working simulator into a hard error.
+
+def simulator_sources_present():
+    """Are the C sources the host simulator is compiled from on disk?
+
+    `qesim.CORE_SOURCES` lists the Windows simulator sources under
+    `sdk/simulator/win32/`. When they are absent (installed IDE payload) a
+    previously built `qeaf-sim.exe` is still used.
     """
     try:
         qesim = load_qesim()
@@ -414,17 +423,16 @@ def run_simulate(package, device=None, panel_fb=None, list_devices=False,
         except (OSError, ValueError) as exc:
             print("ERROR:", exc, file=sys.stderr)
             return 1
-        sim_abi = 7
     elif not exe.is_file():
         print("ERROR: the host simulator cannot be built: its C sources "
-              "(platform/violet/**, framework/simulator/**) are not present, and "
-              "there is no prebuilt %s to fall back to." % exe, file=sys.stderr)
+              "(sdk/simulator/win32/**) are not present, and there is no "
+              "prebuilt %s to fall back to." % exe, file=sys.stderr)
         return 1
     else:
         # Deliberately quiet on stdout: `simulate` output is parsed by scripts.
         print("simulate: C sources absent, using prebuilt %s" % exe.name,
               file=sys.stderr)
-        sim_abi = 6
+    sim_abi = 9
     args = [str(exe)]
     if list_devices:
         args.append("--list-devices")
@@ -614,6 +622,14 @@ def run_net(args):
 
 
 def main():
+    # `qeaf vqe ...` forwards everything after the command to sdk/tools/vqe.py
+    # untouched (argparse would steal --help and options before REMAINDER).
+    argv = sys.argv[1:]
+    if argv and argv[0] == "vqe":
+        try:
+            return load_vqe_tool().main(argv[1:])
+        except SystemExit as exc:
+            return exc.code if isinstance(exc.code, int) else 1
     parser = argparse.ArgumentParser(prog="qeaf", description="VQEAF OS native QEAPP SDK")
     sub = parser.add_subparsers(dest="command", required=True)
     create = sub.add_parser("create"); create.add_argument("name")
@@ -624,6 +640,10 @@ def main():
                               help="Scaffold a native C QEAPP project")
     native_group.add_argument("--rust", action="store_true",
                               help="Scaffold a freestanding Rust QEAPP project")
+    native_group.add_argument("--vqgraphies", action="store_true",
+                              help="Scaffold a native VQGraphies (VQEABI) project "
+                                   "on ABI v9; implies --native and links the "
+                                   "bundled libs/vqgraphies library")
     create.add_argument("--arch", choices=("arm64", "aarch64", "x86_64"), default="arm64",
                         help="Native architecture (default: arm64 for the NovaLinux "
                              "violet device; use x86_64 for the bundled qeaf-sim "
@@ -694,10 +714,20 @@ def main():
         if action_name == "fetch":
             fetch.add_argument("--output", default=None,
                                help="Write the body to this file instead of stdout")
+    vqe_parser = sub.add_parser("vqe", add_help=False,
+                                help=".vqe library packages: pack, list, verify, extract, resolve "
+                                     "(pass --help after 'vqe' for the subcommands)")
+    vqe_parser.add_argument("vqe_args", nargs=argparse.REMAINDER,
+                            help="Arguments for sdk/tools/vqe.py (see 'qeaf vqe --help')")
     sub.add_parser("version")
     args = parser.parse_args()
     if args.command == "version":
         print("VQEAF SDK 0.1.0"); return 0
+    if args.command == "vqe":
+        try:
+            return load_vqe_tool().main(args.vqe_args)
+        except SystemExit as exc:
+            return exc.code if isinstance(exc.code, int) else 1
     if args.command == "net":
         return run_net(args)
     if args.command == "toolchain":
@@ -707,6 +737,13 @@ def main():
         print("QEAPP format: v1 declarative, v2 native")
         print("Package signatures: HMAC-SHA256 development key (not publisher authentication)")
         print("Native module execution: host simulator (x86_64) via 'qeaf simulate'; Violet device runtime")
+        try:
+            vqg = load_compiler().load_vqg()
+            root = vqg.find_vqgraphies()
+            print("VQGraphies: %s at %s (VQEABI, ABI v6..v9)" %
+                  (vqg.version_string(root), root))
+        except ValueError as exc:
+            print("VQGraphies: unavailable (%s)" % exc)
         tools = load_toolchain()
         zig = tools.find_zig(required=False)
         if zig is None:
@@ -730,18 +767,25 @@ def main():
         create_arch = "arm64" if args.arch == "aarch64" else args.arch
         name = project.name
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-        template_name = ("hello-qeapp-rust" if args.rust else
+        is_native = args.native or args.rust or args.vqgraphies
+        template_name = ("hello-qeapp-vqgraphies" if args.vqgraphies else
+                         "hello-qeapp-rust" if args.rust else
                          "hello-qeapp-native" if args.native else "hello-qeapp")
         template = Path(__file__).resolve().parents[1] / "templates" / template_name
         try:
             compiler = load_compiler()
+            template_packaging = json.loads(
+                (template / "packaging" / "package.json").read_text(encoding="utf-8"))
             packaging = {"format": "qeapp-packaging", "format_version": 1,
                          "name": args.package_name if args.package_name is not None else slug}
+            for key, value in template_packaging.items():
+                if key not in ("format", "format_version", "name"):
+                    packaging[key] = value
             compiler.validate_packaging(packaging)
             manifest = json.loads((template / "manifest.json").read_text(encoding="utf-8"))
             manifest.update({"id": args.id if args.id is not None else "org.example." + slug,
                              "name": name})
-            if args.native or args.rust:
+            if is_native:
                 manifest.update({"entry": "native/%s/app.qen" % create_arch,
                                  "architecture": [create_arch]})
             errors = validate_manifest(manifest)
@@ -755,7 +799,7 @@ def main():
                             ignore=shutil.ignore_patterns("build", "__pycache__"))
             (project / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             (project / "packaging" / "package.json").write_text(json.dumps(packaging, indent=2) + "\n", encoding="utf-8")
-            if args.native or args.rust:
+            if is_native:
                 module = project / manifest["entry"]
                 module.parent.mkdir(parents=True, exist_ok=True)
                 module.write_bytes(load_qen().build_stub(
@@ -777,7 +821,8 @@ def main():
         except (OSError, ValueError) as exc:
             print("ERROR:", exc, file=sys.stderr)
             return 1
-        kind = ("Rust native QEAPP" if args.rust else
+        kind = ("VQGraphies native QEAPP" if args.vqgraphies else
+                "Rust native QEAPP" if args.rust else
                 "C native QEAPP" if args.native else "structured QEAPP")
         print("Created", project, "from the", kind, "template")
         return 0

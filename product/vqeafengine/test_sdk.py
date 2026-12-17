@@ -234,32 +234,27 @@ class TestEntryPointTests(unittest.TestCase):
 
 
 class SimulatorAvailabilityTests(unittest.TestCase):
-    """`qeaf simulate` must not be a hard error just because a rebuild is
-    impossible.
+    """`qeaf simulate` builds the ABI v9 host simulator from the repo sources.
 
-    The host simulator is compiled from `platform/violet/**` and
-    `framework/simulator/**`, and those trees are no longer in this repository.
-    Before the fallback, `simulate` called `build_simulator()` unconditionally
-    and every invocation died with `FileNotFound` on the first missing source --
-    even though a perfectly good `build/qeapp-simulator/qeaf-sim.exe` was sitting
-    there. An already-built binary is the normal case for an installed IDE, so
-    the CLI has to prefer "reuse it" over "fail".
+    The Windows simulator lives in `sdk/simulator/win32/` (Win32 host at ABI
+    v6..v9). `run_simulate` compiles it with the SDK Zig toolchain when those
+    sources are on disk, and falls back to a prebuilt `build/qeapp-simulator/
+    qeaf-sim.exe` (installed IDE payload) when they are absent, reporting that
+    fallback on stderr only so parsed stdout stays clean.
     """
 
-    def test_cli_prefers_a_rebuild_only_when_the_sources_exist(self) -> None:
+    def test_cli_prefers_a_rebuild_when_the_sources_exist(self) -> None:
         source = CLI.read_text(encoding="utf-8")
         self.assertIn("def simulator_sources_present", source)
         body = source.split("def run_simulate")[1].split("\ndef ")[0]
         self.assertIn("simulator_sources_present()", body,
                       "run_simulate no longer checks whether a rebuild is possible")
-        # The prebuilt path must still be reachable, and must be the fallback.
+        self.assertIn("build_simulator", body)
         self.assertIn("qeaf-sim.exe", body)
+        self.assertIn("sim_abi = 9", body)
 
-    def test_missing_sources_are_reported_on_stderr_not_stdout(self) -> None:
-        """simulate's stdout is parsed by scripts; chatter would corrupt it.
-
-        Behavioural, not source-text: run the real command and check the stream.
-        """
+    def test_sources_present_means_no_fallback_chatter(self) -> None:
+        """simulate's stdout is parsed by scripts; chatter would corrupt it."""
         exe = REPO / "build" / "qeapp-simulator" / "qeaf-sim.exe"
         if not exe.is_file():
             self.skipTest("no prebuilt simulator to fall back to")
@@ -270,24 +265,17 @@ class SimulatorAvailabilityTests(unittest.TestCase):
         self.assertIn("violet", proc.stdout, "device list missing from stdout")
         self.assertNotIn("sources absent", proc.stdout,
                          "diagnostic leaked into the parsed stdout stream")
-        self.assertIn("sources absent", proc.stderr,
-                      "the fallback should say why it did not rebuild")
 
-    def test_the_simulator_source_list_is_still_what_we_think_it_is(self) -> None:
-        """If the sources come back, this test flips and the fallback goes quiet.
-
-        Pinning the current absence is deliberate: it documents *why* the
-        fallback exists and fails loudly if someone restores half the tree.
-        """
+    def test_the_simulator_sources_are_present_and_abi_v9(self) -> None:
         module = importlib.util.spec_from_file_location(
             "qeaf_qesim_probe", SDK / "simulator" / "qesim.py")
         qesim = importlib.util.module_from_spec(module)
         module.loader.exec_module(qesim)
         missing = [Path(src).name for src in qesim.CORE_SOURCES
                    if not Path(src).is_file()]
-        self.assertTrue(missing, "all simulator sources are present again: the "
-                                "prebuilt fallback is no longer needed, update "
-                                "run_simulate and this test")
+        self.assertEqual(missing, [], "simulator sources disappeared from the SDK")
+        self.assertTrue(any(Path(src).name == "qeaf_sim.c"
+                            for src in qesim.CORE_SOURCES))
 
 
 class NoDeadAbsolutePathsTests(unittest.TestCase):
@@ -793,7 +781,7 @@ class ManifestValidationTests(unittest.TestCase):
     def test_entry_must_match_the_declared_architecture(self) -> None:
         self.assertIn("SUPPORTED_ABI_VERSIONS",
                       (SDK / "compiler" / "qen.py").read_text(encoding="utf-8"))
-        self.assertIn("abi_version must be 2, 3, 4, 5, 6 or 7",
+        self.assertIn("abi_version must be 2, 3, 4, 5, 6, 7, 8 or 9",
                       CLI.read_text(encoding="utf-8"))
 
     def test_package_ceilings_are_env_driven(self) -> None:
@@ -1122,7 +1110,7 @@ class DeviceCompatibilityTests(unittest.TestCase):
 
     def _package(self, tmp: Path, arch: str = "arm64", *, entry: str | None = None,
                  icon_bytes: int = 16384, compression=zipfile.ZIP_STORED,
-                 abi: int = 6) -> Path:
+                 abi: int = 6, permissions: list[str] | None = None) -> Path:
         package = self._load("package_compat", "qeapp/package.py")
         qen = self._load("qen_compat", "compiler/qen.py")
         native = ("native/arm64/app.qen" if arch in ("arm64", "aarch64")
@@ -1132,7 +1120,8 @@ class DeviceCompatibilityTests(unittest.TestCase):
             "runtime": "native", "id": "org.example.compat",
             "name": "Compat", "version": "1.0.0", "min_os": "0.2.0",
             "entry": entry or native, "icon": "assets/icon.rgba",
-            "architecture": [arch], "permissions": ["ui.display"],
+            "architecture": [arch],
+            "permissions": list(permissions or ["ui.display"]),
             "dependencies": [],
         }
         entries = {
@@ -1183,6 +1172,26 @@ class DeviceCompatibilityTests(unittest.TestCase):
             metadata = package.preview_package(target)
             self.assertEqual(metadata["abi_version"], 7)
 
+    def test_abi_v9_package_uses_the_v9_import_and_net_permission(self) -> None:
+        package = self._load("package_v9", "qeapp/package.py")
+        device = self._load("device_v9", "qeapp/device.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            target = self._package(
+                Path(tmp), abi=9,
+                permissions=["ui.display", "net.internet"])
+            self.assertEqual(device.check_package(target), [])
+            metadata = package.preview_package(target)
+            self.assertEqual(metadata["abi_version"], 9)
+
+    def test_unknown_permission_is_still_rejected(self) -> None:
+        package = self._load("package_badperm", "qeapp/package.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            target = self._package(
+                Path(tmp), abi=9, permissions=["ui.display", "net.everything"])
+            with self.assertRaises(package.QEAPPError) as caught:
+                package.preview_package(target)
+            self.assertEqual(caught.exception.code, "MANIFEST_INVALID")
+
     def test_device_check_rejects_x86_and_a_short_icon(self) -> None:
         device = self._load("device_bad", "qeapp/device.py")
         with tempfile.TemporaryDirectory() as tmp:
@@ -1219,6 +1228,83 @@ class DeviceCompatibilityTests(unittest.TestCase):
         self.assertIsNone(device.runtime_entry('{"entry_point": "x"}'),
                           "the runtime scans for the quoted key, not a substring")
         self.assertIsNone(device.installer_fields("{\n  \"name\": \"X\"\n}")["id"])
+
+
+class VqGraphiesIntegrationTests(unittest.TestCase):
+    """The bundled VQGraphies library and its SDK build path (ABI v9 VQEABI)."""
+
+    def setUp(self) -> None:
+        spec = importlib.util.spec_from_file_location(
+            "qeaf_compiler_vqg", COMPILER)
+        self.compiler = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.compiler)
+        self.vqg = self.compiler.load_vqg()
+
+    def test_bundled_checkout_resolves_with_all_sources(self) -> None:
+        root = self.vqg.find_vqgraphies()
+        self.assertEqual(root, (REPO / "libs" / "vqgraphies").resolve())
+        for rel in self.vqg.LIBRARY_SOURCES:
+            self.assertTrue((root / rel).is_file(), rel)
+        self.assertTrue((root / self.vqg.FONT_PATH).is_file())
+        self.assertEqual(self.vqg.version_string(root), "0.2.0")
+
+    def test_bundled_abi_headers_match_the_framework(self) -> None:
+        """VQEABI vendors the QEAF headers; drift would hide a v9 mismatch."""
+        vendored = REPO / "libs" / "vqgraphies" / "include" / "vqeabi"
+        for name in ("qeaf_api.h", "qeaf_native_abi.h"):
+            self.assertEqual((vendored / name).read_bytes(),
+                             (HEADERS / name).read_bytes(), name)
+
+    def test_packaging_libraries_validation(self) -> None:
+        base = {"format": "qeapp-packaging", "format_version": 1, "name": "x"}
+        self.assertEqual(self.compiler.validate_packaging(
+            dict(base, libraries=["vqgraphies"])), "x")
+        self.assertEqual(self.compiler.validate_packaging(base), "x")
+        for bad in ("vqgraphies", ["vqgraphies", "vqgraphies"], ["nope"], [1]):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                self.compiler.validate_packaging(dict(base, libraries=bad))
+
+    def test_create_vqgraphies_scaffold_builds(self) -> None:
+        zig_or_skip(self)
+        with tempfile.TemporaryDirectory(prefix="qeaf-vqg-create-") as temp:
+            project = Path(temp) / "VqgApp"
+            created = subprocess.run(
+                [sys.executable, str(CLI), "create", str(project),
+                 "--vqgraphies", "--id", "org.example.vqgapp",
+                 "--package-name", "vqg-app"],
+                capture_output=True, text=True, encoding="utf-8",
+                errors="replace")
+            self.assertEqual(created.returncode, 0,
+                             created.stdout + created.stderr)
+            manifest = json.loads(
+                (project / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["abi_version"], 9)
+            self.assertIn("net.internet", manifest["permissions"])
+            packaging = json.loads(
+                (project / "packaging" / "package.json").read_text(encoding="utf-8"))
+            self.assertEqual(packaging.get("libraries"), ["vqgraphies"])
+            self.assertEqual((project / manifest["entry"]).read_bytes()[10], 9)
+
+            built = subprocess.run(
+                [sys.executable, str(CLI), "build", str(project),
+                 "--target", "x86_64", "--config", "release"],
+                capture_output=True, text=True, encoding="utf-8",
+                errors="replace", timeout=300)
+            self.assertEqual(built.returncode, 0,
+                             built.stdout + built.stderr)
+            package = project / "build" / "releases" / "vqg-app-x86_64.qeapp"
+            inspected = subprocess.run(
+                [sys.executable, str(CLI), "inspect", str(package), "--json"],
+                capture_output=True, text=True, encoding="utf-8",
+                errors="replace")
+            self.assertEqual(inspected.returncode, 0,
+                             inspected.stdout + inspected.stderr)
+            report = json.loads(inspected.stdout)
+            self.assertEqual(report["module"]["abi_version"], 9)
+            self.assertEqual(report["module"]["imports"], ["qeaf_app_api_v9"])
+            names = {item["name"] for item in report["module"]["exports"]}
+            self.assertIn("on_tick", names)
+            self.assertGreater(report["module"]["rodata_size"], 243180)
 
 
 if __name__ == "__main__":

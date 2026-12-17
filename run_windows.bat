@@ -145,6 +145,9 @@ if errorlevel 1 goto :failed
 echo [TEST] test_sim_arena_bound.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_sim_arena_bound.py"
 if errorlevel 1 goto :failed
+echo [TEST] test_vqe_packages.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_vqe_packages.py"
+if errorlevel 1 goto :failed
 echo [TEST] examples/game3d-qeapp-native
 "%VENV_PY%" "%ROOT_DIR%examples\game3d-qeapp-native\tests\test_demo.py"
 if errorlevel 1 goto :failed

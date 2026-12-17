@@ -7,7 +7,7 @@
 //! ```text
 //!  0   char[9]  magic "QEAF-QEN1"
 //!  9   u8       module_version (1)
-//! 10   u8       abi_version (2..=7)
+//! 10   u8       abi_version (2..=9)
 //! 11   u8       arch (1 = arm64, 2 = x86_64)
 //! 12   u8       flags (0)
 //! 13   u16      header_size (64)
@@ -106,6 +106,8 @@ pub fn import_by_abi(abi: u8) -> Option<&'static str> {
         5 => Some("qeaf_app_api_v5"),
         6 => Some("qeaf_app_api_v6"),
         7 => Some("qeaf_app_api_v7"),
+        8 => Some("qeaf_app_api_v8"),
+        9 => Some("qeaf_app_api_v9"),
         _ => None,
     }
 }
@@ -414,9 +416,9 @@ pub fn validate(data: &[u8], expected_arch: Option<Arch>) -> Vec<String> {
     if h.module_version != MODULE_VERSION {
         errors.push(format!("module_version must be {MODULE_VERSION}"));
     }
-    let abi_known = (2..=7).contains(&h.abi_version);
+    let abi_known = (2..=9).contains(&h.abi_version);
     if !abi_known {
-        errors.push("abi_version must be 2, 3, 4, 5, 6 or 7".to_string());
+        errors.push("abi_version must be 2, 3, 4, 5, 6, 7, 8 or 9".to_string());
     }
     if abi_known && h.code_size != 0 && h.min_api != h.abi_version as u16 {
         errors.push("min_api must equal abi_version".to_string());
@@ -444,7 +446,7 @@ pub fn validate(data: &[u8], expected_arch: Option<Arch>) -> Vec<String> {
                 ));
             }
         }
-        for abi in 2..=7u8 {
+        for abi in 2..=9u8 {
             if abi != h.abi_version {
                 if let Some(other) = import_by_abi(abi) {
                     if seen.contains(other) {
@@ -594,7 +596,7 @@ pub fn build_stub(
     abi_version: Option<u8>,
 ) -> Result<Vec<u8>, QenError> {
     let abi = abi_version.unwrap_or(2);
-    if !(2..=7).contains(&abi) {
+    if !(2..=9).contains(&abi) {
         return Err(QenError::UnsupportedAbi(abi));
     }
     let min_api = min_api.unwrap_or(abi as u16);
@@ -688,7 +690,7 @@ impl<'a> ModuleSpec<'a> {
 
 /// Build a real module from linked sections.
 pub fn build_module(spec: &ModuleSpec<'_>) -> Result<Vec<u8>, QenError> {
-    if !(2..=7).contains(&spec.abi_version) {
+    if !(2..=9).contains(&spec.abi_version) {
         return Err(QenError::UnsupportedAbi(spec.abi_version));
     }
     if spec.min_api != spec.abi_version as u16 {
@@ -782,7 +784,7 @@ mod tests {
 
     #[test]
     fn stub_is_valid_for_every_abi() {
-        for abi in 2..=7u8 {
+        for abi in 2..=9u8 {
             for arch in [Arch::Arm64, Arch::X86_64] {
                 let stub = build_stub(arch, None, Some(abi)).unwrap();
                 assert_eq!(stub.len(), HEADER_SIZE);

@@ -1,6 +1,6 @@
 ---
 name: qeafengine-agent
-description: Develop, inspect, validate, run and document VQEAFEngine QEAPP native apps (C and Rust), the Python QEAF SDK, the Rust tooling crates (vqeaf), and the header-only game layers. Use for .qeapp/.qen ABI v6 (default), v7 (timer/storage on LinuxViolet) and v8 (system keyboard IME, shared clipboard history, font scale), Material UI, per-app font selection from fonts/font_catalog.json, 720x1560 canvas, qeaf-sim v6 runtime, package signatures, touch input, framebuffer proof, .vqea bundles, and the VQEAF virtual device. Never use MRE/VXP/VXPEmu.
+description: Develop, inspect, validate, run and document VQEAFEngine QEAPP native apps (C and Rust), the Python QEAF SDK, the Rust tooling crates (vqeaf), and the header-only game layers. Use for .qeapp/.qen ABI v6 (default), v7 (timer/storage on LinuxViolet) v8 (system keyboard IME, shared clipboard history, font scale) and v9 (host-brokered TCP/UDP internet sockets, net.internet), Material UI, per-app font selection from fonts/font_catalog.json, 720x1560 canvas, qeaf-sim v6 runtime, package signatures, touch input, framebuffer proof, .vqea bundles, and the VQEAF virtual device. Never use MRE/VXP/VXPEmu.
 ---
 
 # QEAFEngine Agent
@@ -24,7 +24,7 @@ for VQEAFEngine-specific behaviour.
 
 ## Required rules
 
-1. Target the QEAPP canvas **720×1560**, format version 2. Default to **ABI v6**; use **ABI v7** only when the app needs `now_ms`, `on_tick` or app-private storage, and **ABI v8** when it needs the system keyboard (`qeaf_ime_*`), shared clipboard (`qeaf_clip_*`) or system font scale (`qeaf_font_scale_percent`). v7/v8 modules must run on LinuxViolet `qeaf-run` / `qeaf-run-host`, not the v6-only prebuilt qeaf-sim.
+1. Target the QEAPP canvas **720×1560**, format version 2. Default to **ABI v6**; use **ABI v7** only when the app needs `now_ms`, `on_tick` or app-private storage, and **ABI v8** when it needs the system keyboard (`qeaf_ime_*`), shared clipboard (`qeaf_clip_*`) system font scale (`qeaf_font_scale_percent`), and **ABI v9** when it needs internet connectivity (`qeaf_net_*` in `qeaf_net.h`, permission `net.internet`, docs/ABI_V9.md). v7/v8/v9 modules must run on LinuxViolet `qeaf-run` / `qeaf-run-host`, not the v6-only prebuilt qeaf-sim.
 2. There is no MRE/VXP layer. Do not mention or invoke `.vxp`, VXPEmu, `coremre`,
    ARM GCC or S30+ tools.
 3. Validate a package with `qeaf.py validate` before executing it.
@@ -58,11 +58,24 @@ for VQEAFEngine-specific behaviour.
     docs/OS_SERVICES.md, docs/OS_SERVICES_PROMPT.md); text sizes scale by
     `qeaf_font_scale_percent()`. Implemented in ABI v8
     (`qeaf_app_api_v8`, `qeaf_os_services.h`); v6/v7 tables stay frozen.
+    Internet access is ABI v9: `qeaf_app_api_v9`, `qeaf_net.h`
+    (`qeaf_net_resolve/open/state/send/recv/close`), permission
+    `net.internet`; non-blocking sockets polled from `on_tick`, no TLS.
     On host preview headless `qeaf_ime_request` returns -1: degrade
     without drawing fake keys; password/PIN content never reaches the
     clipboard or logs. Long-press text selection must show highlighted
     text, two draggable selection handles and a menu whose Copy/Cut/Paste
     actions call `qeaf_clip_*`. Details: `references/os-services.md`.
+
+14. VQGraphies (bản sao `libs/vqgraphies`, VQEABI 1.0) là thư viện đồ họa
+    tích hợp: dự án native bật bằng `"libraries": ["vqgraphies"]` trong
+    `packaging/package.json` hoặc `qeaf create <tên> --vqgraphies` (ABI 9).
+    SDK tự link VQE + QEAF + VQEABI + lifecycle mặc định + `vqeabi_rt.c` +
+    Montserrat nhúng — app chỉ định nghĩa `vqeabi_app_descriptor()` và dựng
+    trang trong `build()`, không thêm `libc.c`/`create()` riêng. Mạng dùng
+    `vqeabi_net_*` (ABI v9, quyền `net.internet`); gói v9 chỉ chạy trên
+    LinuxViolet `qeaf-run`/`qeaf-run-host`, không chạy `qeaf-sim` v6. Chi
+    tiết: `docs/VQGRAPHIES.md`.
 
 ## Key references
 
@@ -75,6 +88,7 @@ for VQEAFEngine-specific behaviour.
 - `docs/FONTS.md` — font catalog, `manifest.font`, per-app selection, licensing.
 - `docs/GAME_ENGINE.md` — `qeaf_game.h` 2D layer.
 - `docs/GAME_3D.md` — `qeaf_game3d.h` 2.5D/3D layer.
+- `docs/VQGRAPHIES.md` — bundled VQGraphies/VQEABI, `libraries: ["vqgraphies"]`, ABI v9 net helpers.
 - `docs/VQEA_FORMAT.md` — `.vqea` distribution container.
 - `docs/OS_ALIGNMENT.md` — what LinuxViolet's `qeaf-install`/`qeaf-run` actually
   do (payload install, `fonts/`+`advanced/` copy, no `assets/`, no signature

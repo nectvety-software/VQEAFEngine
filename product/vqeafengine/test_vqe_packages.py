@@ -1,0 +1,453 @@
+"""`.vqe` library packages: the standard library format of QEAF (VQE format 1).
+
+`sdk/tools/vqe.py` packs every library VQEAFEngine ships into `.vqe` packages
+modelled on VQGraphies (`D:\\os-system\\LibraryS\\VQGraphies\\docs\\VQE.md`):
+
+  * the five VQGraphies layers (engine, vqg, qeaf, amber, vqeabi) rebuilt from
+    `libs/vqgraphies` with zig, keeping the upstream ids, file names and layout;
+  * eight header-only QEAF framework packages (`org.vqeafengine.*`, kind
+    `header`) copied from `framework/application_api`;
+  * the suite bundle `org.vqeafengine` carrying all thirteen as `payload/*.vqe`.
+
+What is covered:
+  * `pack` writes 14 verified packages plus `SHA256SUMS.txt`;
+  * layer identity/version against the vendored VQGraphies, header packages and
+    the bundle manifest;
+  * `verify` rejects a changed byte, an uncovered entry, an unsafe name and a
+    missing file; a `header` package may not carry a lib;
+  * `resolve` builds a merged consumer tree for a single header package and
+    for the whole bundle (link order, assets, fonts);
+  * the bundle's own `examples/smoke.c` builds against the resolved tree with
+    only the merged include dir and the resolved archives, and runs.
+"""
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import importlib.util
+import io
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+TOOL = REPO / "sdk" / "tools" / "vqe.py"
+
+LAYER_IDS = [
+    "org.vqgraphies.engine",
+    "org.vqgraphies.vqg",
+    "org.vqgraphies.qeaf",
+    "org.vqgraphies.amber",
+    "org.vqgraphies.vqeabi",
+]
+HEADER_IDS = [
+    "org.vqeafengine.qeaf",
+    "org.vqeafengine.material",
+    "org.vqeafengine.game2d",
+    "org.vqeafengine.game3d",
+    "org.vqeafengine.gamepad-ui",
+    "org.vqeafengine.media",
+    "org.vqeafengine.net",
+    "org.vqeafengine.os-services",
+]
+BUNDLE_ID = "org.vqeafengine"
+BUNDLE_FILE = "vqeafengine-libraries-0.1.0.vqe"
+LIB_ORDER = ["lib/libvqeabi.a", "lib/libamber.a", "lib/libqeaf.a",
+             "lib/libvqg.a", "lib/libvqe.a"]
+
+
+def _load_vqe():
+    spec = importlib.util.spec_from_file_location("vqe_pack_tool", TOOL)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+vqe = _load_vqe()
+
+
+def _zig():
+    try:
+        return vqe.find_zig()
+    except ValueError:
+        return None
+
+
+@unittest.skipUnless(_zig(), "zig toolchain not available for .vqe packing")
+class VqePackTests(unittest.TestCase):
+    """Packs once into a temporary dist directory, then checks the result."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory(prefix="vqe-pack-")
+        cls.tmp = Path(cls._tmp.name)
+        cls.dist = cls.tmp / "dist"
+        cls.work = cls.tmp / "build"
+        cls._old_dist = vqe.DIST_DIR
+        cls._old_build = vqe.BUILD_DIR
+        vqe.DIST_DIR = cls.dist
+        vqe.BUILD_DIR = cls.work
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                rc = vqe.main(["pack"])
+        finally:
+            vqe.DIST_DIR = cls._old_dist
+            vqe.BUILD_DIR = cls._old_build
+        cls.pack_output = out.getvalue()
+        cls.pack_rc = rc
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def _packages(self):
+        return sorted(self.dist.glob("*.vqe"))
+
+    def test_pack_succeeds_and_reports_every_package(self):
+        self.assertEqual(self.pack_rc, 0, self.pack_output)
+        self.assertIn("vqe: packed 14 packages into", self.pack_output)
+        for pid in LAYER_IDS + HEADER_IDS + [BUNDLE_ID]:
+            self.assertIn(pid, self.pack_output)
+
+    def test_pack_writes_fourteen_packages_and_sha256sums(self):
+        files = self._packages()
+        self.assertEqual(len(files), 14)
+        expected = {
+            "vqgraphies-engine-0.2.0.vqe", "vqgraphies-vqg-0.2.0.vqe",
+            "vqgraphies-qeaf-0.2.0.vqe", "vqgraphies-amber-0.2.0.vqe",
+            "vqgraphies-vqeabi-0.2.0.vqe",
+            "vqeafengine-qeaf-0.1.0.vqe", "vqeafengine-material-0.1.0.vqe",
+            "vqeafengine-game2d-0.1.0.vqe", "vqeafengine-game3d-0.1.0.vqe",
+            "vqeafengine-gamepad-ui-0.1.0.vqe", "vqeafengine-media-0.1.0.vqe",
+            "vqeafengine-net-0.1.0.vqe", "vqeafengine-os-services-0.1.0.vqe",
+            BUNDLE_FILE,
+        }
+        self.assertEqual({p.name for p in files}, expected)
+
+        sums_file = self.dist / "SHA256SUMS.txt"
+        self.assertTrue(sums_file.is_file())
+        sums = {}
+        for line in sums_file.read_text(encoding="ascii").splitlines():
+            digest, name = line.split("  ", 1)
+            sums[name] = digest
+        self.assertEqual(set(sums), expected)
+        for path in files:
+            self.assertEqual(
+                sums[path.name], hashlib.sha256(path.read_bytes()).hexdigest(),
+                path.name)
+
+    def test_every_package_passes_verify(self):
+        kinds = {}
+        for path in self._packages():
+            entries, manifest = vqe.verify_file(path)
+            kinds[manifest["id"]] = manifest["kind"]
+            self.assertEqual(manifest["format"], "vqe")
+            self.assertEqual(manifest["format_version"], 1)
+        for pid in LAYER_IDS:
+            self.assertIn(kinds[pid], ("engine", "component"))
+        self.assertEqual(kinds["org.vqgraphies.engine"], "engine")
+        for pid in HEADER_IDS:
+            self.assertEqual(kinds[pid], "header")
+        self.assertEqual(kinds[BUNDLE_ID], "bundle")
+
+    def test_layers_keep_the_upstream_identity_and_layout(self):
+        expected = {
+            "org.vqgraphies.engine": ("vqgraphies-engine-0.2.0.vqe", "engine",
+                                      [], "lib/libvqe.a", 5),
+            "org.vqgraphies.vqg": ("vqgraphies-vqg-0.2.0.vqe", "component",
+                                   ["org.vqgraphies.engine"], "lib/libvqg.a", 19),
+            "org.vqgraphies.qeaf": ("vqgraphies-qeaf-0.2.0.vqe", "component",
+                                    ["org.vqgraphies.engine"], "lib/libqeaf.a", 18),
+            "org.vqgraphies.amber": ("vqgraphies-amber-0.2.0.vqe", "component",
+                                     ["org.vqgraphies.engine", "org.vqgraphies.qeaf"],
+                                     "lib/libamber.a", 14),
+            "org.vqgraphies.vqeabi": ("vqgraphies-vqeabi-0.2.0.vqe", "component",
+                                      ["org.vqgraphies.engine", "org.vqgraphies.qeaf"],
+                                      "lib/libvqeabi.a", 5),
+        }
+        for pid, (filename, kind, deps, lib, ncomp) in expected.items():
+            entries, manifest = vqe.verify_file(self.dist / filename)
+            self.assertEqual(manifest["id"], pid)
+            self.assertEqual(manifest["kind"], kind)
+            self.assertEqual(manifest["version"], "0.2.0")
+            self.assertEqual([d["id"] for d in manifest["dependencies"]], deps)
+            self.assertEqual([d["version"] for d in manifest["dependencies"]],
+                             ["=0.2.0"] * len(deps))
+            self.assertEqual([l["path"] for l in manifest["libs"]], [lib])
+            self.assertEqual(len(manifest["components"]), ncomp)
+            self.assertIn("include", manifest["include_dirs"])
+            self.assertIn(lib, entries)
+            self.assertTrue(manifest["headers"])
+            for header in manifest["headers"]:
+                self.assertIn(header, entries)
+
+        engine, _ = vqe.verify_file(self.dist / "vqgraphies-engine-0.2.0.vqe")
+        self.assertIn("include/vqe.h", engine)
+        self.assertIn("assets/fonts/Montserrat-Medium.ttf", engine)
+        self.assertIn("src/vqe_internal.h", engine)
+        self.assertIn("src/vendor/stb_truetype.h", engine)
+
+        vqeabi, _ = vqe.verify_file(self.dist / "vqgraphies-vqeabi-0.2.0.vqe")
+        self.assertIn("include/vqeabi/vqeabi.h", vqeabi)
+        self.assertIn("include/vqeabi/qeaf_api.h", vqeabi)
+        # The freestanding runtime ships in src/ but is never archived.
+        self.assertIn("src/vqeabi_rt.c", vqeabi)
+
+    def test_engine_assets_install_to_the_default_font_directory(self):
+        _, manifest = vqe.verify_file(self.dist / "vqgraphies-engine-0.2.0.vqe")
+        install = {a["path"]: a["install"] for a in manifest["assets"]}
+        self.assertEqual(
+            install["assets/fonts/Montserrat-Medium.ttf"],
+            "engine/fonts/Montserrat-Medium.ttf")
+        self.assertEqual([l["system"] for l in manifest["libs"]], [["-lm"]])
+
+    def test_header_packages_are_header_only_and_depend_on_qeaf(self):
+        direct = {}
+        for pid in HEADER_IDS:
+            filename = "vqeafengine-%s-0.1.0.vqe" % pid.rsplit(".", 1)[1]
+            entries, manifest = vqe.verify_file(self.dist / filename)
+            self.assertEqual(manifest["id"], pid, filename)
+            self.assertEqual(manifest["kind"], "header")
+            self.assertEqual(manifest["version"], "0.1.0")
+            self.assertEqual(manifest["libs"], [])
+            self.assertEqual(manifest["target"], "any")
+            self.assertTrue(manifest["headers"], pid)
+            for header in manifest["headers"]:
+                self.assertTrue(header.startswith("include/"), header)
+                self.assertIn(header, entries)
+            self.assertTrue(manifest["components"], pid)
+            direct[pid] = [d["id"] for d in manifest["dependencies"]]
+        self.assertEqual(direct["org.vqeafengine.qeaf"], [])
+        self.assertEqual(direct["org.vqeafengine.game3d"], ["org.vqeafengine.game2d"])
+        for pid in HEADER_IDS:
+            if pid == "org.vqeafengine.qeaf":
+                continue
+            seen, stack = set(), list(direct[pid])
+            while stack:
+                dep = stack.pop()
+                if dep in seen:
+                    continue
+                seen.add(dep)
+                stack.extend(direct.get(dep, []))
+            self.assertIn("org.vqeafengine.qeaf", seen, pid)
+
+    def test_bundle_carries_all_thirteen_packages(self):
+        entries, manifest = vqe.verify_file(self.dist / BUNDLE_FILE)
+        self.assertEqual(manifest["id"], BUNDLE_ID)
+        self.assertEqual(manifest["kind"], "bundle")
+        self.assertEqual(manifest["version"], "0.1.0")
+        members = {m["id"]: m for m in manifest["members"]}
+        self.assertEqual(sorted(members), sorted(LAYER_IDS + HEADER_IDS))
+        self.assertEqual(len(members), 13)
+        for pid, mem in members.items():
+            self.assertTrue(mem["path"].startswith("payload/"), mem["path"])
+            self.assertIn(mem["path"], entries)
+            if pid in LAYER_IDS:
+                self.assertEqual(mem["version"], "0.2.0")
+            else:
+                self.assertEqual(mem["version"], "0.1.0")
+            self.assertEqual(entries[mem["path"]],
+                             (self.dist / Path(mem["path"]).name).read_bytes())
+        for name in ("examples/smoke.c", "docs/VQE.md", "docs/VQGRAPHIES.md",
+                     "README.md", "checksums.sha256", "manifest.vqe.json"):
+            self.assertIn(name, entries)
+        self.assertEqual(manifest["examples"], ["examples/smoke.c"])
+
+    def test_verify_rejects_tampered_and_malformed_packages(self):
+        src = self.dist / "vqgraphies-amber-0.2.0.vqe"
+        bad = self.dist.parent / "tampered"
+        bad.mkdir(exist_ok=True)
+
+        with zipfile.ZipFile(src) as z:
+            original = {n: z.read(n) for n in z.namelist()}
+
+        def write(name, entries):
+            path = bad / name
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+                for key, data in entries.items():
+                    z.writestr(key, data)
+            return path
+
+        changed = dict(original)
+        changed["include/amber/amber.h"] += b"\n/* changed */\n"
+        with self.assertRaisesRegex(vqe.VqeError, "checksum mismatch"):
+            vqe.verify_file(write("changed.vqe", changed))
+
+        extra = dict(original)
+        extra["extra.txt"] = b"x"
+        with self.assertRaisesRegex(vqe.VqeError, "not covered by checksums"):
+            vqe.verify_file(write("extra.vqe", extra))
+
+        unsafe = dict(original)
+        unsafe["../escape.txt"] = b"x"
+        with self.assertRaisesRegex(vqe.VqeError, "unsafe entry name"):
+            vqe.verify_file(write("unsafe.vqe", unsafe))
+
+        notzip = bad / "notzip.vqe"
+        notzip.write_bytes(b"not a package")
+        with self.assertRaisesRegex(vqe.VqeError, "not a zip"):
+            vqe.verify_file(notzip)
+
+        with self.assertRaisesRegex(vqe.VqeError, "no such package"):
+            vqe.verify_file(bad / "missing.vqe")
+
+        # CLI exit code and message.
+        captured = io.StringIO()
+        with contextlib.redirect_stderr(captured):
+            rc = vqe.main(["verify", str(bad / "changed.vqe")])
+        self.assertEqual(rc, 1)
+        self.assertIn("FAIL: changed.vqe: checksum mismatch", captured.getvalue())
+
+    def test_header_kind_cannot_carry_a_lib_and_other_kinds_need_one(self):
+        def make_entries(kind, libs, headers, members=None, files=None):
+            entries = dict(files or {})
+            manifest = {
+                "format": "vqe", "format_version": 1,
+                "id": "org.vqeafengine.probe", "name": "Probe",
+                "version": "0.1.0", "kind": kind, "description": "probe",
+                "architecture": ["x86_64"], "target": "any", "dependencies": [],
+                "components": [], "include_dirs": ["include"],
+                "headers": headers, "libs": libs, "assets": [],
+                "docs": [], "examples": [],
+            }
+            if members is not None:
+                manifest["members"] = members
+            return vqe.finalize_entries(entries, manifest)
+
+        header = {"include/probe.h": b"int probe(void);\n"}
+        lib = {"lib/libprobe.a": b"!<arch>\n"}
+
+        # A valid header package passes.
+        vqe.verify_package(
+            make_entries("header", [], ["include/probe.h"], files=header), "ok")
+
+        with self.assertRaisesRegex(vqe.VqeError, "header package carries no libs"):
+            vqe.verify_package(
+                make_entries("header", [{"group": "probe", "path": "lib/libprobe.a",
+                                         "type": "static", "system": []}],
+                             ["include/probe.h"], files={**header, **lib}), "bad")
+
+        with self.assertRaisesRegex(vqe.VqeError, "needs at least one lib"):
+            vqe.verify_package(
+                make_entries("component", [], ["include/probe.h"], files=header),
+                "bad")
+
+        with self.assertRaisesRegex(vqe.VqeError, "needs at least one header"):
+            vqe.verify_package(
+                make_entries("header", [], [], files=header), "bad")
+
+        with self.assertRaisesRegex(vqe.VqeError, "needs a non-empty 'members' list"):
+            vqe.verify_package(
+                make_entries("bundle", [], [], files=header), "bad")
+
+        with self.assertRaisesRegex(vqe.VqeError, "bundle carries members"):
+            vqe.verify_package(
+                make_entries("bundle", [], ["include/probe.h"], files=header), "bad")
+
+    def test_resolve_header_package_pulls_only_its_dependencies(self):
+        out = self.tmp / "tree-material"
+        captured = io.StringIO()
+        with contextlib.redirect_stdout(captured):
+            rc = vqe.main(["resolve", str(self.dist / "vqeafengine-material-0.1.0.vqe"),
+                           str(out), "--repo", str(self.dist)])
+        self.assertEqual(rc, 0, captured.getvalue())
+        lock = json.loads((out / "vqe-resolve.json").read_text(encoding="utf-8"))
+        self.assertEqual(lock["root"]["id"], "org.vqeafengine.material")
+        self.assertEqual(lock["root"]["kind"], "header")
+        self.assertEqual([p["id"] for p in lock["packages"]],
+                         ["org.vqeafengine.material", "org.vqeafengine.qeaf"])
+        self.assertEqual(lock["libs"], [])
+        self.assertEqual(lock["include_dirs"], ["include"])
+        self.assertTrue((out / "include" / "qeaf_material.h").is_file())
+        self.assertTrue((out / "include" / "qeaf_api.h").is_file())
+        self.assertTrue((out / "include" / "qeaf_native_abi.h").is_file())
+        self.assertFalse((out / "lib").exists())
+        self.assertFalse((out / "include" / "qeaf_game.h").exists())
+
+    def test_resolve_reports_a_missing_dependency(self):
+        iso = self.tmp / "isolated"
+        iso.mkdir(exist_ok=True)
+        shutil.copy(self.dist / "vqgraphies-amber-0.2.0.vqe", iso)
+        captured = io.StringIO()
+        with contextlib.redirect_stderr(captured):
+            rc = vqe.main(["resolve", str(iso / "vqgraphies-amber-0.2.0.vqe"),
+                           str(self.tmp / "tree-missing")])
+        self.assertEqual(rc, 1)
+        self.assertIn("missing dependency: org.vqgraphies.engine",
+                      captured.getvalue())
+
+    def test_resolve_bundle_compiles_and_runs_the_bundled_smoke(self):
+        zig = _zig()
+        out = self.tmp / "tree-bundle"
+        captured = io.StringIO()
+        with contextlib.redirect_stdout(captured):
+            rc = vqe.main(["resolve", str(self.dist / BUNDLE_FILE), str(out)])
+        self.assertEqual(rc, 0, captured.getvalue())
+        self.assertIn("resolved 13 package(s)", captured.getvalue())
+
+        lock = json.loads((out / "vqe-resolve.json").read_text(encoding="utf-8"))
+        self.assertEqual(lock["root"]["id"], BUNDLE_ID)
+        self.assertEqual(lock["root"]["kind"], "bundle")
+        self.assertEqual(len(lock["packages"]), 13)
+        self.assertEqual(lock["libs"], LIB_ORDER)
+        self.assertEqual(lock["system_libs"], ["-lm"])
+
+        for rel in ("include/vqe.h", "include/vqg/vqg.h",
+                    "include/qeaf/qeaf.h", "include/amber/amber.h",
+                    "include/vqeabi/vqeabi.h", "include/qeaf_api.h",
+                    "include/qeaf_material.h", "include/qeaf_game.h",
+                    "include/qeaf_game3d.h", "include/qeaf_gamepad_ui.h",
+                    "include/qeaf_videoplayer.h", "include/qeaf_musicplayer.h",
+                    "include/qeaf_net.h", "include/qeaf_os_services.h",
+                    "include/qeaf_storage.h", "include/qeaf_time.h",
+                    "engine/fonts/Montserrat-Medium.ttf",
+                    "examples/smoke.c", "docs/VQE.md", "README.md"):
+            self.assertTrue((out / rel).is_file(), rel)
+
+        exe = self.tmp / "smoke-smoke.exe"
+        cmd = [zig, "cc", "-target", "x86_64-windows-gnu", "-std=c11", "-O2",
+               "-I", str(out / "include"), str(out / "examples" / "smoke.c")]
+        cmd += [str(out / lib) for lib in LIB_ORDER]
+        cmd += ["-lm", "-o", str(exe)]
+        proc = subprocess.run(cmd, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(exe.is_file())
+        # The consumer links every layer, so the link order is proved too.
+        if sys.platform == "win32":
+            run = subprocess.run([str(exe)], cwd=str(out), capture_output=True,
+                                 text=True, encoding="utf-8", errors="replace",
+                                 timeout=120)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            self.assertIn("smoke: vqg 0.2.0,", run.stdout)
+            self.assertIn("vqeabi v6/v9 bands ok", run.stdout)
+            self.assertIn("framework headers ok", run.stdout)
+
+    def test_cli_list_and_extract_commands(self):
+        pkg = self.dist / "vqgraphies-vqg-0.2.0.vqe"
+        captured = io.StringIO()
+        with contextlib.redirect_stdout(captured):
+            rc = vqe.main(["list", str(pkg)])
+        self.assertEqual(rc, 0)
+        text = captured.getvalue()
+        self.assertIn("org.vqgraphies.vqg 0.2.0 (component)", text)
+        self.assertIn("components (19):", text)
+        self.assertIn("include/vqg/vqg.h", text)
+
+        out = self.tmp / "extract-vqg"
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = vqe.main(["extract", str(pkg), str(out)])
+        self.assertEqual(rc, 0)
+        self.assertTrue((out / "manifest.vqe.json").is_file())
+        self.assertTrue((out / "lib" / "libvqg.a").is_file())
+        self.assertTrue((out / "checksums.sha256").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

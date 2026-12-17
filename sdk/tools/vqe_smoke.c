@@ -1,0 +1,238 @@
+/**
+ * @file vqe_smoke.c
+ * @brief Consumer-side smoke test for the resolved .vqe bundle.
+ *
+ * Shipped as examples/smoke.c inside vqeafengine-libraries-*.vqe. Resolve the
+ * bundle into a tree, then build this file with only the merged include
+ * directory and the archives listed in <tree>/vqe-resolve.json:
+ *
+ *   zig cc -target x86_64-windows-gnu -std=c11 -O2 -I tree/include \
+ *       smoke.c tree/lib/libvqeabi.a tree/lib/libamber.a tree/lib/libqeaf.a \
+ *       tree/lib/libvqg.a tree/lib/libvqe.a -lm -o smoke.exe
+ *
+ * Exits 0 only when the VQGraphies layer version matches, AMBER paints amber
+ * pixels, QEAF themes load, the VQEABI bridge drives a page through a mock
+ * ABI v6 table and accepts an ABI v9 table, and the header-only framework
+ * libraries (QEAF ABI, material, 2D/3D game, gamepad UI, media, net, OS
+ * services) compile and answer a few fixed-point checks.
+ */
+
+#include "amber/amber.h"
+#include "qeaf/qeaf.h"
+#include "vqg/vqg.h"
+#include "vqeabi/vqeabi.h"
+#include "vqeabi/vqeabi_app.h"
+#include "qeaf_api.h"
+#include "qeaf_material.h"
+#include "qeaf_game.h"
+#include "qeaf_game3d.h"
+#include "qeaf_gamepad_ui.h"
+#include "qeaf_videoplayer.h"
+#include "qeaf_musicplayer.h"
+#include "qeaf_net.h"
+#include "qeaf_os_services.h"
+#include "qeaf_storage.h"
+#include "qeaf_time.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#define SW 220
+#define SH 220
+
+/* ---- minimal vqeabi host (the default lifecycle needs a descriptor) ----- */
+
+static int g_blit_rows;
+
+static void QEAF_APP_CALL smoke_log(const char *message)
+{
+    (void)message;
+}
+
+static int QEAF_APP_CALL smoke_read_file(const char *path, void **out, size_t *size)
+{
+    (void)path;
+    if(out) *out = NULL;
+    if(size) *size = 0;
+    return -1;
+}
+
+static void QEAF_APP_CALL smoke_free(void *ptr)
+{
+    (void)ptr;
+}
+
+static int QEAF_APP_CALL smoke_blit(int x, int y, int w, int h,
+                                    int stride, const uint16_t *rgb565)
+{
+    (void)x; (void)y; (void)w; (void)stride; (void)rgb565;
+    g_blit_rows += h;
+    return 0;
+}
+
+static int QEAF_APP_CALL smoke_permission(const char *permission)
+{
+    (void)permission;
+    return 0;
+}
+
+const vqeabi_app_t *vqeabi_app_descriptor(void)
+{
+    static vqeabi_app_t app;
+    static int ready;
+    if(!ready) {
+        app.name = "smoke";
+        app.width = 32;
+        app.height = 24;
+        ready = 1;
+    }
+    return &app;
+}
+
+static int check_vqeabi(void)
+{
+    qeaf_app_api_v6 api;
+    memset(&api, 0, sizeof(api));
+    api.size = (uint32_t)sizeof(api);
+    api.abi_version = VQEAF_APP_API_V6_VERSION;
+    api.log_utf8 = smoke_log;
+    api.read_file = smoke_read_file;
+    api.free = smoke_free;
+    api.blit_pixels = smoke_blit;
+    api.request_permission = smoke_permission;
+
+    vqeabi_bridge_t b;
+    if(vqeabi_init(&b, &api, 32, 24) != 0) return 0;
+    if(vqeabi_abi_version(&b) != 6u || vqeabi_has_v7(&b) || vqeabi_has_v8(&b) ||
+       vqeabi_has_v9(&b))
+        return 0;
+    /* A v9 table is accepted and its net wrappers degrade to -1 when the
+     * slots are empty. */
+    qeaf_app_api_v9 api9;
+    memset(&api9, 0, sizeof(api9));
+    api9.size = (uint32_t)sizeof(api9);
+    api9.abi_version = VQEAF_APP_API_V9_VERSION;
+    api9.log_utf8 = smoke_log;
+    api9.read_file = smoke_read_file;
+    api9.free = smoke_free;
+    api9.blit_pixels = smoke_blit;
+    api9.request_permission = smoke_permission;
+    vqeabi_bridge_t b9;
+    if(vqeabi_init(&b9, &api9, 32, 24) != 0) return 0;
+    if(vqeabi_abi_version(&b9) != 9u || !vqeabi_has_v7(&b9) ||
+       !vqeabi_has_v8(&b9) || !vqeabi_has_v9(&b9))
+        return 0;
+    char resolved[32];
+    if(vqeabi_net_resolve(&b9, "127.0.0.1", resolved, sizeof(resolved)) != -1)
+        return 0;
+    if(vqeabi_net_open(&b9, VQEABI_NET_TCP, "127.0.0.1", 80) != -1)
+        return 0;
+    vqeabi_shutdown(&b9);
+
+    vqe_node_t * small = vqe_node_new(NULL);
+    small->style.w = 32;
+    small->style.h = 24;
+    small->style.bg = vqe_hex(0x102030u);
+    small->style.bg_opa = 255;
+
+    g_blit_rows = 0;
+    int ok = vqeabi_set_root(&b, small) == 0;
+    vqeabi_refresh(&b);
+    ok = ok && g_blit_rows == 24;
+    vqeabi_shutdown(&b);
+    vqe_node_delete(small);
+    return ok;
+}
+
+/* Header-only framework packages: compile every header and check a few pure
+ * inline helpers. No host call table is touched here. */
+static int check_framework(void)
+{
+    /* game3d: RGB565 packing and the transparent billboard key */
+    if(qeaf_g3_rgb(31, 0, 31) != QEAF_G3_TRANSPARENT) return 0;
+    if(qeaf_g3_rgb(0, 0, 0) != 0) return 0;
+    if(qeaf_g3_mix(0x0000, 0xF800, 256) != 0xF800) return 0;
+    if(qeaf_g3_mix(0x0000, 0xF800, 0) != 0x0000) return 0;
+    if(qeaf_g3_shade(0xFFFF, 256) != 0xFFFF) return 0;
+
+    /* game2d: fixed point and rectangles */
+    if(qeaf_g_fx_to_int(qeaf_g_fx_from_int(3)) != 3) return 0;
+    if(qeaf_g_fx_to_int(qeaf_g_fx_mul(qeaf_g_fx_from_int(3),
+                                      qeaf_g_fx_from_int(4))) != 12) return 0;
+    qeaf_rect_t r = qeaf_g_rect(10, 20, 30, 40);
+    if(qeaf_g_rect_area(r) != 1200) return 0;
+    if(!qeaf_g_rect_contains(r, 10, 20)) return 0;
+    if(qeaf_g_rect_contains(r, 40, 60)) return 0;
+
+    /* gamepad UI: an initialised pad is centred with no buttons down */
+    qeaf_gamepad_t gp;
+    qeaf_gamepad_init(&gp);
+    if(qeaf_gamepad_axis_x(&gp) != 0) return 0;
+    if(qeaf_gamepad_axis_y(&gp) != 0) return 0;
+    if(qeaf_gamepad_pressed(&gp, 0)) return 0;
+    if(qeaf_gamepad_held(&gp, 0)) return 0;
+
+    /* storage / time helpers: naming rules and a primed clock */
+    if(!qeaf_storage_name_ok("save.txt", 0)) return 0;
+    if(qeaf_storage_name_ok("../escape", 0)) return 0;
+    if(qeaf_storage_name_ok("/abs", 0)) return 0;
+    if(qeaf_storage_name_ok("", 1) != 1) return 0;
+
+    qeaf_time_clock_t clock;
+    qeaf_time_begin(&clock);
+    if(qeaf_time_dt(&clock, 1000, 100) != 0) return 0;
+    if(qeaf_time_dt(&clock, 1016, 100) != 16) return 0;
+    return 1;
+}
+
+int main(void)
+{
+    static uint32_t fb[SW * SH];
+
+    if(strcmp(vqg_version(), VQG_VERSION_STRING) != 0) {
+        fprintf(stderr, "smoke: version mismatch\n");
+        return 1;
+    }
+
+    amber_theme_t light = amber_theme_light();
+    amber_theme_use(&light);
+
+    vqe_node_t * page = vqe_node_new(NULL);
+    page->style.w = SW;
+    page->style.h = SH;
+    page->style.bg = light.canvas;
+    page->style.bg_opa = 255;
+    page->style.pad_top = page->style.pad_left = 20;
+    vqe_node_set_flow(page, VQE_FLOW_COLUMN, VQE_ALIGN_START,
+                      VQE_ALIGN_START, 12);
+
+    amber_pill_t pill = amber_pill(page, "OK", AMBER_PILL_FILL, 120, 44);
+    amber_ring_t ring = amber_ring(page, 88, 12, 60);
+    qeaf_theme_t qt = qeaf_theme_dark();
+
+    vqe_display_t * d = vqe_display_create(SW, SH, fb);
+    vqe_display_set_root(d, page);
+    vqe_display_refresh(d);
+
+    int amber_px = 0;
+    for(int i = 0; i < SW * SH; i++) {
+        uint32_t c = fb[i];
+        int r = (int)((c >> 16) & 255), g = (int)((c >> 8) & 255),
+            b = (int)(c & 255);
+        if(r > 200 && g > 120 && b < 140) amber_px++;
+    }
+
+    int abi_ok = check_vqeabi();
+    int fw_ok = check_framework();
+
+    int ok = pill.root != NULL && ring.root != NULL && qt.dark
+             && amber_px > 300 && abi_ok && fw_ok;
+    printf("smoke: vqg %s, %d amber pixels, vqeabi %s, framework %s\n",
+           vqg_version(), amber_px,
+           abi_ok ? "v6/v9 bands ok" : "FAILED",
+           fw_ok ? "headers ok" : "FAILED");
+
+    vqe_display_free(d);
+    vqe_node_delete(page);
+    return ok ? 0 : 1;
+}

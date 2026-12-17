@@ -1,0 +1,10 @@
+[package]
+name = "qeaf"
+version = "0.1.0"
+edition = "2021"
+description = "Safe Rust wrapper for the QEAFIVELS component library on VQE"
+license = "MIT"
+
+[lib]
+name = "qeaf"
+path = "src/lib.rs"

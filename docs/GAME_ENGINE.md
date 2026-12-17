@@ -57,9 +57,9 @@ the framebuffer is immediate-mode: nothing survives between frames, so the app
 repaints from that hook.
 
 ABI v7 adds `now_ms` and the optional export
-`on_tick(handle, now_ms, dt_ms)`. LinuxViolet calls it at roughly 60 Hz; the
-prebuilt `qeaf-sim.exe` remains v6-only. A v6 module still receives the v6 table
-and must keep using the input-driven loop.
+`on_tick(handle, now_ms, dt_ms)`. LinuxViolet and `qeaf-sim.exe` (ABI v9) call
+it at roughly 60 Hz. A v6 module still receives the v6 table and must keep
+using the input-driven loop.
 
 The engine is **dt-driven either way**. The app owns the cadence and passes
 `dt_ms` to `qeaf_g_tick()`. The v6 reference game advances one 16 ms step per

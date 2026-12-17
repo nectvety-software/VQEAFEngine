@@ -18,6 +18,7 @@ exclude = [
     "template_qeapp_rust",
     "template_qeapp_rust/sdk/rust",
     "examples/filemanager-qeapp-rust",
+    "libs/vqgraphies/rust/qeaf",
 ]
 
 [profile.release]

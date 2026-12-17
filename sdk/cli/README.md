@@ -165,6 +165,31 @@ state, or provide a fake desktop package manager. On-device mutations use the
 public C API in `system/core/include/vqeaf/qeapp_package.h`; `OK` means a
 verified durable p77 save, while `OK_SESSION_ONLY` means RAM-only success.
 
+## Library packages (`.vqe`)
+
+Libraries ship as `.vqe` packages (VQE format 1, the VQGraphies library format):
+one ZIP with `manifest.vqe.json`, `checksums.sha256`, `include/`, an optional
+static `lib/*.a`, `src/`, `assets/`, `docs/`, `examples/` and, for a bundle,
+`payload/*.vqe`. `sdk/tools/vqe.py` builds and checks them; `qeaf vqe` forwards
+to it unchanged:
+
+```text
+python sdk/cli/qeaf.py vqe pack
+python sdk/cli/qeaf.py vqe list dist/vqe/vqeafengine-libraries-0.1.0.vqe
+python sdk/cli/qeaf.py vqe verify dist/vqe/*.vqe
+python sdk/cli/qeaf.py vqe resolve dist/vqe/vqeafengine-libraries-0.1.0.vqe build/suite
+python sdk/cli/qeaf.py vqe resolve dist/vqe/vqgraphies-amber-0.2.0.vqe build/amber --repo dist/vqe
+```
+
+`pack` compiles the five VQGraphies layers (engine, vqg, qeaf, amber, vqeabi)
+from `libs/vqgraphies` with zig, wraps the eight header-only framework libraries
+(`org.vqeafengine.*`) from `framework/application_api`, and writes 14 `.vqe`
+files plus `SHA256SUMS.txt` to `dist/vqe/`; the bundle
+`vqeafengine-libraries-0.1.0.vqe` carries all thirteen as `payload/*.vqe`.
+`resolve` writes a merged consumer tree with `vqe-resolve.json` (include dirs,
+libs, link order — dependents first). The format, package table and limits are
+in [docs/VQE.md](../../docs/VQE.md).
+
 ## Package name management
 
 `packaging/package.json` contains only this versioned packaging metadata
@@ -242,9 +267,12 @@ LinuxViolet's `qeaf-run` rotates the display and uses a 1560x720 canvas; the
 bundled `qeaf-sim` is fixed to 720x1560. It does not change ABI v6.
 
 ABI v7 adds `now_ms`, `on_tick` and app-private storage. The bundled
-`qeaf-sim.exe` is still ABI v6 and its C sources are absent, so `qeaf simulate`
-refuses v7 packages; run them on LinuxViolet `qeaf-run-host` or the device.
-See [docs/ABI_V7.md](../../docs/ABI_V7.md).
+`qeaf-sim.exe` implements ABI v2..v9: its sources live in `sdk/simulator/win32`
+and `qeaf simulate` rebuilds it with zig whenever the binary is missing or older
+than the sources (arena bound raised to 8 MiB by `sdk/tools/sim_arena_bound.py`).
+v7, v8 and v9 packages run headless on the host; see
+[docs/ABI_V7.md](../../docs/ABI_V7.md), [docs/ABI_V8.md](../../docs/ABI_V8.md)
+and [docs/ABI_V9.md](../../docs/ABI_V9.md).
 
 The package layout is documented in [docs/README.md](../../docs/README.md)
 (index), [docs/VQEA_FORMAT.md](../../docs/VQEA_FORMAT.md) and

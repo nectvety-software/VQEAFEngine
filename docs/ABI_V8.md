@@ -45,8 +45,9 @@ typedef enum { QEAF_IME_TEXT=0, QEAF_IME_NUMERIC=1,
 | 8 | `qeaf_app_api_v8` |
 
 Module v8 phải import `qeaf_app_api_v8` và đặt `min_api == 8`. Runtime
-LinuxViolet chọn bảng theo `abi_version` trong `qeaf-run.c`; host simulator
-prebuilt v6 và simulator build từ source tối đa v7 **không** chạy module v8.
+LinuxViolet chọn bảng theo `abi_version` trong `qeaf-run.c`; `qeaf-sim.exe`
+(ABI v2..v9, dựng từ `sdk/simulator/win32`) cũng chọn bảng theo `abi_version`
+nên module v8 chạy được cả trên simulator (x86_64) lẫn LinuxViolet.
 
 ## 3. Clipboard
 
@@ -105,11 +106,14 @@ prebuilt v6 và simulator build từ source tối đa v7 **không** chạy modul
 
 ## 7. Khả dụng runtime
 
-| Runtime | v6 | v7 | v8 |
-|---|---|---|---|
-| LinuxViolet `qeaf-run` (device/host) | có | có | **có** |
-| `qeaf-sim.exe` prebuilt | có | không | không |
-| Simulator build từ source (`qeaf.py simulate`) | có | có | không |
+| Runtime | v6 | v7 | v8 | v9 |
+|---|---|---|---|---|
+| LinuxViolet `qeaf-run` (device/host) | có | có | **có** | có |
+| `qeaf-sim.exe` (ABI v2..v9, `sdk/simulator/win32`) | có | có | **có** | có |
+
+Trên simulator, clipboard v8 nằm trong bộ nhớ tiến trình (không dùng chung
+`/opt/state/clipboard.d`), IME chạy headless; bản LinuxViolet dùng
+`nova-clipboard` thật.
 
 ## 8. Không thuộc ABI v8
 

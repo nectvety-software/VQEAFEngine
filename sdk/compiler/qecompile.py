@@ -44,6 +44,9 @@ def project_file(project, name):
     return file
 
 
+KNOWN_LIBRARIES = ("vqgraphies",)
+
+
 def validate_packaging(config):
     if not isinstance(config, dict):
         raise ValueError("Packaging config must be an object")
@@ -54,6 +57,16 @@ def validate_packaging(config):
         raise ValueError("Package name must use lowercase letters, digits, hyphens or underscores, at most 64 characters, without extension")
     if name in {"con", "prn", "aux", "nul"} or re.fullmatch(r"(?:com|lpt)[1-9]", name):
         raise ValueError("Package name is reserved on Windows")
+    libraries = config.get("libraries")
+    if libraries is not None:
+        if not isinstance(libraries, list) or any(not isinstance(x, str) for x in libraries):
+            raise ValueError("libraries must be an array of library names")
+        if len(set(libraries)) != len(libraries):
+            raise ValueError("libraries must not contain duplicates")
+        unknown = [x for x in libraries if x not in KNOWN_LIBRARIES]
+        if unknown:
+            raise ValueError("unknown libraries: %s (known: %s)"
+                             % (", ".join(unknown), ", ".join(KNOWN_LIBRARIES)))
     return name
 
 
@@ -96,6 +109,14 @@ def load_toolchain():
     return module
 
 
+def load_vqg():
+    source = Path(__file__).resolve().with_name("vqg.py")
+    spec = importlib.util.spec_from_file_location("qeaf_vqg", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def find_zig():
     """Delegate to the shared resolver so every entry point agrees on the toolchain."""
     return load_toolchain().find_zig(
@@ -110,21 +131,29 @@ def canonical_arch(name):
     return "arm64" if str(name) == "aarch64" else str(name)
 
 
-def native_compile_command(zig, arch, source, obj, project):
+def native_compile_command(zig, arch, source, obj, project, includes=(),
+                           strict=True):
     """The one place the native compile flags are written down.
 
     Exposed (rather than inlined into compile_native) so the regression tests
     can build a probe object with the *same* flags the real build uses. A test
     that hard-codes its own copy of `-fPIC -ffreestanding ...` proves nothing
     once the two lists drift apart.
+
+    @p includes are extra `-I` pairs (VQGraphies headers). @p strict=False
+    drops `-Wall -Wextra -Werror` and adds `-w` for third-party library
+    sources, whose warning cleanliness is not the app author's build gate.
     """
     if arch not in NATIVE_TARGETS:
         raise ValueError("unsupported native architecture: %s" % arch)
     api_include = Path(__file__).resolve().parents[2] / "framework" / "application_api"
+    warnings = ["-Wall", "-Wextra", "-Werror"] if strict else ["-w"]
     cmd = [zig, "cc", "-target", NATIVE_TARGETS[arch], "-fPIC", "-ffreestanding",
-           "-fno-stack-protector", "-fno-jump-tables", "-O2", "-std=c11",
-           "-Wall", "-Wextra", "-Werror", "-I", str(api_include),
-           "-I", str(Path(project) / "src"), "-c", str(source), "-o", str(obj)]
+           "-fno-stack-protector", "-fno-jump-tables", "-O2", "-std=c11"]
+    cmd += warnings
+    cmd += ["-I", str(api_include), "-I", str(Path(project) / "src")]
+    cmd += list(includes)
+    cmd += ["-c", str(source), "-o", str(obj)]
     if arch == "arm64":
         # A QEN module has no libc and the loader maps sections with ordinary
         # alignment; aarch64 raises an alignment fault on an unaligned access.
@@ -135,24 +164,63 @@ def native_compile_command(zig, arch, source, obj, project):
     return cmd
 
 
-def compile_native(qen, project, arch, c_sources, entry, abi_version=6):
-    """Compile freestanding PIC C sources into a real .qen module."""
+def _run_native_compile(cmd, label):
+    proc = subprocess.run(cmd, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+    if proc.returncode != 0:
+        raise ValueError("%s: native compile failed:\n%s"
+                         % (label, proc.stderr or proc.stdout))
+
+
+def compile_native(qen, project, arch, c_sources, entry, abi_version=6,
+                   libraries=()):
+    """Compile freestanding PIC C sources into a real .qen module.
+
+    @p libraries lists bundled libraries from packaging/package.json
+    (`libraries`: ["vqgraphies"]). With "vqgraphies" the module also links
+    the VQGraphies engine, QEAF components, VQEABI bridge, default lifecycle,
+    freestanding libc and the embedded Montserrat font; app sources get the
+    library include paths.
+    """
     if arch not in NATIVE_TARGETS:
         raise ValueError("unsupported native architecture: %s" % arch)
     if abi_version not in qen.SUPPORTED_ABI_VERSIONS:
         raise ValueError("unsupported native abi_version: %s" % abi_version)
+    libraries = tuple(libraries or ())
+    unknown = [name for name in libraries if name not in KNOWN_LIBRARIES]
+    if unknown:
+        raise ValueError("unknown libraries: %s" % ", ".join(unknown))
     qenlink = load_qenlink()
     zig = find_zig()
     with tempfile.TemporaryDirectory(prefix="qencc-") as temp:
+        temp_path = Path(temp)
         objects = []
+        extra_includes = []
+        if "vqgraphies" in libraries:
+            vqg = load_vqg()
+            vqg_root = vqg.find_vqgraphies()
+            extra_includes = vqg.include_flags(vqg_root)
+            for rel in vqg.LIBRARY_SOURCES:
+                source = vqg_root / rel
+                if not source.is_file():
+                    raise ValueError("VQGraphies source missing: %s" % source)
+                obj = temp_path / ("vqg_" + source.stem + ".o")
+                cmd = native_compile_command(zig, arch, source, obj, project,
+                                             includes=extra_includes,
+                                             strict=False)
+                _run_native_compile(cmd, "vqgraphies/" + rel)
+                objects.append(obj)
+            font_dir = temp_path / "font"
+            font_dir.mkdir()
+            objects.append(vqg.compile_font(
+                zig, arch, NATIVE_TARGETS[arch], vqg_root, font_dir,
+                base_flags=["-fPIC", "-ffreestanding", "-fno-stack-protector",
+                            "-fno-jump-tables", "-O2", "-std=c11"]))
         for source in c_sources:
-            obj = Path(temp) / (source.stem + ".o")
-            cmd = native_compile_command(zig, arch, source, obj, project)
-            proc = subprocess.run(cmd, capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace")
-            if proc.returncode != 0:
-                raise ValueError("%s: native compile failed:\n%s"
-                                 % (source.name, proc.stderr or proc.stdout))
+            obj = temp_path / (source.stem + ".o")
+            cmd = native_compile_command(zig, arch, source, obj, project,
+                                         includes=extra_includes)
+            _run_native_compile(cmd, source.name)
             objects.append(obj)
         linked = qenlink.link_objects(objects, arch)
     if not linked["code"]:
@@ -245,7 +313,7 @@ def compile_project(project, mode, sdk, target=None):
         arch = canonical_arch((manifest.get("architecture") or ["arm64"])[0])
         abi_version = int(manifest.get("abi_version") or 6)
         if abi_version not in qen.SUPPORTED_ABI_VERSIONS:
-            raise ValueError("native abi_version must be 2, 3, 4, 5, 6, 7 or 8, got %s"
+            raise ValueError("native abi_version must be 2, 3, 4, 5, 6, 7, 8 or 9, got %s"
                              % abi_version)
         language = config.get("language")
         if language not in (None, "c", "rust"):
@@ -272,7 +340,8 @@ def compile_project(project, mode, sdk, target=None):
                 mode, local_sdk if local_sdk.is_dir() else None)
         elif c_sources:
             module = compile_native(qen, project, arch, c_sources, entry,
-                                    abi_version)
+                                    abi_version,
+                                    libraries=config.get("libraries") or ())
         elif entry_path.is_file():
             module = project_file(project, entry).read_bytes()
         else:

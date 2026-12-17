@@ -97,15 +97,17 @@ qeaf_storage_remove(api, "best.txt");
 
 ## 5. Runtime availability
 
-| Runtime | ABI v6 | ABI v7 | ABI v8 |
-| --- | --- | --- | --- |
-| LinuxViolet `qeaf-run` (host and device) | yes | yes | yes |
-| `qeaf-sim.exe` (prebuilt) | yes | **no** | **no** |
-| Simulator build từ source (`qeaf.py simulate`) | yes | yes | **no** |
+| Runtime | ABI v6 | ABI v7 | ABI v8 | ABI v9 |
+| --- | --- | --- | --- | --- |
+| LinuxViolet `qeaf-run` (host and device) | yes | yes | yes | yes |
+| `qeaf-sim.exe` (ABI v2..v9, built from `sdk/simulator/win32`) | yes | yes | yes | yes |
 
-`qeaf-sim.exe`'s C sources are not in this checkout. `qeaf simulate` therefore
-rejects v7 packages with a clear message; v7 execution tests use
-`qeaf-run-host` or the updated device image. v6 samples such as Flappy Bird
-remain runnable on the simulator.
+`qeaf-sim.exe` is now built from the Windows port of the host runtime in
+`sdk/simulator/win32/` (sources `qeaf_host.c`, `qeaf_sim.c`, ...), so it selects
+the v6..v9 table from the module's `abi_version`; `qeaf simulate` rebuilds it
+with zig when the binary is missing or older than the sources and raises the
+module arena bound to 8 MiB (`sdk/tools/sim_arena_bound.py`). v7 packages run
+headless on the simulator (see `examples/abi7-timer-storage-qeapp-native`);
+arm64 modules still run on LinuxViolet `qeaf-run-host` or the device.
 
 Audio, network, GPU, UI widgets and launcher badges are **not** part of v7.

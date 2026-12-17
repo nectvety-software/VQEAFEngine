@@ -6,11 +6,15 @@ giao diện/installer là tương tự.
 
 ## Tài liệu hiện hành
 
-- [Nhật ký thay đổi theo ABI/SDK](../CHANGELOG.md) — **SDK 0.1.0**, ABI v8
-  (dịch vụ hệ thống), v7 (timer/storage), v6 và các bản trước.
+- [Nhật ký thay đổi theo ABI/SDK](../CHANGELOG.md) — **SDK 0.1.0**, ABI v9
+  (kết nối internet), v8 (dịch vụ hệ thống), v7 (timer/storage), v6 và các bản
+  trước.
+- [ABI v9: kết nối internet](ABI_V9.md) — socket TCP/UDP không chặn do host
+  mở, quyền `net.internet`, `qeaf_net.h`, bảng 272 byte; runtime LinuxViolet
+  `qeaf-run` và `qeaf-sim.exe` (ABI v9, dựng từ `sdk/simulator/win32`) hỗ trợ.
 - [ABI v8: dịch vụ hệ thống dùng chung](ABI_V8.md) — clipboard 4 loại, bàn
   phím hệ thống (IME), cỡ chữ 85–150%; bảng 224 byte; wrapper C/Rust; runtime
-  LinuxViolet `qeaf-run` hỗ trợ, simulator tối đa v7.
+  LinuxViolet `qeaf-run` và `qeaf-sim.exe` (ABI v9) hỗ trợ.
 - [Prompt dịch vụ OS](OS_SERVICES_PROMPT.md) — đặc tả clipboard/IME/font scale
   và trạng thái đã triển khai ở ABI v8.
 - [Bàn phím hệ thống](KEYBOARD.md) — `qeaf_ime_request/poll/cancel`, overlay
@@ -18,6 +22,22 @@ giao diện/installer là tương tự.
   handle + menu nhấn giữ.
 - [Dịch vụ OS](OS_SERVICES.md) — clipboard 4 loại dùng chung, lịch sử 24 mục,
   cỡ chữ 85–150%, menu Sao chép/Dán, checklist review và kiểm chứng.
+- [VQGraphies tích hợp trong SDK](VQGRAPHIES.md) — bản sao `libs/vqgraphies`,
+  cầu nối VQEABI (ABI v6–v9, thêm `vqeabi_net_*`), `libraries: ["vqgraphies"]`
+  trong `packaging/package.json`, `qeaf create --vqgraphies` và ví dụ
+  `examples/vqeabi-demo-qeapp-native`.
+- [Định dạng thư viện `.vqe`](VQE.md) — chuẩn gói thư viện của QEAF (VQE format
+  1, theo VQGraphies): 5 lớp `org.vqgraphies.*` dựng từ `libs/vqgraphies`, 8
+  thư viện header `org.vqeafengine.*` từ `framework/application_api`, bundle
+  `org.vqeafengine`; lệnh `qeaf vqe pack/list/verify/extract/resolve`, kiểm
+  chứng consumer và cách tiêu thụ.
+- [VQGraphies Demo (VQEABI, ABI v9)](../examples/vqeabi-demo-qeapp-native/README.md)
+  — trang QEAF vẽ bởi VQGraphies trong `.qen`, resolve `localhost` qua broker
+  ABI v9; build bằng SDK, chạy bằng `qeaf-run-host`.
+- [ABI v9 probe](../examples/abi9-internet-qeapp-native/README.md) — mẫu kiểm
+  chứng resolve, TCP loopback echo, refused, giới hạn 8 socket và quyền
+  `net.internet`, chạy trong LinuxViolet `tools/qeaf/test-host.sh` (`ABI9_OK`,
+  `ABI9_PERMISSION_OK`).
 - [ABI v8 probe](../examples/abi8-os-services-qeapp-native/README.md) — mẫu
   kiểm chứng clipboard/font scale/IME headless, chạy trong
   LinuxViolet `tools/qeaf/test-host.sh` (`ABI8_OK`).
@@ -27,8 +47,8 @@ giao diện/installer là tương tự.
   cầu chạm, shell QEAF OS, chụp ảnh/quay video và đồng bộ thiết kế.
 - [Mạng & Dịch vụ hệ thống](NETWORK.md) — `sdk/net`: HTTP/HTTPS, REST/JSON, CLI
   `qeaf net`, và năm dịch vụ host (window, activity, connectivity, content,
-  location). Ghi rõ **vì sao app không tự gọi mạng được** (ABI v6–v8) và điều
-  kiện để có broker mạng.
+  location). Ghi rõ app không tự mở socket (ABI v6–v8) và broker socket
+  TCP/UDP của ABI v9 (`net.internet`).
 - [Thiết kế giao diện QEAPP](UI_DESIGNER.md) — kéo-thả thành phần, tỉ lệ màn
   hình, sinh `design/ui.json` + `src/ui_design.c/h` và xem trước trực tiếp.
 - [Thành phần & khối dựng sẵn](COMPONENTS.md) — tham chiếu **20 thành phần**
@@ -46,8 +66,8 @@ giao diện/installer là tương tự.
 - [Flappy Bird](../examples/flappy-bird-qeapp-native/README.md) — game native
   720×1560: flap, pipe, score/best, va chạm, retry và visual SFX trên ABI v6.
 - [ABI v7: timer + storage](ABI_V7.md) — `now_ms`, `on_tick`, ghi/đọc/list file
-  app-private, `qeaf_time.h`/`qeaf_storage.h`, tương thích v6 và giới hạn
-  `qeaf-sim`.
+  app-private, `qeaf_time.h`/`qeaf_storage.h`, tương thích v6; `qeaf-sim` ABI
+  v9 chạy được module v7.
 - [ABI v7 probe](../examples/abi7-timer-storage-qeapp-native/README.md) — mẫu
   kiểm chứng timer, `on_tick`, storage và chặn path traversal trên LinuxViolet.
 - [Notification Badges](../examples/notifications-qeapp-native/README.md) —

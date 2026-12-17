@@ -13,4 +13,4 @@ path = "src/main.rs"
 # Its build.rs compiles the C library (src/ + engine/) with gcc/ar and links
 # it statically, so nothing else has to be installed.
 [dependencies]
-qeaf = { path = "../../../../../os-system/LibraryS/VQGraphies/rust/qeaf" }
+qeaf = { path = "../../libs/vqgraphies/rust/qeaf" }

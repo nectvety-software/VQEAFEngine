@@ -261,8 +261,8 @@ qeaf_g3_particles_step(&particles, 16);   /* dt_ms, supplied by the app */
 ```
 
 The v6 demo treats one input event as one 16 ms tick. A v7 app may export
-`on_tick(handle, now_ms, dt_ms)`; LinuxViolet calls it at ~60 Hz and the same
-`dt_ms` flows into the renderer. The prebuilt `qeaf-sim.exe` remains v6.
+`on_tick(handle, now_ms, dt_ms)`; LinuxViolet and `qeaf-sim.exe` (ABI v9)
+call it at ~60 Hz and the same `dt_ms` flows into the renderer.
 
 ---
 

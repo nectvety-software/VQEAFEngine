@@ -43,12 +43,14 @@ SOURCE = r"""
 
 /* Two zero-initialised globals in one .bss section: g_a at offset 0 and g_b
  * at offset 8. Taking their addresses forces PC-relative references that the
- * linker has to resolve against the final layout. */
+ * linker has to resolve against the final layout. The accessors are named
+ * create/start because qenlink only exports lifecycle hooks (LIFECYCLE_EXPORTS)
+ * now that the runtime resolves nothing else. */
 unsigned char *g_a;
 size_t         g_b;
 
-const unsigned char *get_a(void) { return g_a; }
-size_t               get_b(void) { return g_b; }
+const unsigned char *create(void) { return g_a; }
+size_t               start(void)  { return g_b; }
 void                 set_a(const unsigned char *p) { g_a = p; }
 void                 set_b(size_t n) { g_b = n; }
 """
@@ -123,8 +125,8 @@ class BssSymbolLayoutTests(unittest.TestCase):
             self.fail("no rip-relative access found in %s: %s"
                       % (func, window.hex()))
 
-        addr_a = resolved_target("get_a")
-        addr_b = resolved_target("get_b")
+        addr_a = resolved_target("create")
+        addr_b = resolved_target("start")
         self.assertNotEqual(
             addr_a, addr_b,
             "qenlink resolved g_a and g_b to the same address (0x%x). It is "
@@ -152,7 +154,7 @@ class BssSymbolLayoutTests(unittest.TestCase):
         data_end = len(linked["code"]) + len(linked["rodata"]) + len(linked["data"])
         exports = dict(linked["exports"])
         code = linked["code"]
-        base = exports["get_a"]
+        base = exports["create"]
         window = code[base:base + 16]
         for i in range(len(window) - 7):
             if window[i] == 0x48 and window[i + 1] in (0x8B, 0x8D):
@@ -162,7 +164,7 @@ class BssSymbolLayoutTests(unittest.TestCase):
                                         "bss symbol resolved inside a stored section")
                 break
         else:
-            self.fail("no rip-relative access found in get_a")
+            self.fail("no rip-relative access found in create")
 
 
 if __name__ == "__main__":

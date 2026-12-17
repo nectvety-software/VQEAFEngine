@@ -35,13 +35,19 @@ python sdk\cli\qeaf.py simulate `
     "D:\Projects\Demo\build\releases\demo.qeapp" --device violet --ui
 ```
 
-> **Simulator hiện không dựng lại được từ mã nguồn trong kho này.** Cây
-> `platform/violet/**` và `framework/simulator/**` — nguồn của `qeaf-sim` — đã
-> không còn, nên `qeaf.py simulate` chỉ chạy được khi đã có sẵn
-> `build/qeapp-simulator/qeaf-sim.exe` (in kèm một dòng cảnh báo ra **stderr**).
-> Thiếu cả hai thì lệnh báo lỗi rõ ràng thay vì `FileNotFound` khó hiểu.
-> Binary hiện tại là **ABI v6**; `qeaf simulate` từ chối package v7 và chỉ dùng
-> LinuxViolet `qeaf-run-host`/thiết bị cho timer/storage v7.
+> **Simulator dựng từ mã nguồn trong kho này** (`sdk/simulator/win32/`): bản
+> port Windows của runtime LinuxViolet, hỗ trợ **ABI v2..v9** và giữ nguyên
+> CLI, báo cáo, `--ui`/`--fb`/`--panel-fb`/`--touches`/`--keys` của
+> `qeaf-sim` cũ. `qeaf.py simulate` dùng zig dựng lại
+> `build/qeapp-simulator/qeaf-sim.exe` khi binary thiếu hoặc cũ hơn nguồn, rồi
+> nâng trần module arena lên 8 MiB bằng `sdk/tools/sim_arena_bound.py`. Nếu mã
+> nguồn vắng mặt (payload IDE đã cài) nhưng còn `qeaf-sim.exe`, SDK in cảnh
+> báo ra **stderr** và dùng bản có sẵn; thiếu cả hai thì báo lỗi rõ ràng thay
+> vì `FileNotFound` khó hiểu.
+> Binary kèm sẵn là **ABI v9** (chọn bảng theo `abi_version` của module):
+> package v6, v7, v8 và v9 (x86_64) chạy headless trên simulator; gói arm64
+> chạy bằng LinuxViolet `qeaf-run-host`/thiết bị. Socket ABI v9 trên simulator
+> dùng Winsock thật nên `connect` tới cổng đóng có thể chậm ~2 s.
 
 `--ui` là bắt buộc: chỉ ở chế độ này simulator mới tạo cửa sổ framebuffer nhúng
 được. Gói QEAPP `format_version` 1 không chạy trên máy ảo host; IDE báo lỗi và
@@ -126,22 +132,32 @@ nhân `devicePixelRatio` (`vqeaf_touch.send_touch`). Vì vậy kéo, vuốt và 
 
 ## QEAF OS trên màn hình máy ảo
 
-Trước khi cửa sổ simulator được nhúng, khung thiết bị hiển thị shell QEAF OS
-đóng gói trong `app_overlay/os_assets` (ảnh PNG gốc 720×1560, chuyển từ ROM
-LinuxViolet):
+Trước khi cửa sổ simulator được nhúng, khung thiết bị hiển thị shell VQE của
+LinuxViolet (giao diện chính hiện tại, `tools/shell-vq/*`) đóng gói trong
+`app_overlay/os_assets` (ảnh PNG gốc 720×1560, chuyển từ ảnh render
+`out/vqg-demo/shell-*.ppm` của `tools/shell/preview.sh`):
 
 1. Màn hình khoá (`lock`) — chạm để mở khoá. ROM không có hoạt cảnh khởi động
    nên shell vào thẳng màn hình khoá.
-2. Home (`home`): thanh tìm kiếm mở lưới ứng dụng (`home_apps`); ô cuối của dock
-   mở `settings`; vuốt lên từ dock mở lưới ứng dụng; vuốt xuống từ thanh trạng
-   thái mở trung tâm điều khiển (`quick`).
-3. Chạm icon trong lưới ứng dụng sẽ chạy `.qeapp` thật đi kèm
-   (`hello`, `inputprobe`, `layout`, `probe`, `weight`, `hello-x86_64`).
+2. Home (`home`): thanh tìm kiếm mở ngăn ứng dụng (`apps`); ô cuối của dock mở
+   `settings`; chạm icon trên lưới (4 cột × 2 hàng dưới ba widget) chạy
+   `.qeapp`; vuốt lên từ dock mở ngăn ứng dụng; vuốt xuống từ thanh trạng thái
+   mở trung tâm điều khiển (`control`).
+3. Ngăn ứng dụng (`apps`, 4 cột): chạm icon chạy `.qeapp` thật đi kèm
+   (`hello`, `inputprobe`, `layout`, `probe`, `weight`, `hello-x86_64`); vuốt
+   xuống trả về Home.
+4. Trung tâm điều khiển (`control`): bánh răng hoặc nút **Cài đặt** mở
+   `settings`; vòng tròn/nút **Gần đây** mở `recents`; nút **Nguồn** mở `power`;
+   chạm chỗ khác hoặc vuốt lên đóng về Home.
+5. Các trang `recents`, `settings`, `power`: chạm để về Home (như BACK của shell).
 
 Toạ độ chạm của shell được quy đổi về canvas 720×1560 trước khi so với vùng
 icon, nên bố cục đúng ở mọi kích thước cửa sổ. Vùng chạm suy trực tiếp từ
-`launcher.c` của ROM (`margin = gutter = 16 dp`, `nav_h = 56 dp`,
-`nv_gesture_strip_height() = 170`) rồi nhân 2/3 — ROM vẽ ở 1080×2340.
+`tools/shell-vq/screens_home.c` và `screens_system.c` (`SDP(n) = 2n`,
+`vq_hw(v) = vq_hh(v) = v*720/390`) rồi nhân 2/3 — shell vẽ ở 1080×2340. Ảnh
+render host có ba widget (thời tiết, lịch, đồng hồ) nên trang 0 chỉ còn hai
+hàng icon và thanh tìm kiếm nằm chồng lên mép dưới hàng 2; shell vẽ thanh tìm
+kiếm sau nên nó nhận chạm trước (đúng thứ tự node của shell).
 
 ## Ảnh và video
 
@@ -174,8 +190,9 @@ build lại `.qeapp` và mở lại máy ảo. Chi tiết luồng và giới h�
 - `product/vqeafengine/app_overlay/vqeaf_vm_window.py` — khung thiết bị, shell
   QEAF OS, công cụ chụp/quay.
 - `product/vqeafengine/app_overlay/vqeaf_touch.py` — cầu chạm Win32.
-- `product/vqeafengine/app_overlay/os_assets/` — 26 màn hình ROM LinuxViolet và
-  các `.qeapp` mẫu. `prepare_app.py` chặn mọi ảnh không phải PNG 720×1560 và
-  đối chiếu danh sách đã stage với `OS_SCREENS`.
+- `product/vqeafengine/app_overlay/os_assets/` — 7 màn hình shell VQE
+  LinuxViolet (`apps`, `control`, `home`, `lock`, `power`, `recents`,
+  `settings`) và các `.qeapp` mẫu. `prepare_app.py` chặn mọi ảnh không phải PNG
+  720×1560 và đối chiếu danh sách đã stage với `OS_SCREENS`.
 - `app/native_window.py` — tìm, nhúng và căn cửa sổ simulator.
 - `app/qeapp_runner.py` — build, chạy và tải lại máy ảo.

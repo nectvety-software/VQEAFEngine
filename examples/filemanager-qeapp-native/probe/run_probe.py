@@ -11,13 +11,15 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-VQG = Path(r"D:/os-system/LibraryS/VQGraphies")
 BUILD = HERE / "build"
 SIM = ROOT / "build" / "qeapp-simulator" / "qeaf-sim.exe"
 
 sys.path.insert(0, str(ROOT))
 from sdk.compiler import qen, qenlink  # noqa: E402
 from sdk.compiler.qecompile import NATIVE_TARGETS, find_zig  # noqa: E402
+from sdk.compiler.vqg import find_vqgraphies  # noqa: E402
+
+VQG = find_vqgraphies()
 
 VQG_SOURCES = [
     "engine/vqe.c", "engine/vqe_draw.c", "engine/vqe_path.c",

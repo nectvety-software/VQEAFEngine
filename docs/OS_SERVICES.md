@@ -34,7 +34,8 @@ void qeaf_clip_clear(const qeaf_app_api_v6 *api);
   gọi để “dọn dẹp”.
 - Runtime LinuxViolet dùng cùng thư viện `nova-clipboard` với Files,
   browser, launcher và bàn phím hệ thống, nên copy ở app này dán được ở app
-  kia và tồn tại qua reboot. `qeaf-sim` prebuilt v6 không chạy module v8.
+  kia và tồn tại qua reboot. Trên `qeaf-sim.exe` (ABI v9) module v8 chạy được
+  nhưng clipboard chỉ nằm trong bộ nhớ tiến trình, IME headless.
 - **Không bao giờ** đưa mật khẩu/PIN vào clipboard; không tự giữ clipboard
   RAM thay thế.
 

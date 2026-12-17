@@ -45,7 +45,8 @@ và cấm app tự làm riêng các phần này:
                     QEAF_CLIP_IMAGE = 3, QEAF_CLIP_URI = 4 } qeaf_clip_kind_t;
      /* Ghi vào kho clipboard hệ thống dùng chung với NovaLinux
       * (/opt/state/clipboard.d trên máy và qeaf-run-host; đổi bằng
-      * NOVA_STATE_DIR khi test). qeaf-sim prebuilt v6 không chạy module v8.
+      * NOVA_STATE_DIR khi test). Trên qeaf-sim (ABI v9) clipboard chỉ
+      * nằm trong bộ nhớ tiến trình.
       * Trả 0 khi đã lưu, -1 khi dữ liệu rỗng/sai loại. */
      int qeaf_clip_set_text(const char *utf8);
      int qeaf_clip_set_uri(const char *uri);
@@ -64,8 +65,8 @@ và cấm app tự làm riêng các phần này:
    "<seq>.txt"/"<seq>.paths"), tối đa 24 mục, trùng nội dung đẩy lên đầu,
    đồng bộ file legacy /opt/state/clipboard. Runtime LinuxViolet `qeaf-run`
    (kể cả `qeaf-run-host`) dùng đúng thư viện nova-clipboard và
-   `NOVA_STATE_DIR`/`/opt/state`; `qeaf-sim` prebuilt chỉ chạy ABI v6 nên
-   không chạy module v8. Nội dung từ trường
+   `NOVA_STATE_DIR`/`/opt/state`; `qeaf-sim` (ABI v9) giữ clipboard trong bộ
+   nhớ tiến trình và chạy IME headless. Nội dung từ trường
    PASSWORD/PIN tuyệt đối không được đưa vào clipboard hay lịch sử.
 
 3. Cỡ chữ hệ thống:

@@ -1,0 +1,1316 @@
+/* QEAF native ABI v7 host: canvas drawing, v6/v7 function tables and
+ * app-private storage. */
+#include <arpa/inet.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <netdb.h>
+#include <poll.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <sys/stat.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "nova-clipboard.h"
+#include "nova-kb.h"
+#include "nova-ui.h"
+#include "qeaf_host.h"
+#include "font8x8.h"
+
+static uint16_t g_canvas[720 * 1560];
+static int g_canvas_w = 720;
+static int g_canvas_h = 1560;
+static uint32_t g_granted;
+static char g_dir[512];
+static char g_data_dir[600];
+static int g_dirty;
+static int g_ime_ui;
+static int g_ime_open;
+static int g_ime_done;
+static int g_ime_cancelled;
+static int g_ime_kind;
+static unsigned g_ime_id;
+static char g_ime_buf[256];
+static int g_ime_len;
+static int g_kb_page, g_kb_shift, g_kb_vi;
+static int g_kb_clip_open, g_kb_clip_offset;
+static struct kb_telex g_kb_tl;
+static qeaf_host_hooks_t g_hooks;
+static int g_hooks_on;
+
+void qeaf_host_set_hooks(const qeaf_host_hooks_t *hooks)
+{
+    if (hooks == NULL) {
+        memset(&g_hooks, 0, sizeof(g_hooks));
+        g_hooks_on = 0;
+        return;
+    }
+    g_hooks = *hooks;
+    g_hooks_on = 1;
+}
+
+static void host_log(const char *message)
+{
+    if (g_hooks_on) {
+        if (g_hooks.log != NULL) g_hooks.log(message ? message : "(null)");
+    } else {
+        fprintf(stderr, "[app] %s\n", message ? message : "(null)");
+    }
+}
+
+static void host_denied(const char *reason)
+{
+    if (g_hooks_on && g_hooks.denied != NULL) g_hooks.denied(reason);
+}
+
+static void net_reset_all(void);
+
+/* ---------- raw canvas primitives (RGB565) ---------- */
+
+static void cfill(int x, int y, int w, int h, uint16_t color)
+{
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    if (x >= g_canvas_w || y >= g_canvas_h) return;
+    if (x + w > g_canvas_w) w = g_canvas_w - x;
+    if (y + h > g_canvas_h) h = g_canvas_h - y;
+    if (w <= 0 || h <= 0) return;
+    g_dirty = 1;
+    for (int j = 0; j < h; j++) {
+        uint16_t *row = g_canvas + (size_t)(y + j) * g_canvas_w + x;
+        for (int i = 0; i < w; i++) row[i] = color;
+    }
+}
+
+static void crounded(int x, int y, int w, int h, int radius, uint16_t color)
+{
+    if (w <= 0 || h <= 0) return;
+    if (radius <= 0) { cfill(x, y, w, h, color); return; }
+    for (int py = y; py < y + h; py++) {
+        int left = 0, right = 0;
+        if (qeaf_rounded_rect_row(x, y, w, h, radius, py, &left, &right) != 0)
+            continue;
+        cfill(left, py, right - left, 1, color);
+    }
+}
+
+static void cglyph(int x, int y, int scale, const unsigned char *g,
+                   uint16_t fg, int bold)
+{
+    for (int row = 0; row < 8; row++) {
+        unsigned bits = g[row];
+        for (int col = 0; col < 8; col++) {
+            if (!(bits & (0x80u >> col))) continue;
+            cfill(x + col * scale, y + row * scale, scale, scale, fg);
+            if (bold) cfill(x + col * scale + 1, y + row * scale, scale, scale, fg);
+        }
+    }
+}
+
+/* Draws one line of text; has_bg fills every 8x8*scale cell with bg first so
+ * a redraw cannot ghost over the previous frame. Non-printable bytes render
+ * as '?', matching qeaf_text_metrics_compute() counting them as one cell. */
+static int text_core(int x, int y, const char *s, uint32_t size_px,
+                     uint32_t weight, uint16_t fg, int has_bg, uint16_t bg)
+{
+    if (s == NULL) return -1;
+    if (weight > QEAF_TEXT_WEIGHT_BOLD) return -1;
+    if (!(g_granted & QEAF_PERM_UI_DISPLAY)) return -1;
+    if (g_hooks_on && g_hooks.draw != NULL) g_hooks.draw(x, y, s);
+    uint32_t scale = size_px / 8u;
+    if (scale == 0u) scale = 1u;
+    int adv = (int)(8u * scale);
+    int cx = x;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        unsigned char c = *p;
+        if (c < 32 || c > 126) c = '?';
+        if (has_bg) cfill(cx, y, adv, adv, bg);
+        cglyph(cx, y, (int)scale, qeaf_font8x8[c - 32], fg,
+               weight == QEAF_TEXT_WEIGHT_BOLD);
+        cx += adv;
+    }
+    return 0;
+}
+
+/* ---------- permissions ---------- */
+
+static char *read_whole(const char *path, size_t *len)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return NULL;
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return NULL; }
+    long n = ftell(f);
+    /* Media assets (a Doom WAD is ~4 MiB) need more than the old 1 MiB
+     * read_file ceiling. Keep a bounded cap so a malformed package cannot
+     * make the host allocate without limit. */
+    if (n < 0 || n > (32 << 20)) { fclose(f); return NULL; }
+    rewind(f);
+    char *buf = malloc((size_t)n + 1);
+    if (buf == NULL) { fclose(f); return NULL; }
+    size_t got = fread(buf, 1, (size_t)n, f);
+    fclose(f);
+    buf[got] = 0;
+    if (len) *len = got;
+    return buf;
+}
+
+uint32_t qeaf_host_permissions(const char *app_dir)
+{
+    char path[600];
+    snprintf(path, sizeof(path), "%s/manifest.json", app_dir);
+    uint32_t mask = 0;
+    size_t len = 0;
+    char *json = read_whole(path, &len);
+    if (json != NULL) {
+        char *key = strstr(json, "\"permissions\"");
+        char *open = key ? strchr(key, '[') : NULL;
+        char *close = open ? strchr(open, ']') : NULL;
+        if (open && close && close > open) {
+            char *p = open;
+            while ((p = strchr(p, '"')) != NULL && p < close) {
+                char *q = strchr(p + 1, '"');
+                if (q == NULL || q >= close) break;
+                char name[64];
+                size_t n = (size_t)(q - p - 1);
+                if (n >= sizeof(name)) n = sizeof(name) - 1;
+                memcpy(name, p + 1, n);
+                name[n] = 0;
+                mask |= qeaf_permission_bit(name);
+                p = q + 1;
+            }
+        }
+        free(json);
+    }
+    if (mask == 0)
+        mask = QEAF_PERM_UI_DISPLAY | QEAF_PERM_INPUT_RECEIVE;
+    return mask;
+}
+
+/* ---------- state ---------- */
+
+void qeaf_host_clear(void)
+{
+    memset(g_canvas, 0, sizeof(g_canvas));
+    g_dirty = 1;
+}
+
+/* Builds the app-private write root. Installed apps keep data next to the
+ * package so qeaf-install can preserve it; direct .qeapp/.vqea runs use a
+ * temporary directory and therefore do not persist across runs. */
+static void set_data_dir(const char *app_dir)
+{
+    const char *override = getenv("QEAF_APP_DATA");
+    if (override != NULL && override[0] != 0) {
+        snprintf(g_data_dir, sizeof(g_data_dir), "%s", override);
+        return;
+    }
+    snprintf(g_data_dir, sizeof(g_data_dir), "%s/data", app_dir ? app_dir : ".");
+}
+
+void qeaf_host_init(const char *app_dir, uint32_t granted)
+{
+    net_reset_all();
+    snprintf(g_dir, sizeof(g_dir), "%s", app_dir ? app_dir : ".");
+    set_data_dir(g_dir);
+    g_granted = granted;
+    g_canvas_w = QEAF_CANVAS_W;
+    g_canvas_h = QEAF_CANVAS_H;
+    g_dirty = 1;
+    qeaf_host_clear();
+}
+
+int qeaf_host_take_dirty(void)
+{
+    int was = g_dirty;
+    g_dirty = 0;
+    return was;
+}
+
+void qeaf_host_set_canvas(int width, int height)
+{
+    if (width <= 0 || height <= 0) return;
+    if ((int64_t)width * height > (int64_t)QEAF_CANVAS_W * QEAF_CANVAS_H)
+        return;
+    g_canvas_w = width;
+    g_canvas_h = height;
+    qeaf_host_clear();
+}
+
+int qeaf_host_canvas_w(void) { return g_canvas_w; }
+int qeaf_host_canvas_h(void) { return g_canvas_h; }
+
+/* ---------- v6 function table ---------- */
+
+static void QEAF_APP_CALL api_log_utf8(const char *message)
+{
+    host_log(message);
+}
+
+static int QEAF_APP_CALL api_draw_text(int x, int y, const char *utf8)
+{
+    return text_core(x, y, utf8, QEAF_TEXT_SIZE_BODY, QEAF_TEXT_WEIGHT_REGULAR,
+                     0xFFFF, 0, 0);
+}
+
+static int QEAF_APP_CALL api_request_permission(const char *permission)
+{
+    uint32_t bit = qeaf_permission_bit(permission);
+    int ok = bit != 0u && (g_granted & bit) != 0u;
+    char line[160];
+    snprintf(line, sizeof(line), "permission %s: %s",
+             permission ? permission : "(null)", ok ? "granted" : "denied");
+    host_log(line);
+    if (!ok) host_denied(line);
+    return ok ? 1 : 0;
+}
+
+static int sandbox_path(const char *path, char *out, size_t out_len)
+{
+    if (path == NULL || path[0] == 0 || path[0] == '/') return -1;
+    if (strstr(path, "..") != NULL || strchr(path, '\\') != NULL) return -1;
+    size_t dl = strlen(g_dir), pl = strlen(path);
+    if (dl + pl + 2 > out_len) return -1;
+    memcpy(out, g_dir, dl);
+    out[dl] = '/';
+    memcpy(out + dl + 1, path, pl + 1);
+    return 0;
+}
+
+/* Paths for write/list/remove are relative to the app data directory. An empty
+ * path is allowed only for listing the data root. */
+static int data_path(const char *path, char *out, size_t out_len, int allow_empty)
+{
+    if (path == NULL) return -1;
+    if (path[0] == 0 && !allow_empty) return -1;
+    if (path[0] == '/' || strstr(path, "..") != NULL || strchr(path, '\\') != NULL)
+        return -1;
+    size_t dl = strlen(g_data_dir), pl = strlen(path);
+    if (dl + pl + 2 > out_len) return -1;
+    memcpy(out, g_data_dir, dl);
+    if (pl > 0) {
+        out[dl] = '/';
+        memcpy(out + dl + 1, path, pl + 1);
+    } else {
+        out[dl] = 0;
+    }
+    return 0;
+}
+
+static int make_dirs(const char *path)
+{
+    char tmp[700];
+    size_t len = strlen(path);
+    if (len == 0 || len >= sizeof(tmp)) return -1;
+    memcpy(tmp, path, len + 1);
+    for (char *p = tmp + 1; *p != 0; p++) {
+        if (*p != '/') continue;
+        *p = 0;
+        if (mkdir(tmp, 0700) != 0 && errno != EEXIST) return -1;
+        *p = '/';
+    }
+    if (mkdir(tmp, 0700) != 0 && errno != EEXIST) return -1;
+    return 0;
+}
+
+static int make_parents(const char *path)
+{
+    char parent[700];
+    size_t len = strlen(path);
+    if (len == 0 || len >= sizeof(parent)) return -1;
+    memcpy(parent, path, len + 1);
+    char *slash = strrchr(parent, '/');
+    if (slash == NULL) return -1;
+    *slash = 0;
+    return make_dirs(parent);
+}
+
+/* read_file keeps its package-root semantics, except for the reserved data/
+ * prefix which resolves to the v7 app-private directory. */
+static int read_path(const char *path, char *out, size_t out_len)
+{
+    static const char prefix[] = "data/";
+    size_t prefix_len = sizeof(prefix) - 1u;
+    if (path != NULL && strncmp(path, prefix, prefix_len) == 0)
+        return data_path(path + prefix_len, out, out_len, 0);
+    return sandbox_path(path, out, out_len);
+}
+
+static int QEAF_APP_CALL api_read_file(const char *path, void **out, size_t *size)
+{
+    if (out == NULL || size == NULL) return -1;
+    *out = NULL;
+    *size = 0;
+    if (!(g_granted & QEAF_PERM_STORAGE_READ)) return -1;
+    char real[700];
+    if (read_path(path, real, sizeof(real)) != 0) return -1;
+    size_t len = 0;
+    char *buf = read_whole(real, &len);
+    if (buf == NULL) return -1;
+    *out = buf;
+    *size = len;
+    return 0;
+}
+
+static void QEAF_APP_CALL api_free(void *ptr)
+{
+    free(ptr);
+}
+
+static int QEAF_APP_CALL api_blit_pixels(int x, int y, int w, int h, int stride,
+                                         const uint16_t *rgb565)
+{
+    if (rgb565 == NULL || w <= 0 || h <= 0 || stride < w) return -1;
+    if (!(g_granted & QEAF_PERM_UI_DISPLAY)) return -1;
+    g_dirty = 1;
+    int x0 = x, y0 = y, x1 = x + w, y1 = y + h;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > g_canvas_w) x1 = g_canvas_w;
+    if (y1 > g_canvas_h) y1 = g_canvas_h;
+    for (int j = y0; j < y1; j++) {
+        const uint16_t *src = rgb565 + (size_t)(j - y) * (size_t)stride + (x0 - x);
+        uint16_t *dst = g_canvas + (size_t)j * g_canvas_w + x0;
+        memcpy(dst, src, (size_t)(x1 - x0) * sizeof(uint16_t));
+    }
+    return 0;
+}
+
+static int QEAF_APP_CALL api_read_file_part(const char *path, uint32_t offset,
+                                            size_t size, void *out)
+{
+    if (out == NULL) return -1;
+    if (!(g_granted & QEAF_PERM_STORAGE_READ)) return -1;
+    char real[700];
+    if (read_path(path, real, sizeof(real)) != 0) return -1;
+    FILE *f = fopen(real, "rb");
+    if (f == NULL) return -1;
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return -1; }
+    long len = ftell(f);
+    if (len < 0 || (uint64_t)offset + size > (uint64_t)len) { fclose(f); return -1; }
+    if (fseek(f, (long)offset, SEEK_SET) != 0) { fclose(f); return -1; }
+    size_t got = fread(out, 1, size, f);
+    fclose(f);
+    return got == size ? 0 : -1;
+}
+
+static uint64_t QEAF_APP_CALL api_now_ms(void)
+{
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
+}
+
+static int QEAF_APP_CALL api_write_file(const char *path, const void *data,
+                                        size_t size)
+{
+    if (path == NULL || (data == NULL && size != 0)) return -1;
+    if (!(g_granted & QEAF_PERM_STORAGE_WRITE_APP)) return -1;
+    if (size > (size_t)(1 << 20)) return -1;
+
+    char real[700];
+    if (data_path(path, real, sizeof(real), 0) != 0) return -1;
+    if (make_parents(real) != 0) return -1;
+
+    char temporary[740];
+    if (snprintf(temporary, sizeof(temporary), "%s.tmp.%ld", real, (long)getpid())
+        >= (int)sizeof(temporary))
+        return -1;
+    int fd = open(temporary, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
+    if (fd < 0) return -1;
+    size_t written = 0;
+    while (written < size) {
+        ssize_t n = write(fd, (const uint8_t *)data + written, size - written);
+        if (n <= 0) {
+            close(fd);
+            unlink(temporary);
+            return -1;
+        }
+        written += (size_t)n;
+    }
+    if (fsync(fd) != 0) {
+        close(fd);
+        unlink(temporary);
+        return -1;
+    }
+    if (close(fd) != 0) {
+        unlink(temporary);
+        return -1;
+    }
+    if (rename(temporary, real) != 0) {
+        unlink(temporary);
+        return -1;
+    }
+    return (int)written;
+}
+
+static int QEAF_APP_CALL api_list_dir(const char *path, char *buffer,
+                                      uint32_t capacity)
+{
+    if (buffer == NULL || capacity == 0) return -1;
+    if (!(g_granted & QEAF_PERM_STORAGE_READ)) return -1;
+    char real[700];
+    if (data_path(path, real, sizeof(real), 1) != 0) return -1;
+
+    DIR *dir = opendir(real);
+    if (dir == NULL) return -1;
+    size_t used = 0;
+    buffer[0] = 0;
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+            continue;
+        char child[900];
+        if (snprintf(child, sizeof(child), "%s/%s", real, entry->d_name)
+            >= (int)sizeof(child))
+            continue;
+        struct stat st;
+        int is_dir = stat(child, &st) == 0 && S_ISDIR(st.st_mode);
+        size_t name_len = strlen(entry->d_name);
+        size_t need = name_len + (is_dir ? 1u : 0u) + 1u;
+        if (used + need >= capacity) break;
+        memcpy(buffer + used, entry->d_name, name_len);
+        used += name_len;
+        if (is_dir) buffer[used++] = '/';
+        buffer[used++] = '\n';
+        buffer[used] = 0;
+    }
+    closedir(dir);
+    return (int)used;
+}
+
+static int QEAF_APP_CALL api_remove_file(const char *path)
+{
+    if (!(g_granted & QEAF_PERM_STORAGE_WRITE_APP)) return -1;
+    char real[700];
+    if (data_path(path, real, sizeof(real), 0) != 0) return -1;
+    if (unlink(real) == 0) return 0;
+    if (errno == EISDIR && rmdir(real) == 0) return 0;
+    return -1;
+}
+
+/* ---------- ABI v8 shared OS services ---------- */
+
+static int QEAF_APP_CALL api_clip_set_text(const char *utf8)
+{
+    if (utf8 == NULL || utf8[0] == 0) return -1;
+    return nv_clip_add_text(utf8);
+}
+
+static int QEAF_APP_CALL api_clip_set_uri(const char *uri)
+{
+    if (uri == NULL || uri[0] == 0) return -1;
+    return nv_clip_add_uri(uri);
+}
+
+static int QEAF_APP_CALL api_clip_set_file(const char *path)
+{
+    if (path == NULL || path[0] == 0 || !(g_granted & QEAF_PERM_STORAGE_READ))
+        return -1;
+    char real[700];
+    if (path[0] == '/') {
+        if (strlen(path) >= sizeof(real)) return -1;
+        snprintf(real, sizeof(real), "%s", path);
+    } else if (sandbox_path(path, real, sizeof(real)) != 0) {
+        return -1;
+    }
+    struct stat st;
+    if (stat(real, &st) != 0 || !S_ISREG(st.st_mode)) return -1;
+    return nv_clip_add_file(real);
+}
+
+static int QEAF_APP_CALL api_clip_peek(int want_kind, char *out, size_t cap)
+{
+    if (out == NULL || cap == 0 || want_kind < 0 || want_kind > NV_CLIP_URI)
+        return -1;
+    out[0] = 0;
+    int count = nv_clip_count();
+    for (int i = 0; i < count; i++) {
+        int kind = nv_clip_kind(i);
+        if (kind < NV_CLIP_TEXT || kind > NV_CLIP_URI ||
+            (want_kind != 0 && kind != want_kind))
+            continue;
+        if (kind == NV_CLIP_TEXT || kind == NV_CLIP_URI) {
+            if (nv_clip_text(i, out, cap) < 0) return -1;
+        } else {
+            char paths[4096];
+            if (nv_clip_paths(i, paths, sizeof(paths)) != 0) return -1;
+            char *end = strchr(paths, '\n');
+            if (end != NULL) *end = 0;
+            snprintf(out, cap, "%s", paths);
+        }
+        return kind;
+    }
+    return 0;
+}
+
+static int QEAF_APP_CALL api_clip_count(void)
+{
+    return nv_clip_count();
+}
+
+static void QEAF_APP_CALL api_clip_clear(void)
+{
+    nv_clip_clear();
+}
+
+static void ime_append_char(char c)
+{
+    if (g_ime_len < (int)sizeof(g_ime_buf) - 1) {
+        g_ime_buf[g_ime_len++] = c;
+        g_ime_buf[g_ime_len] = 0;
+    }
+}
+
+static void ime_backspace(void)
+{
+    if (g_ime_len <= 0) return;
+    do {
+        g_ime_len--;
+    } while (g_ime_len > 0 &&
+             ((unsigned char)g_ime_buf[g_ime_len] & 0xC0) == 0x80);
+    g_ime_buf[g_ime_len] = 0;
+}
+
+static void ime_commit(void)
+{
+    kb_telex_end(&g_kb_tl);
+    g_ime_open = 0;
+    g_ime_done = 1;
+    g_kb_clip_open = 0;
+    g_dirty = 1;
+}
+
+void qeaf_host_ime_set_ui(int enabled)
+{
+    g_ime_ui = enabled ? 1 : 0;
+    if (!enabled) {
+        g_ime_open = 0;
+        g_ime_done = 0;
+        g_ime_cancelled = 0;
+        g_kb_clip_open = 0;
+    } else {
+        g_kb_vi = nv_read_int("/opt/state/kb_vi", 0) != 0;
+    }
+}
+
+int qeaf_host_ime_active(void)
+{
+    return g_ime_ui && g_ime_open;
+}
+
+static int QEAF_APP_CALL api_ime_request(qeaf_ime_kind_t kind,
+                                        const char *initial_utf8)
+{
+    if (!g_ime_ui || !(g_granted & QEAF_PERM_INPUT_RECEIVE) ||
+        kind < QEAF_IME_TEXT || kind > QEAF_IME_PASSWORD || g_ime_open)
+        return -1;
+    g_ime_kind = (int)kind;
+    g_ime_done = 0;
+    g_ime_cancelled = 0;
+    size_t len = initial_utf8 ? strlen(initial_utf8) : 0;
+    if (len > sizeof(g_ime_buf) - 1) len = sizeof(g_ime_buf) - 1;
+    memcpy(g_ime_buf, initial_utf8 ? initial_utf8 : "", len);
+    g_ime_buf[len] = 0;
+    g_ime_len = (int)len;
+    g_kb_page = (kind == QEAF_IME_NUMERIC) ? 1 : 0;
+    g_kb_shift = 0;
+    g_kb_clip_open = 0;
+    g_kb_clip_offset = 0;
+    memset(&g_kb_tl, 0, sizeof(g_kb_tl));
+    g_ime_open = 1;
+    g_dirty = 1;
+    if (++g_ime_id == 0) ++g_ime_id;
+    return (int)g_ime_id;
+}
+
+static int QEAF_APP_CALL api_ime_poll(char *out, size_t cap)
+{
+    if (out == NULL || cap == 0) return -1;
+    out[0] = 0;
+    if (g_ime_cancelled) {
+        g_ime_cancelled = 0;
+        return -1;
+    }
+    if (!g_ime_done) {
+        if (g_ime_open) return 0;
+        return -1;
+    }
+    snprintf(out, cap, "%s", g_ime_buf);
+    g_ime_done = 0;
+    g_ime_len = 0;
+    g_ime_buf[0] = 0;
+    return 1;
+}
+
+static void QEAF_APP_CALL api_ime_cancel(void)
+{
+    if (g_ime_open) g_ime_cancelled = 1;
+    g_ime_open = 0;
+    g_ime_done = 0;
+    g_kb_clip_open = 0;
+    g_ime_len = 0;
+    g_ime_buf[0] = 0;
+    g_dirty = 1;
+}
+
+static void ime_key_tap(const struct kb_key *k)
+{
+    if (k == NULL) return;
+    switch (k->code) {
+    case K_CHAR: {
+        char ch = k->label[0];
+        if (ch >= 'a' && ch <= 'z' && g_kb_shift) ch = (char)(ch - 32);
+        if (g_ime_kind == QEAF_IME_TEXT && g_kb_vi &&
+            ((ch | 32) >= 'a' && (ch | 32) <= 'z')) {
+            kb_telex_key(&g_kb_tl, g_ime_buf, &g_ime_len,
+                         (int)sizeof(g_ime_buf), ch);
+        } else {
+            kb_telex_end(&g_kb_tl);
+            ime_append_char(ch);
+        }
+        break;
+    }
+    case K_SHIFT:
+        g_kb_shift = !g_kb_shift;
+        break;
+    case K_BACK:
+        if (g_ime_kind == QEAF_IME_TEXT && g_kb_vi && g_kb_tl.active)
+            kb_telex_backspace(&g_kb_tl, g_ime_buf, &g_ime_len,
+                               (int)sizeof(g_ime_buf));
+        else {
+            kb_telex_end(&g_kb_tl);
+            ime_backspace();
+        }
+        break;
+    case K_PAGE:
+        kb_telex_end(&g_kb_tl);
+        g_kb_page = !g_kb_page;
+        break;
+    case K_LANG:
+        kb_telex_end(&g_kb_tl);
+        if (g_ime_kind == QEAF_IME_TEXT) {
+            g_kb_vi = !g_kb_vi;
+            FILE *f = fopen("/opt/state/kb_vi", "w");
+            if (f) {
+                fprintf(f, "%d\n", g_kb_vi);
+                fclose(f);
+            }
+        }
+        break;
+    case K_SPACE:
+        kb_telex_end(&g_kb_tl);
+        ime_append_char(' ');
+        break;
+    case K_ENTER:
+        ime_commit();
+        break;
+    default:
+        break;
+    }
+    g_dirty = 1;
+}
+
+int qeaf_host_ime_touch(int x, int y)
+{
+    if (!qeaf_host_ime_active()) return 0;
+    struct kb_geo g;
+    kb_layout(g_kb_page, 0, 1, &g);
+    if (y < g.y) return 0;
+    if (g_kb_clip_open) {
+        int rows = kb_clip_rows(&g);
+        int r = kb_clip_tap(&g, g_kb_clip_offset, x, y);
+        if (r >= 0) {
+            char payload[4096];
+            if (kb_clip_payload(r, payload, sizeof(payload)) == 0) {
+                kb_telex_end(&g_kb_tl);
+                for (const char *p = payload; *p; p++) {
+                    if (g_ime_len < (int)sizeof(g_ime_buf) - 1)
+                        g_ime_buf[g_ime_len++] = *p;
+                }
+                g_ime_buf[g_ime_len] = 0;
+            }
+            g_kb_clip_open = 0;
+        } else if (r == KB_CLIP_PREV) {
+            g_kb_clip_offset = g_kb_clip_offset > rows
+                ? g_kb_clip_offset - rows : 0;
+        } else if (r == KB_CLIP_NEXT) {
+            if (g_kb_clip_offset + rows < kb_clip_total())
+                g_kb_clip_offset += rows;
+        } else if (r == KB_CLIP_CLOSE) {
+            g_kb_clip_open = 0;
+        }
+        g_dirty = 1;
+        return 1;
+    }
+    int tool = kb_tool_hit(&g, x, y);
+    if (tool >= 0) {
+        if (tool == 5 && g_ime_kind == QEAF_IME_TEXT) {
+            g_kb_clip_open = 1;
+            g_kb_clip_offset = 0;
+        }
+        g_dirty = 1;
+        return 1;
+    }
+    ime_key_tap(kb_hit(&g, g_kb_page, x, y));
+    return 1;
+}
+
+static int QEAF_APP_CALL api_font_scale_percent(void)
+{
+    int percent = nv_read_int("/opt/state/font_scale", 100);
+    if (percent < 85) percent = 85;
+    if (percent > 150) percent = 150;
+    return percent;
+}
+
+static int QEAF_APP_CALL api_draw_text_weighted(int x, int y, const char *utf8,
+                                                uint32_t weight)
+{
+    return text_core(x, y, utf8, QEAF_TEXT_SIZE_BODY, weight, 0xFFFF, 0, 0);
+}
+
+static int QEAF_APP_CALL api_layout_split_weighted(int x, int y, int w, int h,
+                                                  uint32_t axis,
+                                                  const uint32_t *weights,
+                                                  uint32_t n, uint32_t gap,
+                                                  qeaf_rect_t *out)
+{
+    return qeaf_layout_split_rect(x, y, w, h, axis, weights, n, gap, out);
+}
+
+static int QEAF_APP_CALL api_measure_text(const char *utf8, uint32_t size_px,
+                                          qeaf_text_metrics_t *out)
+{
+    return qeaf_text_metrics_compute(utf8, size_px, out);
+}
+
+static int QEAF_APP_CALL api_draw_text_ex(int x, int y, const char *utf8,
+                                          uint32_t size_px, uint32_t weight,
+                                          uint16_t fg, uint16_t bg)
+{
+    return text_core(x, y, utf8, size_px, weight, fg, 1, bg);
+}
+
+static int QEAF_APP_CALL api_fill_rounded_rect(int x, int y, int w, int h,
+                                               int radius, uint16_t color)
+{
+    if (!(g_granted & QEAF_PERM_UI_DISPLAY)) return -1;
+    if (w <= 0 || h <= 0) return -1;
+    if (g_hooks_on && g_hooks.shape != NULL) g_hooks.shape();
+    crounded(x, y, w, h, radius, color);
+    return 0;
+}
+
+static int QEAF_APP_CALL api_draw_elevation(int x, int y, int w, int h,
+                                            int radius, uint32_t level)
+{
+    if (!(g_granted & QEAF_PERM_UI_DISPLAY)) return -1;
+    if (level > QEAF_ELEVATION_HIGH) return -1;
+    if (g_hooks_on && g_hooks.shape != NULL) g_hooks.shape();
+    static const uint16_t shade[4] = { 0x0000, 0x18E3, 0x2104, 0x2945 };
+    for (uint32_t i = 1; i <= level; i++) {
+        int off = (int)(3u * (level - i + 1u));
+        crounded(x - off / 2, y + off / 2, w + off, h, radius + off,
+                 shade[level - i + 1u]);
+    }
+    return 0;
+}
+
+/* ---------- ABI v9: internet connectivity (host-brokered sockets) ---------- */
+
+/* A module has no libc and no syscall, so it cannot open a socket itself.
+ * The host owns up to QEAF_NET_MAX_SOCKETS non-blocking IPv4 sockets per app
+ * and checks net.internet on every call. Handles are 1-based slot indexes.
+ * A TCP connect has a 10 s budget; the error is sticky until net_close(). */
+#define QEAF_NET_SLOTS ((int)QEAF_NET_MAX_SOCKETS)
+#define QEAF_NET_CONNECT_TIMEOUT_MS 10000u
+
+typedef struct {
+    int used;
+    qeaf_sock_t fd;
+    int kind;
+    int state;          /* QEAF_NET_CONNECTING / QEAF_NET_OPEN / negative */
+    uint64_t opened_ms;
+} qeaf_net_slot_t;
+
+static qeaf_net_slot_t g_net[QEAF_NET_SLOTS];
+
+static uint64_t host_monotonic_ms(void)
+{
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
+}
+
+static void net_reset_all(void)
+{
+    for (int i = 0; i < QEAF_NET_SLOTS; i++) {
+        if (g_net[i].used && g_net[i].fd != QEAF_SOCK_INVALID)
+            qeaf_sock_close(g_net[i].fd);
+        memset(&g_net[i], 0, sizeof(g_net[i]));
+        g_net[i].fd = QEAF_SOCK_INVALID;
+    }
+}
+
+static int net_errno(int err) __attribute__((unused));
+static int net_errno(int err)
+{
+    switch (err) {
+    case EAGAIN:
+#if defined(EWOULDBLOCK) && EWOULDBLOCK != EAGAIN
+    case EWOULDBLOCK:
+#endif
+        return QEAF_NET_ERR_AGAIN;
+    case ECONNREFUSED: return QEAF_NET_ERR_REFUSED;
+    case ETIMEDOUT: return QEAF_NET_ERR_TIMEOUT;
+    case ENETUNREACH:
+    case EHOSTUNREACH:
+    case EHOSTDOWN:
+    case ENETDOWN:
+        return QEAF_NET_ERR_UNREACH;
+    case ECONNRESET:
+    case EPIPE:
+    case ENOTCONN:
+        return QEAF_NET_ERR_CLOSED;
+    default:
+        return QEAF_NET_ERR_GENERIC;
+    }
+}
+
+static int net_lookup(const char *host, struct in_addr *out)
+{
+    if (inet_pton(AF_INET, host, out) == 1) return 0;
+    struct addrinfo hints;
+    struct addrinfo *res = NULL;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    if (getaddrinfo(host, NULL, &hints, &res) != 0 || res == NULL)
+        return -1;
+    const struct sockaddr_in *sin = (const struct sockaddr_in *)res->ai_addr;
+    if (sin == NULL) {
+        freeaddrinfo(res);
+        return -1;
+    }
+    *out = sin->sin_addr;
+    freeaddrinfo(res);
+    return 0;
+}
+
+static qeaf_net_slot_t *net_slot(int sock)
+{
+    if (sock < 1 || sock > QEAF_NET_SLOTS) return NULL;
+    qeaf_net_slot_t *s = &g_net[sock - 1];
+    return s->used ? s : NULL;
+}
+
+static int QEAF_APP_CALL api_net_resolve(const char *host, char *out,
+                                         size_t cap)
+{
+    if (!(g_granted & QEAF_PERM_NET_INTERNET)) { host_denied("net.internet"); return QEAF_NET_ERR_PERM; }
+    if (host == NULL || host[0] == 0 || out == NULL || cap < 16 ||
+        strlen(host) > 255)
+        return QEAF_NET_ERR_ARG;
+    struct in_addr addr;
+    if (net_lookup(host, &addr) != 0) return QEAF_NET_ERR_RESOLVE;
+    socklen_t len = (socklen_t)(cap > 64 ? 64 : cap);
+    if (inet_ntop(AF_INET, &addr, out, len) == NULL)
+        return QEAF_NET_ERR_ARG;
+    return (int)strlen(out);
+}
+
+static int QEAF_APP_CALL api_net_open(int kind, const char *host,
+                                      uint16_t port)
+{
+    if (!(g_granted & QEAF_PERM_NET_INTERNET)) { host_denied("net.internet"); return QEAF_NET_ERR_PERM; }
+    if ((kind != QEAF_NET_TCP && kind != QEAF_NET_UDP) || host == NULL ||
+        host[0] == 0 || strlen(host) > 255 || port == 0)
+        return QEAF_NET_ERR_ARG;
+    int slot = -1;
+    for (int i = 0; i < QEAF_NET_SLOTS; i++) {
+        if (!g_net[i].used) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) return QEAF_NET_ERR_LIMIT;
+
+    struct in_addr addr;
+    if (net_lookup(host, &addr) != 0) return QEAF_NET_ERR_RESOLVE;
+
+    qeaf_sock_t fd = qeaf_sock_open(kind == QEAF_NET_TCP ? SOCK_STREAM : SOCK_DGRAM);
+    if (fd == QEAF_SOCK_INVALID) return QEAF_NET_ERR_GENERIC;
+    if (qeaf_sock_nonblock(fd) != 0) {
+        qeaf_sock_close(fd);
+        return QEAF_NET_ERR_GENERIC;
+    }
+    struct sockaddr_in sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sin_family = AF_INET;
+    sa.sin_port = htons(port);
+    sa.sin_addr = addr;
+
+    int rc = qeaf_sock_connect(fd, (struct sockaddr *)&sa, sizeof(sa));
+    int state = QEAF_NET_OPEN;
+    if (rc != 0) {
+        if (qeaf_sock_last_error() == QEAF_NET_ERR_AGAIN) {
+            state = QEAF_NET_CONNECTING;
+        } else {
+            int err = qeaf_sock_last_error();
+            qeaf_sock_close(fd);
+            return err;
+        }
+    }
+    g_net[slot].used = 1;
+    g_net[slot].fd = fd;
+    g_net[slot].kind = kind;
+    g_net[slot].state = state;
+    g_net[slot].opened_ms = host_monotonic_ms();
+    return slot + 1;
+}
+
+static int QEAF_APP_CALL api_net_state(int sock)
+{
+    if (!(g_granted & QEAF_PERM_NET_INTERNET)) { host_denied("net.internet"); return QEAF_NET_ERR_PERM; }
+    qeaf_net_slot_t *s = net_slot(sock);
+    if (s == NULL) return QEAF_NET_ERR_ARG;
+    if (s->state != QEAF_NET_CONNECTING) return s->state;
+    uint64_t now = host_monotonic_ms();
+    if (now - s->opened_ms > QEAF_NET_CONNECT_TIMEOUT_MS) {
+        qeaf_sock_close(s->fd);
+        s->fd = QEAF_SOCK_INVALID;
+        s->state = QEAF_NET_ERR_TIMEOUT;
+        return s->state;
+    }
+    int rc = qeaf_sock_wait_write(s->fd);
+    if (rc <= 0) return s->state;
+    int soerr = qeaf_sock_soerror(s->fd);
+    if (soerr == 0) {
+        s->state = QEAF_NET_OPEN;
+    } else {
+        qeaf_sock_close(s->fd);
+        s->fd = QEAF_SOCK_INVALID;
+        s->state = soerr;
+    }
+    return s->state;
+}
+
+static int QEAF_APP_CALL api_net_send(int sock, const void *data, size_t len)
+{
+    if (!(g_granted & QEAF_PERM_NET_INTERNET)) { host_denied("net.internet"); return QEAF_NET_ERR_PERM; }
+    qeaf_net_slot_t *s = net_slot(sock);
+    if (s == NULL) return QEAF_NET_ERR_ARG;
+    if (s->state < 0) return s->state;
+    if (s->state != QEAF_NET_OPEN) return QEAF_NET_ERR_STATE;
+    if (len == 0) return 0;
+    if (data == NULL) return QEAF_NET_ERR_ARG;
+    if (len > QEAF_NET_MAX_IO) len = QEAF_NET_MAX_IO;
+#ifndef MSG_NOSIGNAL
+#define MSG_NOSIGNAL 0
+#endif
+    int n = qeaf_sock_send(s->fd, data, (int)len);
+    if (n < 0) return qeaf_sock_last_error();
+    return n;
+}
+
+static int QEAF_APP_CALL api_net_recv(int sock, void *buffer, size_t cap)
+{
+    if (!(g_granted & QEAF_PERM_NET_INTERNET)) { host_denied("net.internet"); return QEAF_NET_ERR_PERM; }
+    qeaf_net_slot_t *s = net_slot(sock);
+    if (s == NULL) return QEAF_NET_ERR_ARG;
+    if (s->state < 0) return s->state;
+    if (s->state != QEAF_NET_OPEN) return QEAF_NET_ERR_STATE;
+    if (cap == 0) return 0;
+    if (buffer == NULL) return QEAF_NET_ERR_ARG;
+    if (cap > QEAF_NET_MAX_IO) cap = QEAF_NET_MAX_IO;
+    int n = qeaf_sock_recv(s->fd, buffer, (int)cap);
+    if (n < 0) return qeaf_sock_last_error();
+    return n;
+}
+
+static int QEAF_APP_CALL api_net_close(int sock)
+{
+    qeaf_net_slot_t *s = net_slot(sock);
+    if (s == NULL) return QEAF_NET_ERR_ARG;
+    if (s->fd != QEAF_SOCK_INVALID) qeaf_sock_close(s->fd);
+    memset(s, 0, sizeof(*s));
+    s->fd = QEAF_SOCK_INVALID;
+    return 0;
+}
+
+static const qeaf_app_api_v6 g_api_v6 = {
+    sizeof(qeaf_app_api_v6),
+    VQEAF_APP_API_V6_VERSION,
+    api_log_utf8,
+    api_draw_text,
+    api_request_permission,
+    api_read_file,
+    api_free,
+    api_blit_pixels,
+    api_read_file_part,
+    api_draw_text_weighted,
+    api_layout_split_weighted,
+    api_measure_text,
+    api_draw_text_ex,
+    api_fill_rounded_rect,
+    api_draw_elevation,
+};
+
+static const qeaf_app_api_v7 g_api_v7 = {
+    sizeof(qeaf_app_api_v7),
+    VQEAF_APP_API_V7_VERSION,
+    api_log_utf8,
+    api_draw_text,
+    api_request_permission,
+    api_read_file,
+    api_free,
+    api_blit_pixels,
+    api_read_file_part,
+    api_draw_text_weighted,
+    api_layout_split_weighted,
+    api_measure_text,
+    api_draw_text_ex,
+    api_fill_rounded_rect,
+    api_draw_elevation,
+    api_write_file,
+    api_list_dir,
+    api_remove_file,
+    api_now_ms,
+};
+
+static const qeaf_app_api_v8 g_api_v8 = {
+    sizeof(qeaf_app_api_v8),
+    VQEAF_APP_API_V8_VERSION,
+    api_log_utf8,
+    api_draw_text,
+    api_request_permission,
+    api_read_file,
+    api_free,
+    api_blit_pixels,
+    api_read_file_part,
+    api_draw_text_weighted,
+    api_layout_split_weighted,
+    api_measure_text,
+    api_draw_text_ex,
+    api_fill_rounded_rect,
+    api_draw_elevation,
+    api_write_file,
+    api_list_dir,
+    api_remove_file,
+    api_now_ms,
+    api_clip_set_text,
+    api_clip_set_uri,
+    api_clip_set_file,
+    api_clip_peek,
+    api_clip_count,
+    api_clip_clear,
+    api_ime_request,
+    api_ime_poll,
+    api_ime_cancel,
+    api_font_scale_percent,
+};
+
+static const qeaf_app_api_v9 g_api_v9 = {
+    sizeof(qeaf_app_api_v9),
+    VQEAF_APP_API_V9_VERSION,
+    api_log_utf8,
+    api_draw_text,
+    api_request_permission,
+    api_read_file,
+    api_free,
+    api_blit_pixels,
+    api_read_file_part,
+    api_draw_text_weighted,
+    api_layout_split_weighted,
+    api_measure_text,
+    api_draw_text_ex,
+    api_fill_rounded_rect,
+    api_draw_elevation,
+    api_write_file,
+    api_list_dir,
+    api_remove_file,
+    api_now_ms,
+    api_clip_set_text,
+    api_clip_set_uri,
+    api_clip_set_file,
+    api_clip_peek,
+    api_clip_count,
+    api_clip_clear,
+    api_ime_request,
+    api_ime_poll,
+    api_ime_cancel,
+    api_font_scale_percent,
+    api_net_resolve,
+    api_net_open,
+    api_net_state,
+    api_net_send,
+    api_net_recv,
+    api_net_close,
+};
+
+const qeaf_app_api_v6 *qeaf_host_api_v6(void)
+{
+    return &g_api_v6;
+}
+
+const qeaf_app_api_v7 *qeaf_host_api_v7(void)
+{
+    return &g_api_v7;
+}
+
+const qeaf_app_api_v8 *qeaf_host_api_v8(void)
+{
+    return &g_api_v8;
+}
+
+const qeaf_app_api_v9 *qeaf_host_api_v9(void)
+{
+    return &g_api_v9;
+}
+
+/* ---------- presentation ---------- */
+
+/* The 720x1560 canvas keeps its aspect ratio inside the area below the shared
+ * system status bar; a landscape display (or any other size) gets it
+ * letterboxed and centred in that area. */
+static void canvas_view(int fw, int fh, int *ox, int *oy, int *vw, int *vh)
+{
+    int top = nv_status_height();
+    int ah = fh - top;
+    if (ah < 1) {
+        top = 0;
+        ah = fh;
+    }
+    *vh = ah;
+    *vw = (int)((int64_t)g_canvas_w * ah / g_canvas_h);
+    if (*vw > fw) {
+        *vw = fw;
+        *vh = (int)((int64_t)g_canvas_h * fw / g_canvas_w);
+    }
+    if (*vw < 1) *vw = 1;
+    if (*vh < 1) *vh = 1;
+    *ox = (fw - *vw) / 2;
+    *oy = top + (ah - *vh) / 2;
+}
+
+void qeaf_host_present(void)
+{
+    const struct nv_fb *fb = nv_fb();
+    if (fb == NULL || fb->mem == NULL || fb->w <= 0 || fb->h <= 0) return;
+    int ox, oy, vw, vh;
+    canvas_view(fb->w, fb->h, &ox, &oy, &vw, &vh);
+    for (int dy = 0; dy < fb->h; dy++)
+        memset(fb->mem + (size_t)dy * fb->stride, 0,
+               (size_t)fb->w * (fb->rgb565 ? 2 : 4));
+    for (int dy = 0; dy < vh; dy++) {
+        int sy = (int)((int64_t)dy * g_canvas_h / vh);
+        if (sy >= g_canvas_h) sy = g_canvas_h - 1;
+        const uint16_t *src = g_canvas + (size_t)sy * g_canvas_w;
+        uint8_t *row = fb->mem + (size_t)(oy + dy) * fb->stride;
+        if (fb->rgb565) {
+            uint16_t *dst = (uint16_t *)row;
+            for (int dx = 0; dx < vw; dx++) {
+                int sx = (int)((int64_t)dx * g_canvas_w / vw);
+                if (sx >= g_canvas_w) sx = g_canvas_w - 1;
+                dst[ox + dx] = src[sx];
+            }
+        } else {
+            uint32_t *dst = (uint32_t *)row;
+            for (int dx = 0; dx < vw; dx++) {
+                int sx = (int)((int64_t)dx * g_canvas_w / vw);
+                if (sx >= g_canvas_w) sx = g_canvas_w - 1;
+                uint16_t v = src[sx];
+                uint32_t r5 = (v >> 11) & 0x1F, g6 = (v >> 5) & 0x3F, b5 = v & 0x1F;
+                uint32_t r8 = (r5 * 255u) / 31u;
+                uint32_t g8 = (g6 * 255u) / 63u;
+                uint32_t b8 = (b5 * 255u) / 31u;
+                dst[ox + dx] = 0xFF000000u | (r8 << 16) | (g8 << 8) | b8;
+            }
+        }
+    }
+
+    /* System status bar lives in the reserved top band, above the app. */
+    int top = nv_status_height();
+    if (top > fb->h) top = fb->h;
+    nv_fill(0, 0, fb->w, top, NV_BG);
+    struct nv_status_info si;
+    nv_status_collect(&si);
+    nv_status_bar(&si, NV_TEXT, NV_DIM);
+
+    if (qeaf_host_ime_active()) {
+        struct kb_geo g;
+        kb_layout(g_kb_page, 0, 1, &g);
+        if (g_kb_clip_open) {
+            kb_clip_draw(&g, g_kb_clip_offset);
+        } else {
+            nv_fill(0, g.y, fb->w, g.h, NV_BG);
+            kb_draw_toolbar(&g, NULL);
+            kb_draw(&g, g_kb_page, g_kb_shift,
+                    g_ime_kind == QEAF_IME_TEXT ? g_kb_vi : 0, NULL);
+        }
+        nv_fill(0, g.y, fb->w, 2, NV_PANEL2);
+    }
+
+    nv_present();
+}
+
+int qeaf_host_snapshot(const char *path)
+{
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) return -1;
+    fprintf(f, "P6\n%d %d\n255\n", g_canvas_w, g_canvas_h);
+    uint8_t row[g_canvas_w * 3];
+    for (int y = 0; y < g_canvas_h; y++) {
+        const uint16_t *src = g_canvas + (size_t)y * g_canvas_w;
+        for (int x = 0; x < g_canvas_w; x++) {
+            uint16_t v = src[x];
+            uint32_t r5 = (v >> 11) & 0x1F, g6 = (v >> 5) & 0x3F, b5 = v & 0x1F;
+            row[x * 3 + 0] = (uint8_t)((r5 * 255u) / 31u);
+            row[x * 3 + 1] = (uint8_t)((g6 * 255u) / 63u);
+            row[x * 3 + 2] = (uint8_t)((b5 * 255u) / 31u);
+        }
+        fwrite(row, 1, sizeof(row), f);
+    }
+    fclose(f);
+    return 0;
+}
+
+const uint16_t *qeaf_host_canvas(int *width, int *height)
+{
+    if (width != NULL) *width = g_canvas_w;
+    if (height != NULL) *height = g_canvas_h;
+    return g_canvas;
+}
+
+/* Raw canvas dump for qeaf-sim --fb: one uint32 per pixel, little-endian
+ * XRGB8888 (bytes B, G, R, X), matching the original simulator scanout. */
+int qeaf_host_dump_fb(const char *path)
+{
+    if (path == NULL) return -1;
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) return -1;
+    uint8_t row[(size_t)QEAF_LANDSCAPE_W * 4u];
+    for (int y = 0; y < g_canvas_h; y++) {
+        const uint16_t *src = g_canvas + (size_t)y * g_canvas_w;
+        for (int x = 0; x < g_canvas_w; x++) {
+            uint16_t v = src[x];
+            uint32_t r5 = (v >> 11) & 0x1F, g6 = (v >> 5) & 0x3F, b5 = v & 0x1F;
+            row[x * 4 + 0] = (uint8_t)((b5 * 255u) / 31u);
+            row[x * 4 + 1] = (uint8_t)((g6 * 255u) / 63u);
+            row[x * 4 + 2] = (uint8_t)((r5 * 255u) / 31u);
+            row[x * 4 + 3] = 0xFF;
+        }
+        if (fwrite(row, 1, (size_t)g_canvas_w * 4u, f) != (size_t)g_canvas_w * 4u) {
+            fclose(f);
+            return -1;
+        }
+    }
+    fclose(f);
+    return 0;
+}

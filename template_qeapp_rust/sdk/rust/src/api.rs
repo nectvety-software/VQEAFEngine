@@ -162,6 +162,7 @@ pub const PERM_STORAGE_READ: u32 = 1 << 1;
 pub const PERM_STORAGE_WRITE_APP: u32 = 1 << 2;
 pub const PERM_INPUT_RECEIVE: u32 = 1 << 3;
 pub const PERM_MEDIA_READ: u32 = 1 << 4;
+pub const PERM_NET_INTERNET: u32 = 1 << 5;
 
 pub const INPUT_KEY: u32 = 1;
 pub const INPUT_TOUCH: u32 = 2;
@@ -295,6 +296,8 @@ pub fn permission_bit(name: &str) -> u32 {
         PERM_INPUT_RECEIVE
     } else if name == "media.read" {
         PERM_MEDIA_READ
+    } else if name == "net.internet" {
+        PERM_NET_INTERNET
     } else {
         0
     }

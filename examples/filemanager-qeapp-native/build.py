@@ -17,13 +17,17 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VQG = Path(r"D:\os-system\LibraryS\VQGraphies")
 HERE = Path(__file__).resolve().parent
 BUILD = HERE / "build"
 
 sys.path.insert(0, str(ROOT))
 from sdk.compiler import qen, qenlink  # noqa: E402
 from sdk.compiler.qecompile import NATIVE_TARGETS, find_zig  # noqa: E402
+from sdk.compiler.vqg import find_vqgraphies  # noqa: E402
+
+# Bundled copy (libs/vqgraphies) first, then VQEAF_VQGRAPHIES / the authoring
+# checkout in D:\os-system\LibraryS\VQGraphies.
+VQG = find_vqgraphies()
 
 
 def canonical_arch(name):

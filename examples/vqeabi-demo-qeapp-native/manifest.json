@@ -1,0 +1,19 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 9,
+  "runtime": "native",
+  "id": "org.vqeaf.vqgraphies-demo",
+  "name": "VQGraphies Demo",
+  "version": "1.0.0",
+  "description": "VQGraphies page on QEAF ABI v9 through the bundled VQEABI bridge and internet sockets",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "min_os": "0.3.0",
+  "architecture": ["arm64"],
+  "permissions": ["ui.display", "input.receive", "storage.read", "net.internet"],
+  "dependencies": [],
+  "signature": null
+}

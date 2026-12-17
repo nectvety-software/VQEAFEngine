@@ -12,16 +12,22 @@ Tài liệu này mô tả hai tầng **chạy trong tiến trình host**:
 Đây **không** phải Android. Ứng dụng `.qeapp` chạy trong một sandbox rất hẹp:
 
 - Bảng ABI v6 (`framework/application_api/qeaf_api.h`) có **15 hàm** vẽ/đọc
-  file/quyền; ABI v7 thêm `write_file`, `list_dir`, `remove_file`, `now_ms`
-  nhưng **không có hàm mạng**. Không có `socket`, HTTP client hay DNS trong app.
-- Quyền (`qeaf_native_abi.h`) chỉ có 5: `ui.display`, `storage.read`,
-  `storage.write.app`, `input.receive`, `media.read`. **Không có quyền mạng.**
+  file/quyền; ABI v7 thêm `write_file`, `list_dir`, `remove_file`, `now_ms`;
+  ABI v8 thêm clipboard/IME/font scale; ABI v6–v8 **không có hàm mạng**.
+  **ABI v9** thêm 6 hàm socket TCP/UDP không chặn do host mở
+  (`qeaf_net_resolve/open/state/send/recv/close`, xem
+  [ABI_V9.md](ABI_V9.md)) — vẫn không có `socket`, HTTP client hay DNS trực
+  tiếp trong module.
+- Quyền (`qeaf_native_abi.h`) có 6: `ui.display`, `storage.read`,
+  `storage.write.app`, `input.receive`, `media.read`, `net.internet` (bit 5,
+  chỉ dùng từ ABI v9).
 - Module biên dịch `-target x86_64-freestanding-none`: **không libc, không
   malloc, không float, không syscall**, không đồng hồ, không thread.
 
 Vì vậy một app **không thể** tự mở socket. Mọi truy cập mạng phải do host làm
-thay. Các API Android/Java sau **không tồn tại và không thể tồn tại** trong mô
-hình này:
+thay (ABI v9: host giữ fd và kiểm tra quyền `net.internet` ở từng lời gọi).
+Các API Android/Java sau **không tồn tại và không thể tồn tại** trong mô hình
+này:
 
 `OkHttp`, `Retrofit`, `HttpURLConnection`, `gRPC`, `WebSocket` (phía app),
 `BluetoothAdapter`, `UsbManager`/ADB, `ActivityManager`, `WindowManager`,
@@ -30,7 +36,7 @@ hình này:
 
 Bảng ABI nằm trong `qeaf-sim.exe` mà IDE dùng; **source của binary này không còn**
 (đi cùng `D:\QEAFIVELS-Os`), nên hiện tại không thể thêm hàm vào ABI cho đường
-simulator. Xem [Tương lai](#tương-lai-abi-v7) để biết điều kiện mở lại.
+simulator. Xem [ABI_V9.md](ABI_V9.md) để biết broker mạng đã mở lại ở ABI v9.
 
 ## Hạ tầng phát triển ứng dụng — `sdk/net/`
 
@@ -133,33 +139,40 @@ trần kích thước, từ chối `file:`, retry 5xx (và không retry khi hế
 `TransportError` khi cổng đóng, REST join/query, năm dịch vụ, chuyển trạng thái
 activity sai bị từ chối, path traversal bị chặn, và location báo thiếu.
 
-## Tương lai: broker mạng (sau ABI v7)
+## Broker mạng — đã triển khai ở ABI v9
 
-ABI v7 đã có `now_ms` và `on_tick`, nhưng **không có entry mạng**. Để app tự gọi
-mạng vẫn cần một hàm broker trong bảng ABI, ví dụ:
+ABI v9 thêm 6 hàm vào `qeaf_app_api_v9` (272 byte) và quyền `net.internet`
+(bit 5). App vẫn không tự mở socket: host LinuxViolet giữ tối đa 8 socket IPv4
+không chặn mỗi app và kiểm tra quyền ở từng lời gọi.
 
 ```c
-/* Trả 0 và ghi con trỏ + kích thước phản hồi; caller giải phóng bằng free(). */
-int (QEAF_APP_CALL *service_call)(const char *service,      /* "net.http" */
-                                  const char *request_utf8, /* JSON */
-                                  void **out, size_t *out_size);
+int (*net_resolve)(const char *host, char *out, size_t cap); /* IPv4 text */
+int (*net_open)(int kind, const char *host, uint16_t port);  /* handle 1..8 */
+int (*net_state)(int sock);                                  /* CONNECTING/OPEN/<0 */
+int (*net_send)(int sock, const void *data, size_t len);
+int (*net_recv)(int sock, void *buffer, size_t cap);
+int (*net_close)(int sock);
 ```
 
-Điều kiện để làm được:
-
-1. **Source runtime.** `D:\os-system\LinuxViolet\tools\qeaf\src\qeaf_host.c`
-   dựng bảng v6–v8 — sửa được cho đường **thiết bị** (aarch64). Đường
-   **simulator của IDE** vẫn cần source `qeaf-sim.exe` mà hiện không còn.
-2. **Quyền mới** `net.http` trong `qeaf_native_abi.h` + bit tương ứng.
-3. **Đồng hồ.** ABI v7 đã có `now_ms`/`on_tick`, nên broker bất đồng bộ có thể
-   dựa vào tick thay vì `on_input`. Vẫn cần thiết kế hàng đợi/không chặn UI.
+- App thăm dò `qeaf_net_state()` trong `on_tick` (ABI v7) nên không chặn UI;
+  lỗi kết nối dính tới khi `net_close`, connect quá 10 s báo `-6`.
+- Wrapper C ở `framework/application_api/qeaf_net.h`; Rust `ApiV9` trong
+  `sdk/rust/src/api.rs`; probe ở
+  `examples/abi9-internet-qeapp-native`; test host ở LinuxViolet
+  `tools/qeaf/test-host.sh` (`ABI9_OK`, `ABI9_PERMISSION_OK`).
+- Vẫn **không có**: TLS/HTTPS, WebSocket, socket lắng nghe, IPv6, proxy,
+  quyền theo domain. App muốn HTTP thì tự cài trên TCP; host không kết thúc
+  TLS. Simulator IDE (`qeaf-sim.exe` ABI v9, dựng từ `sdk/simulator/win32`)
+  chạy được module v9 x86_64 qua Winsock thật (xem
+  `examples/abi9-internet-qeapp-native`); module arm64 dùng
+  `qeaf-run-host` hoặc thiết bị.
 
 ### Bluetooth và USB/ADB — mục tiêu tương lai, chưa triển khai
 
 Không triển khai được ở thời điểm này vì thiếu **cả ba**: không có quyền trong
 `qeaf_native_abi.h`, không có syscall (module freestanding), và không có source
-simulator để mở rộng ABI. Khi ABI v7 tồn tại, hướng khả thi là broker cùng cơ
-chế với `net.http`:
+simulator để mở rộng ABI. Khi có broker socket ABI v9, hướng khả thi là mở
+rộng cùng cơ chế (thêm quyền + hàm bảng mới):
 
 - `bt.scan` / `bt.connect` / `bt.send` — host dùng Win32 Bluetooth API;
 - `usb.list` / `usb.open` / `usb.transfer` — host dùng WinUSB;

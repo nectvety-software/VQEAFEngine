@@ -1,0 +1,19 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 9,
+  "runtime": "native",
+  "id": "org.vqeaf.hello-vqgraphies",
+  "name": "Hello VQGraphies QEAPP",
+  "version": "1.0.0",
+  "description": "Native QEAPP v9 VQGraphies (VQEABI) template",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "min_os": "0.3.0",
+  "architecture": ["arm64"],
+  "permissions": ["ui.display", "input.receive", "net.internet"],
+  "dependencies": [],
+  "signature": null
+}

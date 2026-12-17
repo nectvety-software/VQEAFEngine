@@ -578,16 +578,14 @@ class RuntimePreviewDialog(QDialog):
     shutil.copy2(OVERLAY_ASSETS / "live_design_sync.py", DST / "live_design_sync.py")
     shutil.copy2(OVERLAY_ASSETS / "vqeaf_vm_window.py",
                  DST / "widgets" / "vqeaf_vm_window.py")
-    # Screens rendered by the LinuxViolet ROM (`tools/launcher/preview.sh`,
-    # which compiles preview.c -> PPM -> ppm2png.py). The ROM draws at
-    # 1080x2340 and the canvas is a fixed 720x1560, so the staging step
-    # resamples by exactly 2/3. This replaces the retired VQEAFOS vqscene set.
-    OS_SCREENS = ("appinfo", "browser", "busy", "confirm", "files", "home",
-                  "home_apps", "home_charge", "home_drag", "home_full",
-                  "home_low", "keyboard", "lock", "quick", "recents", "result",
-                  "setting_battery", "setting_wifi", "settings", "sheet_app",
-                  "sheet_pkg", "sheet_shortcuts", "store", "view", "wifi",
-                  "wifi_password")
+    # Screens rendered by LinuxViolet's VQE shell (`tools/shell/preview.sh`,
+    # which builds tools/shell-vq/* against tools/vqgraphics and writes
+    # out/vqg-demo/shell-<name>.ppm). The shell draws at 1080x2340 and the
+    # canvas is a fixed 720x1560, so the staging step resamples by exactly
+    # 2/3. The 2026-12-17 shell render set has seven surfaces: the classic
+    # `tools/launcher` set it replaced is no longer staged.
+    OS_SCREENS = ("apps", "control", "home", "lock", "power", "recents",
+                  "settings")
     # Wallpaper is no longer a separate asset: the ROM paints the
     # gradient/bloom background inside each rendered surface, so a legacy
     # `wallpaper.png` is not staged and must not be required.

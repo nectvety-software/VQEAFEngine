@@ -124,7 +124,8 @@ python sdk\cli\qeaf.py build examples\codeeditor-qeapp --config release
 python examples\codeeditor-qeapp\tests\test_project.py
 ```
 
-Trên Linux/WSL (runtime LinuxViolet, không phải qeaf-sim v6):
+Trên Linux/WSL (runtime LinuxViolet, với overlay `nova-kb` thật; trên
+`qeaf-sim` IME chỉ chạy headless):
 
 ```bash
 tools/qeaf/test-host.sh                      # runtime host + ABI v7 probe

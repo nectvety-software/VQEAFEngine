@@ -511,18 +511,20 @@ Quy tắc:
 
 ## Recipe 11 — ABI v7 hiện tại và mở rộng tiếp
 
-ABI v7 đã tồn tại: `qeaf_app_api_v7` = prefix v6 + `write_file`/`list_dir`/
-`remove_file` + `now_ms`; module v7 có thể export `on_tick`. Python/Rust SDK,
-`qenlink`, LinuxViolet `qeaf-run` và package validators đều đã nhận 7. Module
-2–6 nhận bảng v6, module 7 nhận bảng v7. `qeaf-sim.exe` vẫn là ABI v6 vì source
-C không còn.
+ABI v7, v8 và v9 đã tồn tại: v7 = prefix v6 + `write_file`/`list_dir`/
+`remove_file` + `now_ms`; v8 = clipboard/IME/font scale (`qeaf_os_services.h`);
+v9 = socket TCP/UDP do host mở (`qeaf_net.h`, quyền `net.internet`, bảng 272
+byte, `ApiV9Raw`). Module 2–6 nhận bảng v6; 7/8/9 nhận bảng v7/v8/v9 tương ứng.
+`qeaf-sim.exe` vẫn là ABI v6 vì source C không còn; simulator build từ source
+tối đa v7. Python/Rust SDK, `qenlink`, LinuxViolet `qeaf-run` và package
+validators đều đã nhận tới 9.
 
-Nếu cần revision **v8**:
+Nếu cần revision **v10** (các bước dưới đây đã áp dụng cho v9):
 
 1. Không sửa layout v6 hoặc v7 đã ship; giữ prefix byte-identical.
 2. Thêm revision mới trong `framework/application_api/qeaf_api.h`.
-3. Thêm `ApiV8Raw` nối thêm field vào cuối trong `sdk/rust/src/api.rs`, kèm
-   assert `size_of`.
+3. Thêm `ApiV10Raw` liệt kê đủ field (không lồng struct con) trong
+   `sdk/rust/src/api.rs`, kèm assert `size_of`.
 4. Cập nhật `qen.py`, `qecompile.py`, `qeaf.py`, `package.py`, Rust
    `qeaf-format`/`qeaf-pack` và test tương ứng.
 5. Cập nhật `qenlink` export, `qen_loader`, `qeaf_host`, `qeaf-run` (chọn bảng
@@ -708,3 +710,37 @@ thật:
 
 Không chấp nhận: "cargo check sạch", "ảnh trông đúng", "code hợp lý". Đó là
 điều kiện cần, không phải bằng chứng.
+
+## Recipe 16 — Dùng VQGraphies (VQEABI) trong app native
+
+Khi app cần giao diện kiểu LinuxViolet (card, list, button, meter, skin, font
+Montserrat thật) thay vì tự vẽ từng pixel bằng bảng v6:
+
+1. Tạo dự án: `python sdk/cli/qeaf.py create <Tên> --vqgraphies [--arch x86_64]`
+   (template `sdk/templates/hello-qeapp-vqgraphies`: ABI 9, quyền
+   `ui.display`, `input.receive`, `net.internet`, `packaging/package.json` có
+   `"libraries": ["vqgraphies"]`).
+2. Trong `src/main.c` chỉ cần `vqeabi_app_descriptor()` trả descriptor tĩnh
+   (điền trong hàm, không initializer con trỏ toàn cục — `qenlink` cấm
+   relocation tuyệt đối) và `build(b)` dựng trang bằng `qeaf_rs_page`,
+   `qeaf_card`, `qeaf_rs_label`, `qeaf_button`... rồi `vqeabi_set_root(b, page)`.
+   Không viết `create()`/`libc.c` riêng: SDK đã link `vqeabi_app.c` và
+   `vqeabi_rt.c`.
+3. Font: SDK nhúng `libs/vqgraphies/engine/fonts/Montserrat-Medium.ttf` thành
+   `vqeabi_font_bytes` / `vqeabi_font_size`; descriptor gán hai ký hiệu đó.
+   Trong `build()` gọi `qeaf_rs_theme(true)`, `qeaf_rs_font_dir("engine/fonts")`,
+   `qeaf_rs_animations(false)` như demo.
+4. Build: `python sdk/cli/qeaf.py build <dự án> --target x86_64` (hoặc arm64).
+   Gói ~417 KB (trần 512 KiB), module ~400 KB, bss ~7,35 MiB (trần 8 MiB).
+5. Chạy: `qeaf-sim.exe` (v6) từ chối gói ABI 9; dùng
+   `QEAF_HEADLESS=1 /mnt/d/os-system/LinuxViolet/tools/qeaf/qeaf-run-host <gói.qeapp>`
+   hoặc `qeaf-run` trên máy. Log mong đợi: `vqg demo: create`,
+   `font mounted: Montserrat-Medium.ttf (243180 bytes)`, `started`, dòng
+   `vqg-demo: ui ...`, và `vqg-demo: localhost -> 127.0.0.1 (ABI v9)`.
+6. Mạng: `vqeabi_net_resolve/open/state/send/recv/close` (ABI v9, cần
+   `net.internet`); thăm dò `vqeabi_net_state()` trong `frame()` (chạy từ
+   `on_tick`), không vòng chờ chặn UI. Host v6–v8 trả `-1`; thiếu quyền trả
+   `-2`.
+7. Kiểm chứng: `examples/vqeabi-demo-qeapp-native/tests/test_project.py`,
+   `product/vqeafengine/test_sdk.py::VqGraphiesIntegrationTests`; thư viện gốc
+   có `tools/package/vqeabi_smoke.c` (164 check, mock bảng v9).

@@ -39,6 +39,13 @@ pub type ImeRequestFn = Option<unsafe extern "C" fn(u32, *const c_char) -> i32>;
 pub type ImePollFn = Option<unsafe extern "C" fn(*mut c_char, usize) -> i32>;
 pub type ImeCancelFn = Option<unsafe extern "C" fn()>;
 pub type FontScalePercentFn = Option<unsafe extern "C" fn() -> i32>;
+pub type NetResolveFn =
+    Option<unsafe extern "C" fn(*const c_char, *mut c_char, usize) -> i32>;
+pub type NetOpenFn = Option<unsafe extern "C" fn(i32, *const c_char, u16) -> i32>;
+pub type NetStateFn = Option<unsafe extern "C" fn(i32) -> i32>;
+pub type NetSendFn = Option<unsafe extern "C" fn(i32, *const c_void, usize) -> i32>;
+pub type NetRecvFn = Option<unsafe extern "C" fn(i32, *mut c_void, usize) -> i32>;
+pub type NetCloseFn = Option<unsafe extern "C" fn(i32) -> i32>;
 
 #[repr(C)]
 pub struct ApiV2Raw {
@@ -137,7 +144,25 @@ pub struct ApiV7Raw {
 
 #[repr(C)]
 pub struct ApiV8Raw {
-    pub v7: ApiV7Raw,
+    pub size: u32,
+    pub abi_version: u32,
+    pub log_utf8: LogUtf8Fn,
+    pub draw_text: DrawTextFn,
+    pub request_permission: RequestPermissionFn,
+    pub read_file: ReadFileFn,
+    pub free: FreeFn,
+    pub blit_pixels: BlitPixelsFn,
+    pub read_file_part: ReadFilePartFn,
+    pub draw_text_weighted: DrawTextWeightedFn,
+    pub layout_split_weighted: LayoutSplitWeightedFn,
+    pub measure_text: MeasureTextFn,
+    pub draw_text_ex: DrawTextExFn,
+    pub fill_rounded_rect: FillRoundedRectFn,
+    pub draw_elevation: DrawElevationFn,
+    pub write_file: WriteFileFn,
+    pub list_dir: ListDirFn,
+    pub remove_file: RemoveFileFn,
+    pub now_ms: NowMsFn,
     pub clip_set_text: ClipSetTextFn,
     pub clip_set_uri: ClipSetUriFn,
     pub clip_set_file: ClipSetFileFn,
@@ -148,6 +173,45 @@ pub struct ApiV8Raw {
     pub ime_poll: ImePollFn,
     pub ime_cancel: ImeCancelFn,
     pub font_scale_percent: FontScalePercentFn,
+}
+
+#[repr(C)]
+pub struct ApiV9Raw {
+    pub size: u32,
+    pub abi_version: u32,
+    pub log_utf8: LogUtf8Fn,
+    pub draw_text: DrawTextFn,
+    pub request_permission: RequestPermissionFn,
+    pub read_file: ReadFileFn,
+    pub free: FreeFn,
+    pub blit_pixels: BlitPixelsFn,
+    pub read_file_part: ReadFilePartFn,
+    pub draw_text_weighted: DrawTextWeightedFn,
+    pub layout_split_weighted: LayoutSplitWeightedFn,
+    pub measure_text: MeasureTextFn,
+    pub draw_text_ex: DrawTextExFn,
+    pub fill_rounded_rect: FillRoundedRectFn,
+    pub draw_elevation: DrawElevationFn,
+    pub write_file: WriteFileFn,
+    pub list_dir: ListDirFn,
+    pub remove_file: RemoveFileFn,
+    pub now_ms: NowMsFn,
+    pub clip_set_text: ClipSetTextFn,
+    pub clip_set_uri: ClipSetUriFn,
+    pub clip_set_file: ClipSetFileFn,
+    pub clip_peek: ClipPeekFn,
+    pub clip_count: ClipCountFn,
+    pub clip_clear: ClipClearFn,
+    pub ime_request: ImeRequestFn,
+    pub ime_poll: ImePollFn,
+    pub ime_cancel: ImeCancelFn,
+    pub font_scale_percent: FontScalePercentFn,
+    pub net_resolve: NetResolveFn,
+    pub net_open: NetOpenFn,
+    pub net_state: NetStateFn,
+    pub net_send: NetSendFn,
+    pub net_recv: NetRecvFn,
+    pub net_close: NetCloseFn,
 }
 
 #[derive(Clone, Copy)]
@@ -185,6 +249,11 @@ pub struct ApiV8 {
     raw: *const ApiV8Raw,
 }
 
+#[derive(Clone, Copy)]
+pub struct ApiV9 {
+    raw: *const ApiV9Raw,
+}
+
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV2Raw>() == 48) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV3Raw>() == 64) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV4Raw>() == 72) as usize];
@@ -192,6 +261,7 @@ const _: [(); 1] = [(); (core::mem::size_of::<ApiV5Raw>() == 80) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV6Raw>() == 112) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV7Raw>() == 144) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV8Raw>() == 224) as usize];
+const _: [(); 1] = [(); (core::mem::size_of::<ApiV9Raw>() == 272) as usize];
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -228,6 +298,24 @@ pub const PERM_STORAGE_READ: u32 = 1 << 1;
 pub const PERM_STORAGE_WRITE_APP: u32 = 1 << 2;
 pub const PERM_INPUT_RECEIVE: u32 = 1 << 3;
 pub const PERM_MEDIA_READ: u32 = 1 << 4;
+pub const PERM_NET_INTERNET: u32 = 1 << 5;
+
+pub const NET_TCP: i32 = 1;
+pub const NET_UDP: i32 = 2;
+pub const NET_CLOSED: i32 = 0;
+pub const NET_CONNECTING: i32 = 1;
+pub const NET_OPEN: i32 = 2;
+pub const NET_ERR_GENERIC: i32 = -1;
+pub const NET_ERR_PERM: i32 = -2;
+pub const NET_ERR_ARG: i32 = -3;
+pub const NET_ERR_LIMIT: i32 = -4;
+pub const NET_ERR_RESOLVE: i32 = -5;
+pub const NET_ERR_TIMEOUT: i32 = -6;
+pub const NET_ERR_REFUSED: i32 = -7;
+pub const NET_ERR_UNREACH: i32 = -8;
+pub const NET_ERR_AGAIN: i32 = -9;
+pub const NET_ERR_STATE: i32 = -10;
+pub const NET_ERR_CLOSED: i32 = -11;
 
 pub const INPUT_KEY: u32 = 1;
 pub const INPUT_TOUCH: u32 = 2;
@@ -361,6 +449,8 @@ pub fn permission_bit(name: &str) -> u32 {
         PERM_INPUT_RECEIVE
     } else if name == "media.read" {
         PERM_MEDIA_READ
+    } else if name == "net.internet" {
+        PERM_NET_INTERNET
     } else {
         0
     }
@@ -428,6 +518,7 @@ impl_api_deref!(ApiV5, ApiV5Raw);
 impl_api_deref!(ApiV6, ApiV6Raw);
 impl_api_deref!(ApiV7, ApiV7Raw);
 impl_api_deref!(ApiV8, ApiV8Raw);
+impl_api_deref!(ApiV9, ApiV9Raw);
 
 macro_rules! impl_common_api {
     ($name:ident, $raw:ty, $version:expr) => {
@@ -531,6 +622,7 @@ impl_common_api!(ApiV5, ApiV5Raw, 5);
 impl_common_api!(ApiV6, ApiV6Raw, 6);
 impl_common_api!(ApiV7, ApiV7Raw, 7);
 impl_common_api!(ApiV8, ApiV8Raw, 8);
+impl_common_api!(ApiV9, ApiV9Raw, 9);
 
 impl ApiV7 {
     pub unsafe fn now_ms(&self) -> Result<u64> {
@@ -634,6 +726,7 @@ impl_media_api!(ApiV5);
 impl_media_api!(ApiV6);
 impl_media_api!(ApiV7);
 impl_media_api!(ApiV8);
+impl_media_api!(ApiV9);
 
 impl ApiV4 {
     pub unsafe fn draw_text_weighted(&self, x: i32, y: i32, text: &str, weight: u32) -> Result<()> {
@@ -1009,6 +1102,168 @@ impl ApiV8 {
     }
 }
 
+impl ApiV9 {
+    fn as_v8(&self) -> ApiV8 {
+        ApiV8 { raw: self.raw.cast::<ApiV8Raw>() }
+    }
+
+    fn as_v7(&self) -> ApiV7 {
+        ApiV7 { raw: self.raw.cast::<ApiV7Raw>() }
+    }
+
+    /// Resolves `host` (IPv4 literal or DNS name) into `out`, returning the
+    /// dotted-IPv4 length. Fails with NET_ERR_PERM without net.internet.
+    pub unsafe fn net_resolve(&self, host: &str, out: &mut [u8]) -> Result<usize> {
+        if out.is_empty() {
+            return Err(ApiError::InvalidArgument);
+        }
+        out.fill(0);
+        let mut value = NulString::<256>::new();
+        value.write(host.as_bytes())?;
+        let callback = self.net_resolve.ok_or(ApiError::Unavailable)?;
+        let status = callback(
+            value.as_cstr().as_ptr(),
+            out.as_mut_ptr().cast::<c_char>(),
+            out.len(),
+        );
+        if status > 0 {
+            Ok(status as usize)
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    /// Opens a non-blocking TCP/UDP socket to `host:port` and returns its
+    /// handle (> 0). Poll `net_state` until NET_OPEN before sending.
+    pub unsafe fn net_open(&self, kind: i32, host: &str, port: u16) -> Result<i32> {
+        if kind != NET_TCP && kind != NET_UDP {
+            return Err(ApiError::InvalidArgument);
+        }
+        let mut value = NulString::<256>::new();
+        value.write(host.as_bytes())?;
+        let callback = self.net_open.ok_or(ApiError::Unavailable)?;
+        let handle = callback(kind, value.as_cstr().as_ptr(), port);
+        if handle > 0 {
+            Ok(handle)
+        } else {
+            Err(ApiError::Runtime(handle))
+        }
+    }
+
+    /// Returns NET_OPEN or NET_CONNECTING; a negative QEAF_NET_ERR_* is Err.
+    pub unsafe fn net_state(&self, handle: i32) -> Result<i32> {
+        let callback = self.net_state.ok_or(ApiError::Unavailable)?;
+        let status = callback(handle);
+        if status >= 0 {
+            Ok(status)
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    /// Sends up to `data.len()` bytes and returns the bytes accepted.
+    pub unsafe fn net_send(&self, handle: i32, data: &[u8]) -> Result<usize> {
+        let callback = self.net_send.ok_or(ApiError::Unavailable)?;
+        let status = callback(handle, data.as_ptr().cast::<c_void>(), data.len());
+        if status >= 0 {
+            Ok(status as usize)
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    /// Receives into `out`; 0 means the peer closed the stream.
+    pub unsafe fn net_recv(&self, handle: i32, out: &mut [u8]) -> Result<usize> {
+        let callback = self.net_recv.ok_or(ApiError::Unavailable)?;
+        let status = callback(handle, out.as_mut_ptr().cast::<c_void>(), out.len());
+        if status >= 0 {
+            Ok(status as usize)
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    /// Closes the socket and releases its handle slot.
+    pub unsafe fn net_close(&self, handle: i32) -> Result<()> {
+        let callback = self.net_close.ok_or(ApiError::Unavailable)?;
+        let status = callback(handle);
+        if status == 0 {
+            Ok(())
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    pub unsafe fn clip_set_text(&self, text: &str) -> Result<()> {
+        self.as_v8().clip_set_text(text)
+    }
+    pub unsafe fn clip_set_uri(&self, uri: &str) -> Result<()> {
+        self.as_v8().clip_set_uri(uri)
+    }
+    pub unsafe fn clip_set_file(&self, path: &str) -> Result<()> {
+        self.as_v8().clip_set_file(path)
+    }
+    pub unsafe fn clip_peek(&self, want_kind: i32, out: &mut [u8]) -> Result<i32> {
+        self.as_v8().clip_peek(want_kind, out)
+    }
+    pub unsafe fn clip_count(&self) -> Result<usize> {
+        self.as_v8().clip_count()
+    }
+    pub unsafe fn clip_clear(&self) -> Result<()> {
+        self.as_v8().clip_clear()
+    }
+    pub unsafe fn ime_request(&self, kind: u32, initial: &str) -> Result<i32> {
+        self.as_v8().ime_request(kind, initial)
+    }
+    pub unsafe fn ime_poll(&self, out: &mut [u8]) -> Result<i32> {
+        self.as_v8().ime_poll(out)
+    }
+    pub unsafe fn ime_cancel(&self) -> Result<()> {
+        self.as_v8().ime_cancel()
+    }
+    pub unsafe fn font_scale_percent(&self) -> Result<i32> {
+        self.as_v8().font_scale_percent()
+    }
+    pub unsafe fn now_ms(&self) -> Result<u64> {
+        self.as_v7().now_ms()
+    }
+    pub unsafe fn write_file(&self, path: &str, data: &[u8]) -> Result<usize> {
+        self.as_v7().write_file(path, data)
+    }
+    pub unsafe fn write_text(&self, path: &str, text: &str) -> Result<usize> {
+        self.as_v7().write_text(path, text)
+    }
+    pub unsafe fn list_dir(&self, path: &str, out: &mut [u8]) -> Result<usize> {
+        self.as_v7().list_dir(path, out)
+    }
+    pub unsafe fn remove_file(&self, path: &str) -> Result<()> {
+        self.as_v7().remove_file(path)
+    }
+    pub unsafe fn draw_text_weighted(&self, x: i32, y: i32, text: &str, weight: u32) -> Result<()> {
+        self.as_v7().draw_text_weighted(x, y, text, weight)
+    }
+    pub unsafe fn layout_split_weighted(&self, x: i32, y: i32, w: i32, h: i32,
+                                        axis: u32, weights: &[u32], gap: u32,
+                                        out: &mut [Rect]) -> Result<()> {
+        self.as_v7().layout_split_weighted(x, y, w, h, axis, weights, gap, out)
+    }
+    pub unsafe fn measure_text(&self, text: &str, size_px: u32) -> Result<TextMetrics> {
+        self.as_v7().measure_text(text, size_px)
+    }
+    pub unsafe fn draw_text_ex(&self, x: i32, y: i32, text: &str, size_px: u32,
+                               weight: u32, fg: u16, bg: u16) -> Result<()> {
+        self.as_v7().draw_text_ex(x, y, text, size_px, weight, fg, bg)
+    }
+    pub unsafe fn fill_rounded_rect(&self, x: i32, y: i32, w: i32, h: i32,
+                                     radius: i32, colour: u16) -> Result<()> {
+        self.as_v7().fill_rounded_rect(x, y, w, h, radius, colour)
+    }
+    pub unsafe fn draw_elevation(&self, x: i32, y: i32, w: i32, h: i32,
+                                 radius: i32, level: u32) -> Result<()> {
+        self.as_v7().draw_elevation(x, y, w, h, radius, level)
+    }
+}
+
 #[cfg(all(test, not(qeapp_combined_crate)))]
 mod tests {
     use super::*;
@@ -1068,6 +1323,35 @@ mod tests {
 
     fn free_calls() -> usize {
         unsafe { core::ptr::addr_of!(FREE_CALLS).read() }
+    }
+
+    #[test]
+    fn v9_table_requires_v9_size_and_net_permission_bit() {
+        let mut raw: ApiV9Raw = unsafe { core::mem::zeroed() };
+        raw.size = core::mem::size_of::<ApiV9Raw>() as u32;
+        raw.abi_version = 9;
+        let api = unsafe { ApiV9::from_raw((&raw as *const ApiV9Raw).cast::<ApiV9>()) }.unwrap();
+        assert_eq!(api.version(), 9);
+        assert!(matches!(
+            unsafe { api.net_open(NET_TCP, "127.0.0.1", 80) },
+            Err(ApiError::Unavailable)
+        ));
+        assert!(matches!(
+            unsafe { api.net_open(99, "127.0.0.1", 80) },
+            Err(ApiError::InvalidArgument)
+        ));
+        assert!(matches!(unsafe { api.net_state(1) }, Err(ApiError::Unavailable)));
+        assert!(matches!(unsafe { api.net_close(1) }, Err(ApiError::Unavailable)));
+
+        let mut short: ApiV9Raw = unsafe { core::mem::zeroed() };
+        short.size = 224;
+        short.abi_version = 9;
+        assert!(matches!(
+            unsafe { ApiV9::from_raw((&short as *const ApiV9Raw).cast::<ApiV9>()) },
+            Err(ApiError::InvalidTable)
+        ));
+        assert_eq!(permission_bit("net.internet"), PERM_NET_INTERNET);
+        assert_eq!(permission_bit("net.internet"), 32);
     }
 
     #[test]

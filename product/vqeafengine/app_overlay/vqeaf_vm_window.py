@@ -71,10 +71,10 @@ def os_asset(name: str) -> Path:
 
 
 class OsLauncherView(QWidget):
-    """LinuxViolet lock -> launcher sequence, with real .qeapp taps.
+    """LinuxViolet's VQE shell lock -> home sequence, with real .qeapp taps.
 
     The ROM ships no boot animation, so the shell opens straight on the lock
-    screen and a tap unlocks it.
+    screen and a tap unlocks it (the device swipes up; the VM takes a tap).
     """
 
     launch_requested = Signal(str)
@@ -83,33 +83,52 @@ class OsLauncherView(QWidget):
     APPS_STAGE = 2
     CONTROL_STAGE = 3
     SETTINGS_STAGE = 4
-    # Every surface the ROM renders (tools/launcher/preview.sh); only the five
-    # reachable stages are rasterised, the rest stay on disk for later wiring.
-    SCREENS = (
-        "appinfo", "browser", "busy", "confirm", "files", "home", "home_apps",
-        "home_charge", "home_drag", "home_full", "home_low", "keyboard",
-        "lock", "quick", "recents", "result", "setting_battery", "setting_wifi",
-        "settings", "sheet_app", "sheet_pkg", "sheet_shortcuts", "store",
-        "view", "wifi", "wifi_password",
-    )
+    RECENTS_STAGE = 5
+    POWER_STAGE = 6
+    # Every surface the VQE shell renders (tools/shell/preview.sh writes
+    # out/vqg-demo/shell-<name>.ppm for the tools/shell-vq screens); all
+    # seven are reachable from the stage machine below.
+    SCREENS = ("apps", "control", "home", "lock", "power", "recents",
+               "settings")
 
-    # Hit zones are native 720x1560 canvas pixels. The ROM renders at 1080x2340
-    # and the canvas is exactly 2/3 of that, so every value below is the
-    # launcher.c figure scaled by 2/3 (ui_u = W/360 = 3, margin = gutter =
-    # dp(16) = 48, sb_h = 72, nav_h = 168, nv_gesture_strip_height() = 170):
-    #   search bar : x 48..1032, y 480..588 -> x 32..688, y 320..392
-    #   dock plates: x0 = margin + dp(8) + i*slotw -> centres 126/282/438/594,
-    #                dock_y = H - 170 - nav_h = 2002 -> band 1335..1447
-    #   app grid   : 5 cols, tile 158x252 at gutter 48 -> 105x168 at gutter 32,
-    #                centres x 84/221/358/495/632, y 164 + 200*r (6 rows)
-    GRID_X = (84, 221, 358, 495, 632)
-    GRID_Y = (164, 364, 564, 764, 964, 1164)
-    TILE_HALF_W, TILE_HALF_H = 53, 84
-    DOCK_X = (126, 282, 438, 594)
-    DOCK_Y = 1391
-    SEARCH_Y = 356
-    SEARCH_HALF = 36
-    ZONE_R = 62
+    # Hit zones are native 720x1560 canvas pixels. The shell renders at
+    # 1080x2340 — the canvas is exactly 2/3 of that — and its own helpers are
+    # SDP(n) = 2n and vq_hw(v) = vq_hh(v) = v * 720 / 390, so every figure
+    # below is the tools/shell-vq figure scaled by 2/3:
+    #   home grid (screens_home.c home_grid/home_cell): icon 60dp = 110,
+    #     gap 32dp = 59, cols = 4, margin = (720 - 4*110 - 3*59)/2 = 51,
+    #     first0 = first 79dp 145 + widgets SDP(3*(118+20)) 828 = 973,
+    #     pitch 107dp = 197 -> two rows on page 0. The cell box is
+    #     (x-16, y-16, 110+16, 110+16+SDP(44)=214): the 8dp overhang plus the
+    #     label strip under the plate, stored here as its top-left corner.
+    #     The host render has three widgets (weather, calendar, clock), so
+    #     row 1 (plates 1170..1280) runs under the search pill; the pill is
+    #     drawn last and wins the tap, exactly like the shell's node order.
+    #   dock: cx = dm 14 + (720-28)*(2s+1)/8 -> 100/273/446/619,
+    #     cy = dock_top 1373 + (dock_h 151 - icon 110)/2 = 1393, box 110x110.
+    #   search pill: pill_h 40dp = 73, pill_y = 1373 - 26dp 48 - 73 = 1252,
+    #     pill_w = 200 + 12dp 22 + two page dots 36 = 258 -> x 231..489.
+    #   apps drawer (vq_build_apps): y0 115dp = 212, row_h 107dp = 197,
+    #     cell y offset 12dp = 22, same columns and cell box as the home grid.
+    #   control centre (screens_system.c vq_build_control, portrait): panel
+    #     top = status 48 + SDP(4) 8 = 56, margin 32, gap 20, small circles
+    #     cellw 164 with hit box 164x148, wide buttons 318x104; the settings
+    #     gear is (SW - pad - SDP(32), hy - SDP(7), SDP(40), dh + SDP(12)).
+    HOME_X = (51, 220, 389, 558)
+    HOME_Y = (957, 1154)       # cell box tops (plate top - 16)
+    APPS_X = HOME_X
+    APPS_Y = (218, 415, 612)   # y0 + row*pitch + 22 - 16
+    CELL_DX, CELL_W, CELL_H = 16, 126, 214
+    DOCK_X = (100, 273, 446, 619)
+    DOCK_Y = 1448              # box centre: 1393 + 110/2
+    DOCK_R = 55
+    SEARCH_X0, SEARCH_X1 = 231, 489
+    SEARCH_Y, SEARCH_H = 1252, 73
+    CC_GEAR = (624, 106, 704, 182)
+    CC_RECENTS_TILE = (524, 576, 688, 724)
+    CC_RECENTS_BTN = (32, 1032, 350, 1136)
+    CC_SETTINGS_BTN = (370, 1032, 688, 1136)
+    CC_POWER_BTN = (370, 1156, 688, 1260)
     SWIPE_PX = 90
     APPS = ("hello.qeapp", "inputprobe.qeapp", "layout.qeapp", "weight.qeapp",
             "probe.qeapp", "hello-x86_64.qeapp")
@@ -123,7 +142,7 @@ class OsLauncherView(QWidget):
         self._apps = [str(os_asset(f"apps/{name}")) for name in self.APPS]
 
     def _screen(self, name: str) -> QPixmap:
-        """Rasterise a surface on first use; the ROM ships 26, five are shown."""
+        """Rasterise a surface on first use; the ROM ships seven, all wired."""
         pixmap = self._screens.get(name)
         if pixmap is None:
             pixmap = self._load_screen(name)
@@ -158,9 +177,11 @@ class OsLauncherView(QWidget):
         keys = {
             self.LOCK_STAGE: "lock",
             self.HOME_STAGE: "home",
-            self.APPS_STAGE: "home_apps",
-            self.CONTROL_STAGE: "quick",
+            self.APPS_STAGE: "apps",
+            self.CONTROL_STAGE: "control",
             self.SETTINGS_STAGE: "settings",
+            self.RECENTS_STAGE: "recents",
+            self.POWER_STAGE: "power",
         }
         pixmap = self._screen(keys[self.stage])
         if pixmap.isNull():
@@ -183,33 +204,55 @@ class OsLauncherView(QWidget):
             self.update()
 
     @classmethod
-    def _index_at(cls, x: int, y: int, xs, ys) -> int:
-        for row, cy in enumerate(ys):
-            if cy is None or abs(y - cy) > cls.TILE_HALF_H:
+    def _cell_at(cls, x: int, y: int, xs, ys) -> int:
+        """Index of the shell cell box under (x, y); -1 in the gutters."""
+        for row, top in enumerate(ys):
+            if not top <= y <= top + cls.CELL_H:
                 continue
             for col, cx in enumerate(xs):
-                if abs(x - cx) <= cls.TILE_HALF_W:
+                left = cx - cls.CELL_DX
+                if left <= x <= left + cls.CELL_W:
                     return row * len(xs) + col
         return -1
 
+    @staticmethod
+    def _in_rect(x: int, y: int, rect) -> bool:
+        x0, y0, x1, y1 = rect
+        return x0 <= x <= x1 and y0 <= y <= y1
+
     def _tap(self, x: int, y: int) -> None:
-        """Tap the LinuxViolet launcher and launch a real .qeapp."""
+        """Tap the VQE shell: launch a real .qeapp or follow a control."""
         index = -1
         if self.stage == self.HOME_STAGE:
-            if abs(y - self.SEARCH_Y) <= self.SEARCH_HALF and 32 <= x <= 688:
-                self._go(self.APPS_STAGE)  # search bar opens the app grid
+            if self.SEARCH_X0 <= x <= self.SEARCH_X1 and \
+                    self.SEARCH_Y <= y <= self.SEARCH_Y + self.SEARCH_H:
+                self._go(self.APPS_STAGE)  # search pill opens the app drawer
                 return
             for col, cx in enumerate(self.DOCK_X):
-                if abs(x - cx) <= self.ZONE_R and abs(y - self.DOCK_Y) <= self.ZONE_R:
+                if abs(x - cx) <= self.DOCK_R and abs(y - self.DOCK_Y) <= self.DOCK_R:
                     if col == len(self.DOCK_X) - 1:
-                        self._go(self.SETTINGS_STAGE)  # rightmost plate
+                        self._go(self.SETTINGS_STAGE)  # dock settings plate
                         return
                     index = col
                     break
+            if index < 0:
+                index = self._cell_at(x, y, self.HOME_X, self.HOME_Y)
         elif self.stage == self.APPS_STAGE:
-            index = self._index_at(x, y, self.GRID_X, self.GRID_Y)
+            index = self._cell_at(x, y, self.APPS_X, self.APPS_Y)
+        elif self.stage == self.CONTROL_STAGE:
+            if self._in_rect(x, y, self.CC_GEAR) or \
+                    self._in_rect(x, y, self.CC_SETTINGS_BTN):
+                self._go(self.SETTINGS_STAGE)
+            elif self._in_rect(x, y, self.CC_RECENTS_TILE) or \
+                    self._in_rect(x, y, self.CC_RECENTS_BTN):
+                self._go(self.RECENTS_STAGE)
+            elif self._in_rect(x, y, self.CC_POWER_BTN):
+                self._go(self.POWER_STAGE)
+            else:
+                self._go(self.HOME_STAGE)  # a tap outside the buttons dismisses
+            return
         else:
-            self._go(self.HOME_STAGE)  # lock, quick settings, settings dismiss
+            self._go(self.HOME_STAGE)  # lock, recents, settings, power dismiss
             return
         if index >= 0:
             self.launch_requested.emit(self._app_for(index))
@@ -232,14 +275,24 @@ class OsLauncherView(QWidget):
         x, y = self._native_pos(event.position())
         dx, dy = x - start[0], y - start[1]
 
-        if self.stage in (self.CONTROL_STAGE, self.SETTINGS_STAGE):
-            self._go(self.HOME_STAGE)  # close control center / settings
+        if self.stage == self.CONTROL_STAGE:
+            if abs(dx) <= self.SWIPE_PX and abs(dy) <= self.SWIPE_PX:
+                self._tap(x, y)  # the sheet's buttons still work on a tap
+            else:
+                self._go(self.HOME_STAGE)  # SCROLL_UP / BACK closes the sheet
+            return
+        if self.stage in (self.SETTINGS_STAGE, self.RECENTS_STAGE,
+                          self.POWER_STAGE):
+            self._go(self.HOME_STAGE)  # BACK returns to home
             return
         if dy > self.SWIPE_PX and start[1] < 150:
             self._go(self.CONTROL_STAGE)  # swipe down from the status bar
             return
         if dy < -self.SWIPE_PX and start[1] > 1200:
-            self._go(self.APPS_STAGE)  # swipe up from the dock
+            self._go(self.APPS_STAGE)  # SCROLL_UP on home opens the drawer
+            return
+        if self.stage == self.APPS_STAGE and dy > self.SWIPE_PX:
+            self._go(self.HOME_STAGE)  # SCROLL_DOWN in the drawer returns home
             return
         if abs(dx) <= self.SWIPE_PX and abs(dy) <= self.SWIPE_PX:
             self._tap(x, y)

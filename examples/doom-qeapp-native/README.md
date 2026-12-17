@@ -25,6 +25,23 @@ python sdk/cli/qeaf.py build examples/doom-qeapp-native --config release
 
 Output: `build/releases/vqeaf-doom.qeapp` (~4.8 MiB).
 
+## Icon
+
+`assets/icon.rgba` (64×64 BGRA, straight alpha, 16384 bytes) is redrawn from
+the Play Store key art kept at `design/icon-512.png`:
+
+```sh
+python examples/doom-qeapp-native/tools/make_icon.py
+```
+
+The script premultiplies the 512×512 source, Lanczos-resamples every channel
+to 64×64 in float32, applies a mild unsharp mask clamped to alpha (no halo
+past the squircle edge), then unpremultiplies back to BGRA.
+`assets/icon-64.png` is decoded from the exact bytes written to `icon.rgba`,
+so the preview cannot drift from what the launcher shows. The source's
+continuous rounded-square mask is preserved: only the corners are
+transparent.
+
 ### Runtime prerequisite (important)
 
 Doom has global pointer tables (`states[]`, `mobjinfo[]`, `weaponinfo[]`,

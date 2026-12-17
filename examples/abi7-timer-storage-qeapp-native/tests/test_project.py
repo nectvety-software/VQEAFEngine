@@ -109,16 +109,24 @@ class AbiV7ProbeTests(unittest.TestCase):
         )
         self.assertEqual(validate.returncode, 0, validate.stdout + validate.stderr)
 
-    def test_simulator_refuses_v7_with_guidance(self):
+    def test_simulator_runs_v7_module(self):
         result = subprocess.run(
             [sys.executable, str(QEAF), "simulate", str(self.x86),
              "--device", "violet"],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=60,
         )
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("implements ABI v6 only", result.stdout + result.stderr)
-        self.assertIn("qeaf-run-host", result.stdout + result.stderr)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        output = result.stdout
+        self.assertIn("device: Redmi Note 7 Pro (violet)", output)
+        self.assertIn("V7-CREATE abi=7", output)
+        self.assertIn("V7-START timer=1", output)
+        self.assertIn("V7-START storage=1", output)
+        self.assertIn("V7-PAUSE", output)
+        self.assertIn("V7-RESUME", output)
+        self.assertIn("V7-STOP ticks=0", output)
+        self.assertIn("V7-DESTROY", output)
+        self.assertIn("framebuffer: 720x1560 hash=", output)
 
     def test_host_ticks_write_read_and_reject_traversal(self):
         if not self.host:

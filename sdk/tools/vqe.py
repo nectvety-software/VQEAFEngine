@@ -1,0 +1,1362 @@
+#!/usr/bin/env python3
+"""
+VQEAFEngine .vqe library packages (VQE format 1).
+
+A .vqe is the standard library package of the QEAF OS toolchain -- the
+counterpart of Android's .aar / .jar, defined by VQGraphies (see
+D:\\os-system\\LibraryS\\VQGraphies, docs/VQE.md there) and adopted here for
+every library VQEAFEngine ships. One .vqe carries one library layer: a
+manifest, its public headers, optionally a prebuilt static archive, its
+sources, assets and docs, so a consumer can depend on it without this tree.
+
+    manifest.vqe.json   package identity, dependencies, components, paths
+    checksums.sha256    SHA-256 of every other entry
+    include/            public headers
+    lib/                prebuilt static archive (engine/component layers)
+    src/                layer sources (rebuild from source)
+    assets/             runtime assets, installed per manifest
+    docs/, examples/    documentation and samples
+    payload/            (bundle only) member .vqe files
+
+Commands:
+    pack     build the VQGraphies layer archives and write dist/vqe/*.vqe
+             (layers, framework header libraries and the suite bundle)
+    list     list the manifest summary and entries of a .vqe (like `jar tf`)
+    verify   validate container, manifest, checksums and declared paths
+    extract  unpack one .vqe into a directory
+    resolve  unpack a package and its dependencies into one consumer tree
+
+Layout (VQGraphies): engine (libvqe.a) <- vqg, qeaf <- amber; qeaf + engine
+<- vqeabi. Header-only framework libraries live on top of the platform ABI
+headers (org.vqeafengine.qeaf): material <- game2d <- game3d, gamepad-ui,
+media <- material, net, os-services. The bundle org.vqeafengine carries every
+package as payload/*.vqe.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+LIBS_DIR = ROOT / "libs" / "vqgraphies"
+DIST_DIR = ROOT / "dist" / "vqe"
+BUILD_DIR = ROOT / "build" / "vqe"
+MANIFEST_NAME = "manifest.vqe.json"
+CHECKSUMS_NAME = "checksums.sha256"
+LOCK_NAME = "vqe-resolve.json"
+FORMAT_NAME = "vqe"
+FORMAT_VERSION = 1
+ZIP_DATE = (2024, 1, 1, 0, 0, 0)
+KINDS = ("engine", "component", "header", "bundle")
+
+ID_RE = re.compile(r"^[a-z0-9]+(\.[a-z0-9][a-z0-9-]*)+$")
+VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+CONSTRAINT_RE = re.compile(r"^(=|>=)?\d+\.\d+\.\d+$")
+CHECKSUM_RE = re.compile(r"^([0-9a-f]{64})  (.+)$")
+
+ARCH = "x86_64"
+TARGET = "x86_64-windows-gnu"
+# Framework header libraries follow the SDK release version.
+SDK_VERSION = "0.1.0"
+
+LAYER_CFLAGS = ["-std=c99", "-O2", "-g", "-w"]
+
+
+class VqeError(Exception):
+    pass
+
+
+def fail(msg):
+    raise VqeError(msg)
+
+
+# ---------------------------------------------------------------------------
+# small helpers
+# ---------------------------------------------------------------------------
+
+def read_bytes(path):
+    return Path(path).read_bytes()
+
+
+def read_text(path):
+    return Path(path).read_text(encoding="utf-8")
+
+
+def run(cmd, cwd=None):
+    proc = subprocess.run([str(c) for c in cmd], capture_output=True, text=True,
+                          cwd=cwd, encoding="utf-8", errors="replace")
+    if proc.returncode != 0:
+        fail("command failed: %s\n%s"
+             % (" ".join(str(c) for c in cmd), proc.stderr or proc.stdout))
+    return proc
+
+
+def find_zig():
+    source = ROOT / "sdk" / "compiler" / "toolchain.py"
+    spec = importlib.util.spec_from_file_location("qeaf_toolchain", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.find_zig(
+        hint=" .vqe packing builds the layer archives with the SDK Zig toolchain")
+
+
+def vqg_version():
+    """Version of the vendored VQGraphies (VQG_VERSION_STRING)."""
+    header = LIBS_DIR / "include" / "vqg" / "vqg_types.h"
+    if header.is_file():
+        for line in read_text(header).splitlines():
+            if "VQG_VERSION_STRING" in line and '"' in line:
+                return line.split('"')[1]
+    return "0.2.0"
+
+
+def version_tuple(v):
+    return tuple(int(x) for x in v.split("."))
+
+
+def satisfies(version, constraint):
+    constraint = constraint.strip()
+    if constraint.startswith(">="):
+        return version_tuple(version) >= version_tuple(constraint[2:].strip())
+    if constraint.startswith("="):
+        return version == constraint[1:].strip()
+    return version == constraint
+
+
+# ---------------------------------------------------------------------------
+# package specifications
+# ---------------------------------------------------------------------------
+
+VQG_HEADERS = ["include/vqg/" + n for n in (
+    "vqg.h", "vqg_types.h", "vqg_skin.h", "vqg_paint.h", "vqg_node.h",
+    "vqg_kit.h", "vqg_view.h")]
+
+
+def vqg_layers(version):
+    """The five VQGraphies layers, in build order (engine first).
+
+    Paths in ``copy`` are (destination in package, source inside
+    ``libs/vqgraphies``). The vendored tree keeps the engine under
+    ``engine/`` and the QEAF/AMBER/VQEABI layers under ``src/``; the package
+    layout is flattened like the upstream .vqe packages (``include/``,
+    ``src/``, ``engine/fonts/``).
+    """
+    layers = []
+
+    layers.append({
+        "key": "engine",
+        "id": "org.vqgraphies.engine",
+        "file": "vqgraphies-engine-{v}.vqe",
+        "name": "VQE engine",
+        "kind": "engine",
+        "description": "VQE: the in-repo rendering engine under VQGraphies, QEAF "
+                       "and AMBER (nodes, drawing, fonts, display, vector paths).",
+        "lib": "libvqe.a",
+        "sources": ["engine/vqe.c", "engine/vqe_draw.c", "engine/vqe_font.c",
+                    "engine/vqe_display.c", "engine/vqe_path.c"],
+        "copy": [
+            ("include/vqe.h", "engine/vqe.h"),
+            ("src/vqe.c", "engine/vqe.c"),
+            ("src/vqe_draw.c", "engine/vqe_draw.c"),
+            ("src/vqe_font.c", "engine/vqe_font.c"),
+            ("src/vqe_display.c", "engine/vqe_display.c"),
+            ("src/vqe_path.c", "engine/vqe_path.c"),
+            ("src/vqe_internal.h", "engine/vqe_internal.h"),
+            ("src/vendor/stb_truetype.h", "engine/vendor/stb_truetype.h"),
+            ("assets/fonts/Montserrat-Medium.ttf", "engine/fonts/Montserrat-Medium.ttf"),
+            ("assets/fonts/NOTICE.md", "engine/fonts/NOTICE.md"),
+            ("docs/ENGINE.md", "docs/ENGINE.md"),
+        ],
+        "headers": ["include/vqe.h"],
+        "components": [
+            ("runtime", "vqe_node_*", "include/vqe.h",
+             "Nodes, styles, input, timers and hit-testing"),
+            ("draw", "vqe__draw_node", "include/vqe.h",
+             "Rasteriser: shapes, text, images, clipping, layers"),
+            ("font", "vqe_font_*", "include/vqe.h",
+             "stb_truetype font cache, glyph layout and wrapping"),
+            ("display", "vqe_display_*", "include/vqe.h",
+             "Framebuffer displays, layout refresh and frame timing"),
+            ("path", "vqe_path_*", "include/vqe.h",
+             "Vector path nodes with gradient fills"),
+        ],
+        "assets": [
+            {"path": "assets/fonts/Montserrat-Medium.ttf", "role": "font",
+             "install": "engine/fonts/Montserrat-Medium.ttf"},
+            {"path": "assets/fonts/NOTICE.md", "role": "notice",
+             "install": "engine/fonts/NOTICE.md"},
+        ],
+        "docs": ["docs/ENGINE.md"],
+        "examples": [],
+        "deps": [],
+        "system": ["-lm"],
+    })
+
+    layers.append({
+        "key": "vqg",
+        "id": "org.vqgraphies.vqg",
+        "file": "vqgraphies-vqg-{v}.vqe",
+        "name": "VQGraphies core",
+        "kind": "component",
+        "description": "VQGraphies core drawing vocabulary: skins, paint roles, "
+                       "nodes, kits and view widgets on the VQE engine.",
+        "lib": "libvqg.a",
+        "sources": ["src/vqg.c", "src/vqg_kit.c", "src/vqg_node.c",
+                    "src/vqg_paint.c", "src/vqg_skin.c", "src/vqg_view.c"],
+        "copy": [(h, h) for h in VQG_HEADERS] + [
+            ("src/vqg.c", "src/vqg.c"),
+            ("src/vqg_kit.c", "src/vqg_kit.c"),
+            ("src/vqg_node.c", "src/vqg_node.c"),
+            ("src/vqg_paint.c", "src/vqg_paint.c"),
+            ("src/vqg_skin.c", "src/vqg_skin.c"),
+            ("src/vqg_view.c", "src/vqg_view.c"),
+            ("src/vqg_look.h", "src/vqg_look.h"),
+            ("docs/GUIDE.md", "docs/GUIDE.md"),
+            ("docs/API.md", "docs/API.md"),
+            ("docs/LAYOUT.md", "docs/LAYOUT.md"),
+            ("docs/NAMING.md", "docs/NAMING.md"),
+        ],
+        "headers": VQG_HEADERS,
+        "components": [
+            ("skin", "vqg_skin_*", "include/vqg/vqg_skin.h",
+             "Skins: palettes, type and metric ramps, shape traits, vqg_skin_wear"),
+            ("paint", "vqg_paint_*", "include/vqg/vqg_paint.h",
+             "Paint: surfaces, text, chips and action looks resolved through the skin"),
+            ("node", "vqg_node_*", "include/vqg/vqg_node.h",
+             "Node tree: surfaces, text, actions, chips, rows, columns, sizing"),
+            ("kit", "vqg_kit_*", "include/vqg/vqg_kit.h",
+             "Composite kits: headers, tabs, stats, lists, forms, sheets"),
+            ("view_card", "vqg_card_new", "include/vqg/vqg_view.h", "Card view"),
+            ("view_dialog", "vqg_dialog_new", "include/vqg/vqg_view.h", "Dialog view"),
+            ("view_list", "vqg_list_new", "include/vqg/vqg_view.h", "List view"),
+            ("view_filelist", "vqg_filelist_new", "include/vqg/vqg_view.h", "File list view"),
+            ("view_button", "vqg_button_new", "include/vqg/vqg_view.h", "Push button"),
+            ("view_textbox", "vqg_textbox_new", "include/vqg/vqg_view.h", "Text box"),
+            ("view_picker", "vqg_picker_new", "include/vqg/vqg_view.h", "Dropdown picker"),
+            ("view_toggle", "vqg_toggle_new", "include/vqg/vqg_view.h", "Toggle switch"),
+            ("view_check", "vqg_check_new", "include/vqg/vqg_view.h", "Check row"),
+            ("view_slide", "vqg_slide_new", "include/vqg/vqg_view.h", "Slider"),
+            ("view_meter", "vqg_meter_new", "include/vqg/vqg_view.h", "Meter"),
+            ("view_badge", "vqg_badge_new", "include/vqg/vqg_view.h", "Badge"),
+            ("view_avatar", "vqg_avatar_new", "include/vqg/vqg_view.h", "Avatar"),
+            ("view_divider", "vqg_divider_new", "include/vqg/vqg_view.h", "Divider"),
+            ("view_spacer", "vqg_spacer_new", "include/vqg/vqg_view.h", "Spacer"),
+        ],
+        "assets": [],
+        "docs": ["docs/GUIDE.md", "docs/API.md", "docs/LAYOUT.md", "docs/NAMING.md"],
+        "examples": [],
+        "deps": ["org.vqgraphies.engine"],
+        "system": [],
+    })
+
+    layers.append({
+        "key": "qeaf",
+        "id": "org.vqgraphies.qeaf",
+        "file": "vqgraphies-qeaf-{v}.vqe",
+        "name": "QEAF component library",
+        "kind": "component",
+        "description": "QEAF: 18 named components with light and dark themes, "
+                       "three sizes, five states and overlay animation.",
+        "lib": "libqeaf.a",
+        "sources": ["src/qeaf.c", "src/qeaf_controls.c", "src/qeaf_overlay.c",
+                    "src/qeaf_rs.c"],
+        "copy": [
+            ("include/qeaf/qeaf.h", "include/qeaf/qeaf.h"),
+            ("include/qeaf/qeaf_rs.h", "include/qeaf/qeaf_rs.h"),
+            ("src/qeaf.c", "src/qeaf.c"),
+            ("src/qeaf_controls.c", "src/qeaf_controls.c"),
+            ("src/qeaf_overlay.c", "src/qeaf_overlay.c"),
+            ("src/qeaf_rs.c", "src/qeaf_rs.c"),
+            ("src/qeaf_internal.h", "src/qeaf_internal.h"),
+            ("docs/QEAF.md", "docs/QEAF.md"),
+        ],
+        "headers": ["include/qeaf/qeaf.h", "include/qeaf/qeaf_rs.h"],
+        "components": [
+            ("button", "qeaf_button", "include/qeaf/qeaf.h", "Push button"),
+            ("icon_button", "qeaf_icon_button", "include/qeaf/qeaf.h", "Icon button"),
+            ("card", "qeaf_card", "include/qeaf/qeaf.h", "Card"),
+            ("panel", "qeaf_panel", "include/qeaf/qeaf.h", "Panel"),
+            ("dialog", "qeaf_dialog", "include/qeaf/qeaf.h", "Dialog"),
+            ("bottom_sheet", "qeaf_bottom_sheet", "include/qeaf/qeaf.h", "Bottom sheet"),
+            ("navigation_bar", "qeaf_navigation_bar", "include/qeaf/qeaf.h", "Navigation bar"),
+            ("status_bar", "qeaf_status_bar", "include/qeaf/qeaf.h", "Status bar"),
+            ("slider", "qeaf_slider", "include/qeaf/qeaf.h", "Slider"),
+            ("switch", "qeaf_switch", "include/qeaf/qeaf.h", "Switch"),
+            ("checkbox", "qeaf_checkbox", "include/qeaf/qeaf.h", "Checkbox"),
+            ("progress", "qeaf_progress", "include/qeaf/qeaf.h", "Progress bar"),
+            ("notification", "qeaf_notification", "include/qeaf/qeaf.h", "Notification"),
+            ("widget", "qeaf_widget", "include/qeaf/qeaf.h", "Widget tile"),
+            ("app_icon", "qeaf_app_icon", "include/qeaf/qeaf.h", "App icon"),
+            ("search_bar", "qeaf_search_bar", "include/qeaf/qeaf.h", "Search bar"),
+            ("list_item", "qeaf_list_item", "include/qeaf/qeaf.h", "List item"),
+            ("context_menu", "qeaf_context_menu", "include/qeaf/qeaf.h", "Context menu"),
+        ],
+        "assets": [],
+        "docs": ["docs/QEAF.md"],
+        "examples": [],
+        "deps": ["org.vqgraphies.engine"],
+        "system": [],
+    })
+
+    layers.append({
+        "key": "amber",
+        "id": "org.vqgraphies.amber",
+        "file": "vqgraphies-amber-{v}.vqe",
+        "name": "VQGraphies AMBER",
+        "kind": "component",
+        "description": "AMBER: 14 instrument-style components in charcoal and "
+                       "cream, with an amber accent and gauge geometry.",
+        "lib": "libamber.a",
+        "sources": ["src/amber.c", "src/amber_parts.c"],
+        "copy": [
+            ("include/amber/amber.h", "include/amber/amber.h"),
+            ("src/amber.c", "src/amber.c"),
+            ("src/amber_parts.c", "src/amber_parts.c"),
+            ("src/amber_internal.h", "src/amber_internal.h"),
+            ("docs/AMBER.md", "docs/AMBER.md"),
+        ],
+        "headers": ["include/amber/amber.h"],
+        "components": [
+            ("card", "amber_card", "include/amber/amber.h", "Framed instrument card"),
+            ("ring", "amber_ring", "include/amber/amber.h", "Single progress ring"),
+            ("rings", "amber_rings", "include/amber/amber.h", "Concentric multi-ring gauge"),
+            ("dial", "amber_dial", "include/amber/amber.h", "Tick dial with sweep"),
+            ("bars", "amber_bars", "include/amber/amber.h", "Gradient bar meter"),
+            ("trend", "amber_trend", "include/amber/amber.h", "Trend line with fill"),
+            ("slider", "amber_slider", "include/amber/amber.h", "Drag slider"),
+            ("meter", "amber_meter", "include/amber/amber.h", "Track meter"),
+            ("toggle", "amber_toggle", "include/amber/amber.h", "Toggle switch"),
+            ("pill", "amber_pill", "include/amber/amber.h", "Action pill in four variants"),
+            ("blob", "amber_blob", "include/amber/amber.h", "Organic halo blob"),
+            ("tile", "amber_tile", "include/amber/amber.h", "Icon tile"),
+            ("row", "amber_row", "include/amber/amber.h", "Label/value row"),
+            ("icon", "amber_icon", "include/amber/amber.h", "Glyph icon"),
+        ],
+        "assets": [],
+        "docs": ["docs/AMBER.md"],
+        "examples": [],
+        "deps": ["org.vqgraphies.engine", "org.vqgraphies.qeaf"],
+        "system": [],
+    })
+
+    layers.append({
+        "key": "vqeabi",
+        "id": "org.vqgraphies.vqeabi",
+        "file": "vqgraphies-vqeabi-{v}.vqe",
+        "name": "VQGraphies VQEABI",
+        "kind": "component",
+        "description": "VQEABI: bridge from VQGraphies and QEAF to the QEAF "
+                       "native module ABI (v6..v9), with default lifecycle, "
+                       "embedded-font mounting and a freestanding runtime.",
+        "lib": "libvqeabi.a",
+        # vqeabi_rt.c defines libc symbols (malloc, fopen, ...), so it is
+        # shipped in src/ for .qen builds but never linked into the host archive.
+        "sources": ["src/vqeabi.c", "src/vqeabi_app.c", "src/vqeabi_io.c"],
+        "copy": [
+            ("include/vqeabi/vqeabi.h", "include/vqeabi/vqeabi.h"),
+            ("include/vqeabi/vqeabi_app.h", "include/vqeabi/vqeabi_app.h"),
+            ("include/vqeabi/vqeabi_rt.h", "include/vqeabi/vqeabi_rt.h"),
+            ("include/vqeabi/qeaf_api.h", "include/vqeabi/qeaf_api.h"),
+            ("include/vqeabi/qeaf_native_abi.h", "include/vqeabi/qeaf_native_abi.h"),
+            ("src/vqeabi.c", "src/vqeabi.c"),
+            ("src/vqeabi_app.c", "src/vqeabi_app.c"),
+            ("src/vqeabi_io.c", "src/vqeabi_io.c"),
+            ("src/vqeabi_rt.c", "src/vqeabi_rt.c"),
+            ("docs/VQEABI.md", "docs/VQEABI.md"),
+        ],
+        "headers": ["include/vqeabi/vqeabi.h", "include/vqeabi/vqeabi_app.h",
+                    "include/vqeabi/vqeabi_rt.h", "include/vqeabi/qeaf_api.h",
+                    "include/vqeabi/qeaf_native_abi.h"],
+        "components": [
+            ("bridge", "vqeabi_init", "include/vqeabi/vqeabi.h",
+             "ABI v6..v9 bridge: framebuffer, RGB565 bands, touch, keys, sockets"),
+            ("lifecycle", "vqeabi_app_descriptor", "include/vqeabi/vqeabi_app.h",
+             "Default QEAF native lifecycle exports and font mounting"),
+            ("runtime", "vqeabi_rt_reset", "include/vqeabi/vqeabi_rt.h",
+             "Freestanding libc runtime: arena, stdio file table, clock"),
+            ("app_api", "qeaf_app_api_v6", "include/vqeabi/qeaf_api.h",
+             "Vendored QEAF native call tables (ABI v1..v9) and helpers"),
+            ("module_abi", "qeaf_input_event_t", "include/vqeabi/qeaf_native_abi.h",
+             "Vendored QEAF module ABI types: input events, permissions, exports"),
+        ],
+        "assets": [],
+        "docs": ["docs/VQEABI.md"],
+        "examples": [],
+        "deps": ["org.vqgraphies.engine", "org.vqgraphies.qeaf"],
+        "system": [],
+    })
+
+    for layer in layers:
+        layer["file"] = layer["file"].format(v=version)
+    return layers
+
+
+def framework_specs(version):
+    """Header-only QEAF libraries shipped in framework/application_api.
+
+    Each package copies its header(s) into include/ and declares the
+    dependencies whose headers it includes. Kind ``header`` has no prebuilt
+    archive; consumers compile the headers directly.
+    """
+    src_headers = ROOT / "framework" / "application_api"
+
+    def spec(key, name, description, headers, components, deps=(),
+             docs=()):
+        return {
+            "key": key,
+            "id": "org.vqeafengine." + key,
+            "file": "vqeafengine-%s-%s.vqe" % (key, version),
+            "name": name,
+            "kind": "header",
+            "description": description,
+            "headers": ["include/" + h for h in headers],
+            "copy": [("include/" + h, src_headers / h) for h in headers],
+            "components": components,
+            "deps": list(deps),
+            "docs": list(docs),
+        }
+
+    specs = [
+        spec(
+            "qeaf",
+            "QEAF native ABI headers",
+            "QEAF native module ABI headers: app call tables ABI v1..v9, module "
+            "ABI types (input events, permissions, exports) and host drives.",
+            ["qeaf_api.h", "qeaf_native_abi.h", "qeaf_drives_api.h"],
+            [
+                ("app_api", "qeaf_app_api_v6", "include/qeaf_api.h",
+                 "QEAF native call tables ABI v1..v9 and inline helpers"),
+                ("module_abi", "qeaf_input_event_t", "include/qeaf_native_abi.h",
+                 "Module ABI types: input events, permissions, exports"),
+                ("drives", "qeaf_drives_api", "include/qeaf_drives_api.h",
+                 "Host drive discovery API"),
+            ],
+            docs=("docs/ABI_V7.md", "docs/ABI_V8.md", "docs/ABI_V9.md"),
+        ),
+        spec(
+            "material",
+            "QEAF Material helpers",
+            "Material-design drawing helpers on the QEAF call table: buttons, "
+            "cards, app bars, text, lists and scrollbars.",
+            ["qeaf_material.h"],
+            [
+                ("button", "qeaf_md_button", "include/qeaf_material.h", "Material button"),
+                ("card", "qeaf_md_card", "include/qeaf_material.h", "Material card"),
+                ("app_bar", "qeaf_md_app_bar", "include/qeaf_material.h", "Material app bar"),
+                ("text", "qeaf_md_text", "include/qeaf_material.h", "Material text"),
+                ("list", "qeaf_md_list_scroll", "include/qeaf_material.h", "List scrolling"),
+                ("scrollbar", "qeaf_md_scrollbar", "include/qeaf_material.h", "Scrollbar"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+        ),
+        spec(
+            "game2d",
+            "QEAF 2D game library",
+            "Freestanding 2D game renderer: Q16.16 fixed point, sprites, "
+            "atlases, tilemaps, scenes, cameras, entities, animation, particles, "
+            "joystick, D-pad and buttons.",
+            ["qeaf_game.h"],
+            [
+                ("frame", "qeaf_g_begin", "include/qeaf_game.h", "Frame begin/advance/render"),
+                ("paint", "qeaf_g_paint_clear", "include/qeaf_game.h", "Procedural sprite painting"),
+                ("atlas", "qeaf_g_atlas_init", "include/qeaf_game.h", "Sprite sheet atlas and frames"),
+                ("tilemap", "qeaf_g_tilemap_pixel_w", "include/qeaf_game.h", "Tile map drawing"),
+                ("scene", "qeaf_g_scene_init", "include/qeaf_game.h", "Scene state and update"),
+                ("camera", "qeaf_g_camera_follow", "include/qeaf_game.h", "Camera follow and clamping"),
+                ("entity", "qeaf_g_entity_add", "include/qeaf_game.h", "Entities, gravity and collisions"),
+                ("anim", "qeaf_g_anim_advance", "include/qeaf_game.h", "Animation clips"),
+                ("particles", "qeaf_g_particles_burst", "include/qeaf_game.h", "Particle pool visual SFX"),
+                ("input", "qeaf_g_input_begin", "include/qeaf_game.h", "Input feed and hold state"),
+                ("joystick", "qeaf_g_joystick_axis_x", "include/qeaf_game.h", "Analog joystick"),
+                ("dpad", "qeaf_g_dpad_layout", "include/qeaf_game.h", "D-pad layout and read"),
+                ("button", "qeaf_g_button_draw", "include/qeaf_game.h", "On-canvas button drawing"),
+            ],
+            deps=("org.vqeafengine.qeaf", "org.vqeafengine.material"),
+            docs=("docs/GRAPHICS_LIBRARY.md",),
+        ),
+        spec(
+            "game3d",
+            "QEAF 3D / 2.5D game library",
+            "Freestanding 3D renderer: Q16.16 vectors/matrices, perspective "
+            "camera with near clip, triangle rasteriser with depth, flat shading, "
+            "fog, meshes, billboards and isometric helpers.",
+            ["qeaf_game3d.h"],
+            [
+                ("frame", "qeaf_g3_begin", "include/qeaf_game3d.h", "Frame begin/present"),
+                ("math", "qeaf_g3_mat_identity", "include/qeaf_game3d.h", "Vectors, matrices, trig tables"),
+                ("camera", "qeaf_g3_camera_view", "include/qeaf_game3d.h", "Perspective camera and near clip"),
+                ("raster", "qeaf_g3_fill_triangle", "include/qeaf_game3d.h", "Triangle rasteriser and depth"),
+                ("mesh", "qeaf_g3_draw_mesh", "include/qeaf_game3d.h", "Mesh drawing and shading"),
+                ("billboard", "qeaf_g3_draw_billboard", "include/qeaf_game3d.h", "Depth-sorted billboards"),
+                ("iso", "qeaf_g3_iso_project", "include/qeaf_game3d.h", "Isometric projection helpers"),
+                ("particles", "qeaf_g3_particles_draw", "include/qeaf_game3d.h", "3D particle visual SFX"),
+            ],
+            deps=("org.vqeafengine.game2d",),
+            docs=("docs/GRAPHICS_LIBRARY.md", "docs/GAME_3D.md"),
+        ),
+        spec(
+            "gamepad-ui",
+            "QEAF gamepad UI",
+            "Analog joystick and A/B/X/Y multi-touch button UI with glow and "
+            "ripple, portrait and landscape layouts.",
+            ["qeaf_gamepad_ui.h"],
+            [
+                ("layout", "qeaf_gamepad_layout", "include/qeaf_gamepad_ui.h", "Portrait/landscape layout"),
+                ("feed", "qeaf_gamepad_feed", "include/qeaf_gamepad_ui.h", "Touch feed and edge tracking"),
+                ("axis", "qeaf_gamepad_axis_x", "include/qeaf_gamepad_ui.h", "Analog axes"),
+                ("buttons", "qeaf_gamepad_pressed", "include/qeaf_gamepad_ui.h", "Button pressed/released/held"),
+                ("draw", "qeaf_gamepad_draw", "include/qeaf_gamepad_ui.h", "Draw joystick and buttons"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/GRAPHICS_LIBRARY.md",),
+        ),
+        spec(
+            "media",
+            "QEAF media library",
+            "In-canvas QVF (RGB565+LZ4) videoplayer and the musicplayer "
+            "model/now-playing card. No audio sink is exposed on ABI v6..v9.",
+            ["qeaf_videoplayer.h", "qeaf_musicplayer.h"],
+            [
+                ("videoplayer", "qeaf_videoplayer_init", "include/qeaf_videoplayer.h",
+                 "QVF video decode and draw in the canvas"),
+                ("musicplayer", "qeaf_musicplayer_init", "include/qeaf_musicplayer.h",
+                 "Playlist model, transport state and now-playing card"),
+            ],
+            deps=("org.vqeafengine.qeaf", "org.vqeafengine.material"),
+            docs=("docs/MEDIA_LIBRARIES.md",),
+        ),
+        spec(
+            "net",
+            "QEAF network wrappers",
+            "ABI v9 network wrapper helpers over the qeaf_app_api_v9 socket "
+            "calls (TCP/UDP, permission net.internet).",
+            ["qeaf_net.h"],
+            [
+                ("resolve", "qeaf_net_resolve", "include/qeaf_net.h", "Resolve host to IPv4"),
+                ("open", "qeaf_net_open", "include/qeaf_net.h", "Open TCP/UDP socket"),
+                ("state", "qeaf_net_state", "include/qeaf_net.h", "Poll connect state"),
+                ("send", "qeaf_net_send", "include/qeaf_net.h", "Send bytes"),
+                ("recv", "qeaf_net_recv", "include/qeaf_net.h", "Receive bytes"),
+                ("close", "qeaf_net_close", "include/qeaf_net.h", "Close socket"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/NETWORK.md", "docs/ABI_V9.md"),
+        ),
+        spec(
+            "os-services",
+            "QEAF OS services",
+            "ABI v7/v8 host services: app-private storage, monotonic time, "
+            "shared clipboard, system keyboard (IME) and font scale.",
+            ["qeaf_os_services.h", "qeaf_storage.h", "qeaf_time.h"],
+            [
+                ("clipboard", "qeaf_clip_set_text", "include/qeaf_os_services.h",
+                 "Shared clipboard: text, URI, file, peek, count, clear"),
+                ("ime", "qeaf_ime_request", "include/qeaf_os_services.h",
+                 "System keyboard request/poll/cancel"),
+                ("font_scale", "qeaf_font_scale_percent", "include/qeaf_os_services.h",
+                 "System font scale 85..150%"),
+                ("storage", "qeaf_storage_read_text", "include/qeaf_storage.h",
+                 "App-private text storage read/write/list/remove"),
+                ("time", "qeaf_time_now_ms", "include/qeaf_time.h",
+                 "Monotonic clock and frame delta helpers"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/OS_SERVICES.md", "docs/KEYBOARD.md",
+                  "docs/ABI_V7.md", "docs/ABI_V8.md"),
+        ),
+    ]
+    return specs
+
+
+# ---------------------------------------------------------------------------
+# pack
+# ---------------------------------------------------------------------------
+
+def build_layer(layer, zig):
+    objdir = BUILD_DIR / layer["key"]
+    objdir.mkdir(parents=True, exist_ok=True)
+    includes = ["-I", str(LIBS_DIR / "include"),
+                "-I", str(LIBS_DIR / "engine"),
+                "-I", str(LIBS_DIR)]
+    objs = []
+    for src in layer["sources"]:
+        source = LIBS_DIR / src
+        if not source.is_file():
+            fail("layer %s: missing source %s" % (layer["key"], source))
+        obj = objdir / (Path(src).stem + ".o")
+        run([zig, "cc", "-target", TARGET] + LAYER_CFLAGS + includes
+            + ["-c", str(source), "-o", str(obj)])
+        objs.append(obj)
+    archive = BUILD_DIR / layer["lib"]
+    if archive.exists():
+        archive.unlink()
+    run([zig, "ar", "rcs", str(archive)] + [str(o) for o in objs])
+    return archive
+
+
+def layer_manifest(layer, version):
+    return {
+        "format": FORMAT_NAME,
+        "format_version": FORMAT_VERSION,
+        "id": layer["id"],
+        "name": layer["name"],
+        "version": version,
+        "kind": layer["kind"],
+        "description": layer["description"],
+        "architecture": [ARCH],
+        "target": TARGET,
+        "dependencies": [{"id": d, "version": "=" + version} for d in layer["deps"]],
+        "components": [
+            {"name": n, "symbol": s, "header": h, "summary": d}
+            for (n, s, h, d) in layer["components"]
+        ],
+        "include_dirs": ["include"],
+        "headers": list(layer["headers"]),
+        "libs": [{
+            "group": layer["key"],
+            "path": "lib/" + layer["lib"],
+            "type": "static",
+            "system": list(layer["system"]),
+        }],
+        "assets": [dict(a) for a in layer["assets"]],
+        "docs": list(layer["docs"]),
+        "examples": list(layer["examples"]),
+    }
+
+
+def layer_entries(layer, version, archive):
+    entries = {}
+    for dst, src in layer["copy"]:
+        full = LIBS_DIR / src
+        if not full.is_file():
+            fail("layer %s: missing vendored file %s" % (layer["key"], src))
+        entries[dst] = read_bytes(full)
+    entries["lib/" + layer["lib"]] = read_bytes(archive)
+    return finalize_entries(entries, layer_manifest(layer, version))
+
+
+def header_manifest(spec, version):
+    return {
+        "format": FORMAT_NAME,
+        "format_version": FORMAT_VERSION,
+        "id": spec["id"],
+        "name": spec["name"],
+        "version": version,
+        "kind": spec["kind"],
+        "description": spec["description"],
+        "architecture": [ARCH, "arm64"],
+        "target": "any",
+        "dependencies": [{"id": d, "version": "=" + version}
+                         for d in spec["deps"]],
+        "components": [
+            {"name": n, "symbol": s, "header": h, "summary": d}
+            for (n, s, h, d) in spec["components"]
+        ],
+        "include_dirs": ["include"],
+        "headers": list(spec["headers"]),
+        "libs": [],
+        "assets": [],
+        "docs": list(spec["docs"]),
+        "examples": [],
+    }
+
+
+def header_entries(spec, version):
+    entries = {}
+    for dst, src in spec["copy"]:
+        if not Path(src).is_file():
+            fail("package %s: missing %s" % (spec["key"], src))
+        entries[dst] = read_bytes(src)
+    for doc in spec["docs"]:
+        full = ROOT / doc
+        if not full.is_file():
+            fail("package %s: missing doc %s" % (spec["key"], doc))
+        entries[doc] = read_bytes(full)
+    return finalize_entries(entries, header_manifest(spec, version))
+
+
+def bundle_entries(vqg_ver, layers, specs, sdk_version):
+    entries = {}
+    entries["README.md"] = read_bytes(ROOT / "README.md")
+    docs = ["docs/VQE.md", "docs/VQGRAPHIES.md"]
+    for doc in docs:
+        entries[doc] = read_bytes(ROOT / doc)
+    entries["examples/smoke.c"] = read_bytes(ROOT / "sdk" / "tools" / "vqe_smoke.c")
+
+    members = []
+    deps = []
+    all_pkgs = [(layer["file"], layer["id"], vqg_ver) for layer in layers]
+    all_pkgs += [(spec["file"], spec["id"], sdk_version) for spec in specs]
+    for filename, pid, version in all_pkgs:
+        path = "payload/" + filename
+        entries[path] = read_bytes(DIST_DIR / filename)
+        members.append({"id": pid, "version": version, "path": path})
+        deps.append({"id": pid, "version": "=" + version})
+
+    manifest = {
+        "format": FORMAT_NAME,
+        "format_version": FORMAT_VERSION,
+        "id": "org.vqeafengine",
+        "name": "VQEAFEngine libraries",
+        "version": sdk_version,
+        "kind": "bundle",
+        "description": "Every VQEAFEngine library as one bundle: the five "
+                       "VQGraphies layers (engine, vqg, qeaf, amber, vqeabi) and "
+                       "the QEAF framework header libraries.",
+        "architecture": [ARCH],
+        "target": TARGET,
+        "dependencies": deps,
+        "members": members,
+        "components": [],
+        "include_dirs": [],
+        "headers": [],
+        "libs": [],
+        "assets": [],
+        "docs": docs,
+        "examples": ["examples/smoke.c"],
+    }
+    return finalize_entries(entries, manifest)
+
+
+# ---------------------------------------------------------------------------
+# container: manifest, checksums, zip
+# ---------------------------------------------------------------------------
+
+def finalize_entries(entries, manifest):
+    out = dict(entries)
+    out[MANIFEST_NAME] = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    sums = []
+    for name in sorted(out):
+        sums.append(f"{hashlib.sha256(out[name]).hexdigest()}  {name}")
+    out[CHECKSUMS_NAME] = ("\n".join(sums) + "\n").encode("utf-8")
+    return out
+
+
+def write_vqe(path, entries):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    order = [MANIFEST_NAME]
+    order += sorted(k for k in entries if k not in (MANIFEST_NAME, CHECKSUMS_NAME))
+    order += [CHECKSUMS_NAME]
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in order:
+            info = zipfile.ZipInfo(name, date_time=ZIP_DATE)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3
+            info.external_attr = (0o100644 & 0xFFFF) << 16
+            z.writestr(info, entries[name])
+
+
+def check_entry_name(name, label):
+    if name.startswith("/") or "\\" in name or ":" in name:
+        fail(f"{label}: unsafe entry name {name!r}")
+    if any(p in ("", ".", "..") for p in name.split("/")):
+        fail(f"{label}: unsafe entry name {name!r}")
+
+
+def read_zip_bytes(data, label):
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile as e:
+        fail(f"{label}: not a zip/.vqe archive ({e})")
+    with z:
+        bad = z.testzip()
+        if bad is not None:
+            fail(f"{label}: corrupt entry {bad!r}")
+        names = z.namelist()
+        if len(set(names)) != len(names):
+            fail(f"{label}: duplicate zip entries")
+        entries = {}
+        for n in names:
+            if n.endswith("/"):
+                continue
+            check_entry_name(n, label)
+            entries[n] = z.read(n)
+        return entries
+
+
+def read_zip_file(path, label=None):
+    label = label or os.path.basename(str(path))
+    if not Path(path).is_file():
+        fail(f"no such package: {path}")
+    return read_zip_bytes(read_bytes(path), label)
+
+
+def parse_checksums(data, label):
+    out = {}
+    for i, line in enumerate(data.decode("utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        m = CHECKSUM_RE.match(line)
+        if not m:
+            fail(f"{label}: {CHECKSUMS_NAME}:{i}: malformed line")
+        if m.group(2) in out:
+            fail(f"{label}: {CHECKSUMS_NAME}: duplicate entry {m.group(2)}")
+        out[m.group(2)] = m.group(1)
+    return out
+
+
+def verify_package(entries, label):
+    """Validate a .vqe (manifest, checksums, declared paths). Returns manifest."""
+    if MANIFEST_NAME not in entries:
+        fail(f"{label}: missing {MANIFEST_NAME}")
+    if CHECKSUMS_NAME not in entries:
+        fail(f"{label}: missing {CHECKSUMS_NAME}")
+
+    sums = parse_checksums(entries[CHECKSUMS_NAME], label)
+    files = set(entries) - {CHECKSUMS_NAME}
+    missing = sorted(set(sums) - files)
+    extra = sorted(files - set(sums))
+    if missing:
+        fail(f"{label}: {CHECKSUMS_NAME} lists missing entries: {', '.join(missing)}")
+    if extra:
+        fail(f"{label}: entries not covered by {CHECKSUMS_NAME}: {', '.join(extra)}")
+    for name in sorted(files):
+        if hashlib.sha256(entries[name]).hexdigest() != sums[name]:
+            fail(f"{label}: checksum mismatch: {name}")
+
+    try:
+        manifest = json.loads(entries[MANIFEST_NAME].decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        fail(f"{label}: {MANIFEST_NAME} is not valid JSON ({e})")
+    if not isinstance(manifest, dict):
+        fail(f"{label}: {MANIFEST_NAME} must be a JSON object")
+
+    required = ("format", "format_version", "id", "name", "version", "kind",
+                "description", "architecture", "target", "dependencies",
+                "components", "include_dirs", "headers", "libs", "assets",
+                "docs", "examples")
+    for key in required:
+        if key not in manifest:
+            fail(f"{label}: manifest misses '{key}'")
+    if manifest["format"] != FORMAT_NAME:
+        fail(f"{label}: manifest format must be {FORMAT_NAME!r}")
+    if manifest["format_version"] != FORMAT_VERSION or isinstance(manifest["format_version"], bool):
+        fail(f"{label}: manifest format_version must be {FORMAT_VERSION}")
+    if not isinstance(manifest["id"], str) or not ID_RE.match(manifest["id"]):
+        fail(f"{label}: manifest id {manifest['id']!r} is not a reverse-DNS id")
+    for key in ("name", "description", "target"):
+        if not isinstance(manifest[key], str) or not manifest[key].strip():
+            fail(f"{label}: manifest '{key}' must be a non-empty string")
+    if not isinstance(manifest["version"], str) or not VERSION_RE.match(manifest["version"]):
+        fail(f"{label}: manifest version {manifest['version']!r} is not X.Y.Z")
+    kind = manifest["kind"]
+    if kind not in KINDS:
+        fail(f"{label}: manifest kind must be one of {', '.join(KINDS)}")
+    if (not isinstance(manifest["architecture"], list) or not manifest["architecture"]
+            or not all(isinstance(a, str) and a for a in manifest["architecture"])):
+        fail(f"{label}: manifest architecture must be a non-empty string list")
+
+    def need(path, what):
+        if not isinstance(path, str) or path not in entries:
+            fail(f"{label}: manifest {what} refers to missing entry {path!r}")
+
+    def str_list(key):
+        val = manifest[key]
+        if not isinstance(val, list) or not all(isinstance(x, str) for x in val):
+            fail(f"{label}: manifest '{key}' must be a string list")
+        return val
+
+    deps = manifest["dependencies"]
+    if not isinstance(deps, list):
+        fail(f"{label}: manifest 'dependencies' must be a list")
+    seen_deps = set()
+    for dep in deps:
+        if not isinstance(dep, dict) or "id" not in dep or "version" not in dep:
+            fail(f"{label}: dependency entries need 'id' and 'version'")
+        if not isinstance(dep["id"], str) or not ID_RE.match(dep["id"]):
+            fail(f"{label}: dependency id {dep['id']!r} is not a reverse-DNS id")
+        if not isinstance(dep["version"], str) or not CONSTRAINT_RE.match(dep["version"]):
+            fail(f"{label}: dependency {dep['id']} has bad version constraint {dep['version']!r}")
+        if dep["id"] in seen_deps:
+            fail(f"{label}: duplicate dependency {dep['id']}")
+        seen_deps.add(dep["id"])
+
+    for key in ("docs", "examples"):
+        for p in str_list(key):
+            need(p, key[:-1])
+
+    for inc in str_list("include_dirs"):
+        prefix = inc.rstrip("/") + "/"
+        if inc in ("", ".", "/") or not any(n.startswith(prefix) for n in entries):
+            fail(f"{label}: include_dir {inc!r} holds no entries")
+
+    components = manifest["components"]
+    if not isinstance(components, list):
+        fail(f"{label}: manifest 'components' must be a list")
+    seen_comp = set()
+    for comp in components:
+        if not isinstance(comp, dict):
+            fail(f"{label}: component entries must be objects")
+        for field in ("name", "symbol", "header", "summary"):
+            if not isinstance(comp.get(field), str) or not comp[field].strip():
+                fail(f"{label}: component entry misses '{field}'")
+        if comp["name"] in seen_comp:
+            fail(f"{label}: duplicate component {comp['name']}")
+        seen_comp.add(comp["name"])
+        need(comp["header"], f"component {comp['name']} header")
+
+    for h in str_list("headers"):
+        need(h, "header")
+
+    libs = manifest["libs"]
+    if not isinstance(libs, list):
+        fail(f"{label}: manifest 'libs' must be a list")
+    for lib in libs:
+        if not isinstance(lib, dict):
+            fail(f"{label}: lib entries must be objects")
+        for field in ("group", "path", "type"):
+            if not isinstance(lib.get(field), str) or not lib[field]:
+                fail(f"{label}: lib entry misses '{field}'")
+        if lib["type"] != "static":
+            fail(f"{label}: lib {lib['path']}: unsupported type {lib['type']!r} (only 'static')")
+        need(lib["path"], "lib")
+        sysflags = lib.get("system", [])
+        if not isinstance(sysflags, list) or not all(isinstance(f, str) for f in sysflags):
+            fail(f"{label}: lib {lib['path']}: 'system' must be a string list")
+
+    assets = manifest["assets"]
+    if not isinstance(assets, list):
+        fail(f"{label}: manifest 'assets' must be a list")
+    for asset in assets:
+        if not isinstance(asset, dict):
+            fail(f"{label}: asset entries must be objects")
+        for field in ("path", "role", "install"):
+            if not isinstance(asset.get(field), str) or not asset[field]:
+                fail(f"{label}: asset entry misses '{field}'")
+        need(asset["path"], "asset")
+        inst = asset["install"]
+        if inst.startswith("/") or "\\" in inst or ":" in inst or \
+                any(p in ("", ".", "..") for p in inst.split("/")):
+            fail(f"{label}: asset install path {inst!r} is unsafe")
+
+    if kind == "bundle":
+        if components or libs or manifest["headers"]:
+            fail(f"{label}: a bundle carries members, not components, headers or libs")
+        members = manifest.get("members")
+        if not isinstance(members, list) or not members:
+            fail(f"{label}: a bundle needs a non-empty 'members' list")
+        seen_mem = set()
+        for mem in members:
+            if not isinstance(mem, dict):
+                fail(f"{label}: member entries must be objects")
+            for field in ("id", "version", "path"):
+                if not isinstance(mem.get(field), str) or not mem[field]:
+                    fail(f"{label}: member entry misses '{field}'")
+            if mem["id"] in seen_mem:
+                fail(f"{label}: duplicate member {mem['id']}")
+            seen_mem.add(mem["id"])
+            need(mem["path"], "member")
+            child_label = f"{label} -> {mem['path']}"
+            child = verify_package(read_zip_bytes(entries[mem["path"]], child_label), child_label)
+            if child["id"] != mem["id"] or child["version"] != mem["version"]:
+                fail(f"{label}: member {mem['path']} is {child['id']} {child['version']}, "
+                     f"manifest says {mem['id']} {mem['version']}")
+            if child["kind"] == "bundle":
+                fail(f"{label}: member {mem['path']} is a nested bundle")
+    else:
+        if manifest.get("members"):
+            fail(f"{label}: only bundles may declare 'members'")
+        if not manifest["headers"]:
+            fail(f"{label}: a {kind} package needs at least one header")
+        if kind == "header":
+            if libs:
+                fail(f"{label}: a header package carries no libs")
+        elif not libs:
+            fail(f"{label}: a {kind} package needs at least one lib")
+
+    return manifest
+
+
+def verify_file(path):
+    entries = read_zip_file(path)
+    manifest = verify_package(entries, os.path.basename(str(path)))
+    return entries, manifest
+
+
+# ---------------------------------------------------------------------------
+# consumer side: extract + resolve
+# ---------------------------------------------------------------------------
+
+class Package:
+    def __init__(self, entries, label):
+        self.entries = entries
+        self.label = label
+        verify_package(entries, label)
+        self.manifest = json.loads(entries[MANIFEST_NAME].decode("utf-8"))
+
+    @property
+    def id(self):
+        return self.manifest["id"]
+
+    @property
+    def version(self):
+        return self.manifest["version"]
+
+
+def ensure_empty_target(out_dir):
+    out_abs = os.path.abspath(out_dir)
+    if os.path.exists(out_abs):
+        if not os.path.isdir(out_abs):
+            fail(f"{out_dir} exists and is not a directory")
+        if os.listdir(out_abs):
+            fail(f"{out_dir} exists and is not empty")
+    os.makedirs(out_abs, exist_ok=True)
+    return out_abs
+
+
+def extract_package(pkg_path, out_dir):
+    entries, manifest = verify_file(pkg_path)
+    out_abs = ensure_empty_target(out_dir)
+    for name in sorted(entries):
+        dest = os.path.join(out_abs, *name.split("/"))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "wb") as f:
+            f.write(entries[name])
+    return manifest
+
+
+def resolve(pkg_path, out_dir, repo_dir=None):
+    """Unpack a package plus transitive dependencies into one consumer tree.
+
+    Returns the lock metadata (also written to <out>/vqe-resolve.json):
+    packages in link order (dependents first), libs, system flags, assets.
+    """
+    index = {}
+
+    def register(pkg):
+        if pkg.id in index:
+            if index[pkg.id].entries != pkg.entries:
+                fail(f"resolve: two different packages claim id {pkg.id}")
+            return
+        index[pkg.id] = pkg
+        for mem in pkg.manifest.get("members", []):
+            data = pkg.entries[mem["path"]]
+            child = Package(read_zip_bytes(data, f"{pkg.label} -> {mem['path']}"), mem["path"])
+            register(child)
+
+    root_abs = os.path.abspath(pkg_path)
+    root_pkg = Package(read_zip_file(pkg_path), os.path.basename(pkg_path))
+    register(root_pkg)
+
+    repo = os.path.abspath(repo_dir) if repo_dir else os.path.dirname(root_abs)
+
+    def lookup(pid):
+        if pid in index:
+            return index[pid]
+        if os.path.isdir(repo):
+            for fn in sorted(os.listdir(repo)):
+                if not fn.endswith(".vqe"):
+                    continue
+                full = os.path.join(repo, fn)
+                if os.path.abspath(full) == root_abs:
+                    continue
+                try:
+                    with zipfile.ZipFile(full) as z:
+                        m = json.loads(z.read(MANIFEST_NAME).decode("utf-8"))
+                except Exception:
+                    continue
+                if isinstance(m, dict) and m.get("id") == pid:
+                    register(Package(read_zip_file(full, fn), fn))
+                    return index[pid]
+        fail(f"missing dependency: {pid} (not bundled with {root_pkg.id} "
+             f"and no .vqe in {repo} provides it)")
+
+    order = []
+    seen = set()
+
+    def visit(pid, constraint=None):
+        pkg = index.get(pid) or lookup(pid)
+        if constraint and not satisfies(pkg.version, constraint):
+            fail(f"{root_pkg.id} needs {pid} {constraint}, found {pkg.version}")
+        if pid in seen:
+            return
+        seen.add(pid)
+        for dep in pkg.manifest["dependencies"]:
+            dp = index.get(dep["id"]) or lookup(dep["id"])
+            if not satisfies(dp.version, dep["version"]):
+                fail(f"{pid} needs {dep['id']} {dep['version']}, found {dp.version}")
+            visit(dep["id"])
+        order.append(pid)
+
+    visit(root_pkg.id)
+    link_all = list(reversed(order))          # dependents first: link order
+    packages = [pid for pid in link_all if index[pid].manifest["kind"] != "bundle"]
+
+    out_abs = ensure_empty_target(out_dir)
+    written = {}
+    installed_assets = []
+
+    def put(dest, data, source):
+        if dest in written:
+            if written[dest][0] != data:
+                fail(f"resolve: conflict at {dest}: {written[dest][1]} vs {source}")
+            return
+        written[dest] = (data, source)
+
+    for pid in order:
+        pkg = index[pid]
+        asset_map = {a["path"]: a["install"] for a in pkg.manifest["assets"]}
+        for name, data in pkg.entries.items():
+            if name in (MANIFEST_NAME, CHECKSUMS_NAME):
+                continue
+            if name.startswith("payload/"):
+                continue                       # bundle members are already packages
+            dest = asset_map.get(name, name)
+            put(dest, data, f"{pid}:{name}")
+            if name in asset_map:
+                installed_assets.append(dest)
+
+    for dest in sorted(written):
+        full = os.path.join(out_abs, *dest.split("/"))
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "wb") as f:
+            f.write(written[dest][0])
+
+    include_dirs = []
+    for pid in packages:
+        for inc in index[pid].manifest["include_dirs"]:
+            if inc not in include_dirs:
+                include_dirs.append(inc)
+    libs = []
+    system = []
+    for pid in packages:
+        for lib in index[pid].manifest["libs"]:
+            libs.append(lib["path"])
+            for flag in lib.get("system", []):
+                if flag not in system:
+                    system.append(flag)
+
+    meta = {
+        "format": "vqe-resolve",
+        "format_version": 1,
+        "root": {"id": root_pkg.id, "version": root_pkg.version,
+                 "kind": root_pkg.manifest["kind"]},
+        "packages": [{"id": pid, "version": index[pid].version} for pid in packages],
+        "include_dirs": include_dirs,
+        "libs": libs,
+        "system_libs": system,
+        "assets": sorted(installed_assets),
+    }
+    lock = os.path.join(out_abs, LOCK_NAME)
+    with open(lock, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(meta, indent=2) + "\n")
+    meta["out"] = out_abs
+    return meta
+
+
+# ---------------------------------------------------------------------------
+# pack verification: compile a consumer against each resolved package
+# ---------------------------------------------------------------------------
+
+def _probe_headers(manifest):
+    """Public headers a probe should compile against, relative to include/."""
+    out = []
+    for h in manifest["headers"]:
+        if h.startswith("include/"):
+            out.append(h[len("include/"):])
+    return out
+
+
+def verify_consumers(zig):
+    """Resolve every package and compile a header probe with the resolved tree."""
+    files = sorted(p.name for p in DIST_DIR.glob("*.vqe"))
+    if not files:
+        fail("no .vqe packages to verify")
+    reports = []
+    for filename in files:
+        pkg = DIST_DIR / filename
+        entries, manifest = verify_file(pkg)
+        with tempfile.TemporaryDirectory(prefix="vqe-consumer-") as temp:
+            tree = Path(temp) / "tree"
+            resolve(str(pkg), str(tree))
+            probe = Path(temp) / "probe.c"
+            lines = ["/* generated .vqe consumer probe */"]
+            if manifest["kind"] == "bundle":
+                lines += [
+                    '#include "vqe.h"',
+                    '#include "vqg/vqg.h"',
+                    '#include "qeaf/qeaf.h"',
+                    '#include "amber/amber.h"',
+                    '#include "vqeabi/vqeabi.h"',
+                    '#include "qeaf_api.h"',
+                    '#include "qeaf_material.h"',
+                    '#include "qeaf_game.h"',
+                    '#include "qeaf_game3d.h"',
+                    '#include "qeaf_gamepad_ui.h"',
+                    '#include "qeaf_videoplayer.h"',
+                    '#include "qeaf_musicplayer.h"',
+                    '#include "qeaf_net.h"',
+                    '#include "qeaf_os_services.h"',
+                    '#include "qeaf_storage.h"',
+                    '#include "qeaf_time.h"',
+                    "int vqe_probe(void) { return 0; }",
+                ]
+            else:
+                for header in _probe_headers(manifest):
+                    lines.append('#include "%s"' % header)
+                lines.append("int vqe_probe(void) { return 0; }")
+            probe.write_text("\n".join(lines) + "\n", encoding="ascii")
+            obj = Path(temp) / "probe.o"
+            run([zig, "cc", "-target", TARGET, "-std=c11", "-w",
+                 "-I", str(tree / "include"), "-c", str(probe), "-o", str(obj)])
+            # Layer packages must carry a non-empty archive that `ar t` lists.
+            for lib in manifest["libs"]:
+                archive = tree / lib["path"]
+                listed = run([zig, "ar", "t", str(archive)]).stdout.split()
+                if not listed:
+                    fail(f"{filename}: archive {lib['path']} has no objects")
+            reports.append((manifest["id"], manifest["version"],
+                            manifest["kind"], len(entries)))
+    return reports
+
+
+def cmd_pack(args):
+    zig = find_zig()
+    vqg_ver = vqg_version()
+    layers = vqg_layers(vqg_ver)
+    specs = framework_specs(SDK_VERSION)
+    DIST_DIR.mkdir(parents=True, exist_ok=True)
+    for stale in list(DIST_DIR.glob("*.vqe")) + [DIST_DIR / "SHA256SUMS.txt"]:
+        if stale.is_file():
+            stale.unlink()
+
+    archives = {}
+    for layer in layers:
+        archives[layer["key"]] = build_layer(layer, zig)
+
+    written = []
+    for layer in layers:
+        entries = layer_entries(layer, vqg_ver, archives[layer["key"]])
+        path = DIST_DIR / layer["file"]
+        write_vqe(path, entries)
+        verify_file(path)
+        written.append(path)
+    for spec in specs:
+        entries = header_entries(spec, SDK_VERSION)
+        path = DIST_DIR / spec["file"]
+        write_vqe(path, entries)
+        verify_file(path)
+        written.append(path)
+    bundle = DIST_DIR / ("vqeafengine-libraries-%s.vqe" % SDK_VERSION)
+    entries = bundle_entries(vqg_ver, layers, specs, SDK_VERSION)
+    write_vqe(bundle, entries)
+    verify_file(bundle)
+    written.append(bundle)
+
+    # SHA256SUMS.txt over every package file.
+    sums = []
+    for path in sorted(set(written)):
+        sums.append("%s  %s" % (hashlib.sha256(read_bytes(path)).hexdigest(),
+                                path.name))
+    (DIST_DIR / "SHA256SUMS.txt").write_text("\n".join(sums) + "\n",
+                                             encoding="ascii", newline="\n")
+
+    reports = verify_consumers(zig)
+    print("vqe: packed %d packages into %s" % (len(written), DIST_DIR))
+    for pid, version, kind, count in reports:
+        print("  %-32s %-7s %-9s %d entries" % (pid, version, kind, count))
+
+
+# ---------------------------------------------------------------------------
+# commands
+# ---------------------------------------------------------------------------
+
+def cmd_list(args):
+    entries, manifest = verify_file(args.package)
+    print("%s %s (%s)" % (manifest["id"], manifest["version"], manifest["kind"]))
+    print("name:", manifest["name"])
+    print("target: %s  architecture: %s" % (
+        manifest["target"], ", ".join(manifest["architecture"])))
+    print("description:", manifest["description"])
+    if manifest["dependencies"]:
+        print("dependencies:")
+        for dep in manifest["dependencies"]:
+            print("  %s %s" % (dep["id"], dep["version"]))
+    if manifest["components"]:
+        print("components (%d):" % len(manifest["components"]))
+        for comp in manifest["components"]:
+            print("  %-18s %-28s %s" % (comp["name"], comp["symbol"], comp["header"]))
+    if manifest.get("members"):
+        print("members:")
+        for mem in manifest["members"]:
+            print("  %s %s  %s" % (mem["id"], mem["version"], mem["path"]))
+    print("entries (%d):" % len(entries))
+    for name in sorted(entries):
+        print("  %s" % name)
+    return 0
+
+
+def cmd_verify(args):
+    rc = 0
+    for path in args.packages:
+        try:
+            entries, manifest = verify_file(path)
+        except VqeError as e:
+            print("FAIL: %s" % e, file=sys.stderr)
+            rc = 1
+            continue
+        print("OK: %s %s %s, %d entries" % (Path(path).name, manifest["id"],
+                                            manifest["version"], len(entries)))
+    return rc
+
+
+def cmd_extract(args):
+    manifest = extract_package(args.package, args.out)
+    print("extracted %s %s -> %s" % (manifest["id"], manifest["version"], args.out))
+    return 0
+
+
+def cmd_resolve(args):
+    meta = resolve(args.package, args.out, args.repo)
+    print("resolved %d package(s) -> %s" % (len(meta["packages"]), meta["out"]))
+    print("packages (link order, dependents first):")
+    for item in meta["packages"]:
+        print("  %s %s" % (item["id"], item["version"]))
+    if meta["libs"]:
+        print("link order: %s %s" % (" ".join(meta["libs"]),
+                                     " ".join(meta["system_libs"])))
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="vqe.py", description="VQEAFEngine .vqe library packages (VQE format 1)")
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("pack", help="build and write dist/vqe/*.vqe")
+    p.set_defaults(func=cmd_pack)
+    p = sub.add_parser("list", help="list manifest and entries of a .vqe")
+    p.add_argument("package")
+    p.set_defaults(func=cmd_list)
+    p = sub.add_parser("verify", help="validate .vqe container, manifest, checksums")
+    p.add_argument("packages", nargs="+")
+    p.set_defaults(func=cmd_verify)
+    p = sub.add_parser("extract", help="unpack one .vqe into an empty directory")
+    p.add_argument("package")
+    p.add_argument("out")
+    p.set_defaults(func=cmd_extract)
+    p = sub.add_parser("resolve", help="unpack a package and dependencies into one tree")
+    p.add_argument("package")
+    p.add_argument("out")
+    p.add_argument("--repo", default=None)
+    p.set_defaults(func=cmd_resolve)
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args) or 0
+    except VqeError as e:
+        print("ERROR: %s" % e, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

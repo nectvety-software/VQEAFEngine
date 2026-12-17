@@ -1,0 +1,20 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 9,
+  "runtime": "native",
+  "id": "org.vqeaf.abi9-probe",
+  "name": "VQEAF ABI v9 Probe",
+  "version": "1.0.0",
+  "description": "ABI v9 host-brokered TCP/UDP internet connectivity acceptance sample",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "roboto",
+  "min_os": "0.3.0",
+  "architecture": ["arm64"],
+  "permissions": ["ui.display", "net.internet"],
+  "dependencies": [],
+  "signature": null
+}

@@ -126,9 +126,9 @@ def main(argv: list[str]) -> int:
     text = target.read_text(encoding="utf-8")
     for required in (
         MARKER,
-        "apply_reloc(blob, place, rtype, value, r_addend, image_place)",
-        "def _apply_x86(buf, place, rtype, sym_val, addend, image_place=None):",
-        "def _apply_aarch64(buf, place, rtype, sym_val, addend, image_place=None):",
+        "apply_reloc(blob, place, rtype, value, r_addend, image_place",
+        "def _apply_x86(buf, place, rtype, sym_val, addend, image_place=None",
+        "def _apply_aarch64(buf, place, rtype, sym_val, addend, image_place=None",
     ):
         if required not in text:
             raise SystemExit(f"{target}: fix incomplete, missing {required!r}")
