@@ -108,6 +108,22 @@ $headers = Join-Path $Root 'framework\application_api'
 if (-not (Test-Path -LiteralPath (Join-Path $headers 'qeaf_api.h'))) { throw "QEAPP headers not found: $headers" }
 Copy-Tree $headers (Join-Path $Stage 'framework\application_api')
 
+# VQGraphies is the vendored UI library in libs\vqgraphies. sdk\compiler\vqg.py
+# resolves it from the SDK root (Path(__file__).parents[2]), so the installed
+# product needs it next to sdk\ or `qeaf build` with "libraries": ["vqgraphies"]
+# and `qeaf vqe pack` fail on a machine without the source checkout.
+Write-Host '[VQEAFEngine] Stage the VQGraphies library sources'
+$vqg = Join-Path $Root 'libs\vqgraphies'
+foreach ($rel in @('include\vqeabi\vqeabi.h', 'engine\vqe_font.c', 'src\vqeabi_rt.c', 'VENDOR.md')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $vqg $rel))) { throw "VQGraphies source incomplete: $vqg\$rel" }
+}
+Copy-Tree $vqg (Join-Path $Stage 'libs\vqgraphies') @('/XD', '__pycache__')
+$stagedVqg = Join-Path $Stage 'libs\vqgraphies'
+foreach ($rel in @('include\vqeabi\vqeabi.h', 'engine\vqe_font.c', 'src\vqeabi_rt.c', 'include\vqg\vqg.h')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $stagedVqg $rel))) { throw "Staged VQGraphies is missing $rel" }
+}
+if (-not (Test-Path -LiteralPath (Join-Path $Stage 'sdk\tools\vqe.py'))) { throw 'Staged SDK is missing tools\vqe.py' }
+
 # qeaf_game.h is ours, not the OS's: the OS ships only the ABI table and the
 # Material helper layer, and the game engine is a VQEAFEngine feature. It must
 # live next to qeaf_material.h because qecompile.py resolves #include against
