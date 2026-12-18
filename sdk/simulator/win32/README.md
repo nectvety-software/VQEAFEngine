@@ -25,6 +25,7 @@ win32/
     nova-alert.h           ringtone/alarm playback and control interface
     nova-media-volume.h    music/video live PCM volume interface
     nova-scroll.h          shared scrolling engine interface (header-only sync)
+    nova-home-indicator.h  Home Indicator / safe-area interface (header sync)
     nova-clipboard.h
     nova-kb.h
     sys/*, arpa/*, netdb.h, poll.h, linux/input.h   POSIX-shaped include shims
