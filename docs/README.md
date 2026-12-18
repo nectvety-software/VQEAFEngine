@@ -172,6 +172,10 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
 - [Mạng di động](CELLULAR.md) — `qeaf_cellular.h`: PLMN/ePDG FQDN, SIM/eSIM,
   đăng ký mạng, RAT, signal, APN/data, IMS Wi-Fi Calling, call/SMS, handover;
   mô hình theo hướng dẫn 3gpp.cyyself.name.
+- [Visual feedback](VISUAL_FEEDBACK.md) — `qeaf_visual_feedback.h`: scale/bounce
+  khi nhấn, ripple clip bo góc, overlay dim, state morph và elevation shift.
+- [Haptic & audio feedback](HAPTIC_AUDIO.md) — `qeaf_haptic.h`: pattern rung
+  ngắn, click âm thanh tuỳ chọn, gating theo cài đặt người dùng và cooldown.
 - [Font giao diện](FONTS.md) — sáu family, đăng ký Qt, menu và đóng gói.
 - [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6–v8.
 - [Engine game 2.5D / 3D](GAME_3D.md) — `qeaf_game3d.h`: camera, depth buffer, billboards, iso, SFX.

@@ -882,6 +882,51 @@ def framework_specs(version):
             docs=("docs/CELLULAR.md",),
         ),
         spec(
+            "visual-feedback",
+            "QEAF visual feedback",
+            "Touch feedback primitives for buttons: press scale with spring "
+            "return, rounded-rect clipped ripple, highlight overlay, state "
+            "morph with icon turn/bounce, and elevation shift.",
+            ["qeaf_visual_feedback.h"],
+            [
+                ("scale", "qeaf_vf_scale_q8", "include/qeaf_visual_feedback.h",
+                 "Press scale and spring return"),
+                ("ripple", "qeaf_vf_draw_ripple", "include/qeaf_visual_feedback.h",
+                 "Clipped ink wave"),
+                ("highlight", "qeaf_vf_highlight_alpha", "include/qeaf_visual_feedback.h",
+                 "Overlay dim while held"),
+                ("morph", "qeaf_vf_morph", "include/qeaf_visual_feedback.h",
+                 "Colour/icon morph on toggle"),
+                ("elevation", "qeaf_vf_elevation", "include/qeaf_visual_feedback.h",
+                 "Shadow shift while pressed"),
+                ("paint", "qeaf_vf_paint", "include/qeaf_visual_feedback.h",
+                 "Composite paint of all effects"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/VISUAL_FEEDBACK.md",),
+        ),
+        spec(
+            "haptic",
+            "QEAF haptic and audio feedback",
+            "Non-visual touch feedback: haptic pattern catalog (tick, light, "
+            "heavy, toggle, two-pulse, long-press, success, error) with motor "
+            "envelope, optional quiet UI click samples, user-settings gating, "
+            "reduce-feedback policy and a per-channel cooldown.",
+            ["qeaf_haptic.h"],
+            [
+                ("patterns", "qeaf_haptic_pattern", "include/qeaf_haptic.h",
+                 "Haptic and click pattern catalog"),
+                ("envelope", "qeaf_haptic_envelope", "include/qeaf_haptic.h",
+                 "Motor drive envelope"),
+                ("play", "qeaf_feedback_play", "include/qeaf_haptic.h",
+                 "Settings gating and cooldown"),
+                ("press", "qeaf_feedback_press", "include/qeaf_haptic.h",
+                 "ACTION_DOWN, toggle, long-press, success and error cues"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/HAPTIC_AUDIO.md",),
+        ),
+        spec(
             "json",
             "QEAF JSON",
             "Header-only JSON parser and writer helpers: a DOM parsed into a "

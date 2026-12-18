@@ -32,6 +32,8 @@
 #include "qeaf_permissions.h"
 #include "qeaf_audiofy.h"
 #include "qeaf_cellular.h"
+#include "qeaf_visual_feedback.h"
+#include "qeaf_haptic.h"
 #include "qeaf_gamepad_ui.h"
 #include "qeaf_videoplayer.h"
 #include "qeaf_musicplayer.h"
@@ -217,6 +219,30 @@ static int check_framework(void)
     if(qeaf_cell_register(&cell, lab, QEAF_CELL_RAT_LTE) != QEAF_CELL_REG_HOME) return 0;
     if(qeaf_cell_attach_data(&cell, qeaf_cell_add_apn(&cell, "net", "internet", 1, 0)) != 0)
         return 0;
+
+    /* visual feedback: press, spring return, elevation and integer sqrt */
+    qeaf_vf_state_t vf;
+    qeaf_vf_style_t vf_style = qeaf_vf_style(0, 0, 100, 48, 12, 0x18E3,
+                                            0x0A7E, 0xFFFF, 0x0000, 2);
+    qeaf_vf_init(&vf);
+    qeaf_vf_down(&vf, 50, 24, 0);
+    if(qeaf_vf_scale_q8(&vf, QEAF_VF_PRESS_MS) != QEAF_VF_PRESS_SCALE) return 0;
+    qeaf_vf_up(&vf, QEAF_VF_PRESS_MS);
+    if(qeaf_vf_scale_q8(&vf, QEAF_VF_PRESS_MS + QEAF_VF_RELEASE_MS / 2) <=
+       QEAF_VF_ONE) return 0;
+    if(qeaf_vf_scale_q8(&vf, QEAF_VF_PRESS_MS + QEAF_VF_RELEASE_MS) !=
+       QEAF_VF_ONE) return 0;
+    if(qeaf_vf_elevation(&vf, &vf_style) != 2) return 0;
+    if(qeaf_vf_isqrt(144) != 12) return 0;
+
+    /* haptic/audio: pattern, envelope, gating and long-press threshold */
+    qeaf_feedback_t hfb;
+    qeaf_feedback_init(&hfb, qeaf_feedback_default_settings());
+    if(qeaf_haptic_pattern(QEAF_HAPTIC_TICK)->duration_ms != 8u) return 0;
+    if(qeaf_haptic_envelope(qeaf_haptic_pattern(QEAF_HAPTIC_TICK), 2) != 90u) return 0;
+    if(qeaf_feedback_press(&hfb, 0) != -1) return 0;   /* no emitter */
+    if(qeaf_feedback_should_long_press(499) != 0) return 0;
+    if(qeaf_feedback_should_long_press(500) != 1) return 0;
 
     /* gamepad UI: an initialised pad is centred with no buttons down */
     qeaf_gamepad_t gp;
