@@ -1,0 +1,26 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 8,
+  "runtime": "native",
+  "id": "org.vqeaf.cellular-lab",
+  "name": "Carrier Lab",
+  "version": "1.0.0",
+  "description": "Mobile-network lab UI on qeaf_cellular.h: PLMN and ePDG FQDN, SIM/eSIM, registration, RAT, signal, APN data, IMS Wi-Fi Calling, calls, SMS, handover, jack routing and the QMI/modem-step vocabulary shared with the Redmi Note 7 Pro driver stack.",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "orientation": "portrait",
+  "font": "inter",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive"
+  ],
+  "dependencies": [],
+  "signature": null
+}
