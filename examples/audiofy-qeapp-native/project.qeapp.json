@@ -1,0 +1,19 @@
+{
+  "format": "VQEAF QEAPP Project",
+  "format_version": 1,
+  "kind": "qeapp",
+  "engine_version": "1.0.0",
+  "name": "Audiofy",
+  "app_name": "audiofy",
+  "app_id": "5393512",
+  "template": "qeapp-native",
+  "package_name": "org.vqeaf.audiofy",
+  "created_at": "2026-12-18T12:37:09.371827+00:00",
+  "modified_at": "2026-12-18T12:37:09.371827+00:00",
+  "qeapp": {
+    "id": "org.vqeaf.audiofy",
+    "entry": "native/arm64/app.qen",
+    "format_version": 2,
+    "package_basename": "audiofy-qeapp"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 8,
+  "runtime": "native",
+  "id": "org.vqeaf.audiofy",
+  "name": "Audiofy",
+  "version": "1.0.0",
+  "description": "Audiofy media-player model on qeaf_audiofy.h: queue, transport, repeat/shuffle/speed, track selection, resize, equalizer and audio focus with a touch UI. ABI v9 has no audio sink, so it is a visual model, not a sound player.",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "orientation": "portrait",
+  "font": "inter",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive"
+  ],
+  "dependencies": [],
+  "signature": null
+}
