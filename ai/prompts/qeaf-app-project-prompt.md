@@ -62,6 +62,14 @@ Quy tắc:
   python -c "import zipfile,json; m=json.loads(zipfile.ZipFile(r'app.qeapp').read('manifest.json')); print(m['architecture'], m['entry'])"
   ```
 
+## Khởi động và vẽ chia lát
+
+`start()` chỉ vẽ splash rẻ rồi trả về; việc nặng chia thành job nhỏ trong
+`on_tick` (ABI v7+) với ngân sách mỗi tick. Không decode font/asset lớn, không
+dựng toàn bộ UI đồng bộ trước khung đầu. Cache độ đo/dữ liệu đã parse và chỉ vẽ
+lại vùng dirty. Chi tiết, mẫu code và quy trình phát triển:
+`ai/prompts/app-splash-incremental-render-prompt.md`.
+
 ## Cấu trúc mã native
 
 App C là **freestanding PIC**: không libc, không syscall, không widget tree.
