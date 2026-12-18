@@ -29,6 +29,7 @@
 #include "qeaf_render.h"
 #include "backend_soft.h"
 #include "backend_gpu.h"
+#include "qeaf_permissions.h"
 #include "qeaf_gamepad_ui.h"
 #include "qeaf_videoplayer.h"
 #include "qeaf_musicplayer.h"
@@ -175,6 +176,16 @@ static int check_framework(void)
     if(rb.init(&gpu, 64, 64) != QEAF_RENDER_UNSUPPORTED) return 0;
     if(rb.target(&gpu) != NULL) return 0;
     rb.shutdown(&gpu);
+
+    /* permissions: ABI bits agree with the native table, future ones stay off */
+    if(qeaf_perm_info("ui.display") == NULL) return 0;
+    if(qeaf_perm_granted(QEAF_PERM_NET_INTERNET, "net.internet") != 1) return 0;
+    if(qeaf_perm_granted(QEAF_PERM_NET_INTERNET, "camera") != 0) return 0;
+    if(qeaf_perm_available("camera") != 0) return 0;
+    if(qeaf_perm_is_one_time("camera") != 1) return 0;
+    if(qeaf_perm_shows_indicator("record_audio") != 1) return 0;
+    if(qeaf_perm_should_auto_reset(QEAF_PERM_AUTO_RESET_DAYS - 1) != 0) return 0;
+    if(qeaf_perm_should_auto_reset(QEAF_PERM_AUTO_RESET_DAYS) != 1) return 0;
 
     /* gamepad UI: an initialised pad is centred with no buttons down */
     qeaf_gamepad_t gp;

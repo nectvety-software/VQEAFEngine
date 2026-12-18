@@ -163,6 +163,9 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
   `qeaf-verify`/`qeaf-install`/`qeaf-run`: xác minh chữ ký/arch/module trước
   khi giải nén, `.vqea` chỉ chép payload + `fonts/` + `advanced/`,
   `assets/` ngoài payload bị bỏ, policy cập nhật và màn hình lỗi.
+- [Quyền ứng dụng](PERMISSIONS.md) — `qeaf_permissions.h`: 6 quyền thật của ABI
+  v9, mô hình install-time/runtime/special, catalog camera/mic/vị trí/thông
+  báo/… và các helper one-time, privacy indicator, auto-reset.
 - [Font giao diện](FONTS.md) — sáu family, đăng ký Qt, menu và đóng gói.
 - [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6–v8.
 - [Engine game 2.5D / 3D](GAME_3D.md) — `qeaf_game3d.h`: camera, depth buffer, billboards, iso, SFX.

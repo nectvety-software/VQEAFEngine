@@ -805,6 +805,32 @@ def framework_specs(version):
                   "docs/ABI_V7.md", "docs/ABI_V8.md"),
         ),
         spec(
+            "permissions",
+            "QEAF permissions",
+            "Permission catalog and policy helpers over the ABI v9 manifest "
+            "grant: install-time / runtime / special classes, groups, one-time, "
+            "privacy indicators and auto-reset, plus the camera, microphone, "
+            "location, notification, nearby, contacts, calendar, phone and SMS "
+            "model, with the Rust no_std reference implementation.",
+            ["qeaf_permissions.h"],
+            [
+                ("catalog", "qeaf_perm_info", "include/qeaf_permissions.h",
+                 "Permission catalog: ABI bits, groups and classes"),
+                ("mask", "qeaf_perm_mask", "include/qeaf_permissions.h",
+                 "Manifest list to bitmask and grant checks"),
+                ("policy", "qeaf_perm_needs_dialog", "include/qeaf_permissions.h",
+                 "Dialog / Settings / one-time / indicator / auto-reset policy"),
+                ("request", "qeaf_perm_request", "include/qeaf_permissions.h",
+                 "request_permission wrapper"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            extra_copy=[
+                ("src/permissions.rs",
+                 ROOT / "libs" / "permissions" / "rust" / "permissions.rs"),
+            ],
+            docs=("docs/PERMISSIONS.md",),
+        ),
+        spec(
             "json",
             "QEAF JSON",
             "Header-only JSON parser and writer helpers: a DOM parsed into a "
