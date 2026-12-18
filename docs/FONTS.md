@@ -14,6 +14,12 @@ Có **hai** nơi dùng font, không được lẫn:
 > (ví dụ VQGraphies), hoặc chấp nhận face 8×8 của runtime. Xem
 > [OS_ALIGNMENT.md](OS_ALIGNMENT.md).
 
+Muốn chữ thật (15 family, 3 weight, tiếng Việt và Cuneiform, tự raster hoá)
+ngay trong app mà không phụ thuộc `manifest.font`: dùng thư viện
+`org.vqeafengine.fonts` — [FONTS_LIBRARY.md](FONTS_LIBRARY.md). Thư viện đó là
+ngoại lệ có chủ ý của quy tắc "không nhúng font": dữ liệu glyph trích từ chính
+các TTF trong `fonts/`.
+
 Font của IDE **không** ảnh hưởng tới chữ bên trong ứng dụng QEAPP. Muốn đổi chữ
 của ứng dụng thì đổi font của **dự án**, không phải font của IDE.
 
@@ -22,7 +28,7 @@ của ứng dụng thì đổi font của **dự án**, không phải font của
 ```json
 {
   "version": 1,
-  "default": "roboto",
+  "default": "ubuntu",
   "families": [
     {
       "id": "kanit",
@@ -52,18 +58,35 @@ tự dùng. Vì vậy host và thiết bị đều không phải nguồn kiểm 
 Đổi `id` là thay đổi phá vỡ tương thích: gói `.qeapp` đã phát hành sẽ mất font.
 Thêm family mới thì **thêm**, không sửa id cũ.
 
-## Sáu family được đóng gói
+## 15 family được đóng gói
 
-| id | Nhãn | Mặt chữ | Vai trò |
+`ubuntu` là **mặc định của dự án** (IDE, trình thiết kế, template, manifest
+mới). Ubuntu thiếu phần lớn glyph tiếng Việt có dấu nên preview/thiết kế nên
+đặt `fallback` sang `roboto` khi cần hiển thị tiếng Việt đầy đủ.
+
+| id | Nhãn | Mặt chữ | Vai trò / ghi chú |
 | --- | --- | --- | --- |
 | `google-sans-flex` | Google Sans Flex | Regular / SemiBold / Bold | Material 3, thân/title/appbar/button |
-| `roboto` | Roboto | Regular / SemiBold / Bold | **mặc định**, thân/tiêu đề/appbar/nút, danh sách, bảng dữ liệu, caption |
-| `ubuntu` | Ubuntu | Regular / Bold | tương thích gói cũ (không có SemiBold riêng) |
+| `roboto` | Roboto | Regular / SemiBold / Bold | **fallback mặc định**, thân/tiêu đề/appbar/nút, danh sách, bảng dữ liệu, caption |
+| `ubuntu` | Ubuntu | Regular / SemiBold (= Bold) / Bold | **mặc định của dự án**; thiếu nhiều glyph tiếng Việt |
 | `kanit` | Kanit | Regular / SemiBold / Bold | tiêu đề, nhãn nút, badge |
 | `prompt` | Prompt | Regular / SemiBold / Bold | nội dung dài, phụ đề |
 | `bitcount-single` | Bitcount Single | Regular / SemiBold / Bold | **chỉ** tiêu đề/trang trí; dưới 20 px rất khó đọc |
+| `montserrat` | Montserrat | Regular / SemiBold / Bold | sans hình học, tiêu đề/thương hiệu |
+| `tiktok-sans` | TikTok Sans | Regular / SemiBold / Bold | sans hiện đại, tiêu đề/nút |
+| `noto-sans-cuneiform` | Noto Sans Cuneiform | Regular (cả 3 weight) | chữ hình nêm `U+12000..U+1254F`; không có tiếng Việt |
+| `be-vietnam-pro` | Be Vietnam Pro | Regular / SemiBold / Bold | thiết kế cho tiếng Việt |
+| `inter` | Inter | Regular / SemiBold / Bold | giao diện màn hình, số liệu |
+| `open-sans` | Open Sans | Regular / SemiBold / Bold | thân văn bản dễ đọc |
+| `noto-sans` | Noto Sans | Regular / SemiBold / Bold | phủ rộng, trung tính |
+| `oswald` | Oswald | Regular / SemiBold / Bold | tiêu đề condensed |
+| `playfair-display` | Playfair Display | Regular / SemiBold / Bold | serif tiêu đề |
 
-17 mặt chữ + 6 tệp giấy phép (`OFL.txt`, riêng Ubuntu là `UFL.txt`).
+45 mặt chữ từ 42 file TTF khác nhau (Noto Sans Cuneiform dùng chung một file cho
+cả 3 weight, Ubuntu SemiBold dùng chung file Bold) + 21 tệp giấy phép trong
+`fonts/` (`OFL.txt`, riêng Ubuntu là `UFL.txt`). Nhiều
+family có cả file variable gốc trong `fonts/<Family>/variable/` bên cạnh static
+trong `fonts/<Family>/static/`.
 
 ## Chọn font cho dự án
 
@@ -91,12 +114,12 @@ Thêm một dòng vào `manifest.json`:
 { "font": "kanit" }
 ```
 
-Bỏ trống hoặc `null` → dự án dùng mặc định `roboto` trong IDE/design. SDK chỉ
+Bỏ trống hoặc `null` → dự án dùng mặc định `ubuntu` trong IDE/design. SDK chỉ
 kiểm tra khi manifest có trường `font`; id lạ bị **Python SDK** từ chối khi
 build/validate:
 
 ```text
-ERROR: font must be one of: roboto, google-sans-flex, ubuntu, kanit, prompt, bitcount-single
+ERROR: font must be one of: google-sans-flex, roboto, ubuntu, kanit, prompt, bitcount-single, montserrat, tiktok-sans, noto-sans-cuneiform, be-vietnam-pro, inter, open-sans, noto-sans, oswald, playfair-display
 ```
 
 Không dựa vào fallback im lặng: gói có font sai không được build.
@@ -104,7 +127,7 @@ Không dựa vào fallback im lặng: gói có font sai không được build.
 ## Kiểm chứng
 
 ```powershell
-# IDE thấy đủ 6 family, không thiếu mặt chữ nào
+# IDE thấy đủ 15 family, không thiếu mặt chữ nào
 $env:QT_QPA_PLATFORM = "offscreen"
 & ".venv\Scripts\python.exe" -c "import sys; sys.path.insert(0, r'app');
 from PySide6.QtWidgets import QApplication; app = QApplication([]);
@@ -123,7 +146,7 @@ if (Test-Path $d) { cmd /c rmdir /s /q $d }
     --device violet --screenshot tmp\font-kanit.png
 ```
 
-Kết quả mong đợi: `missing = []`, `ids` có đủ 6, build/validate OK, ảnh mở
+Kết quả mong đợi: `missing = []`, `ids` có đủ 15, build/validate OK, ảnh mở
 được. **Trên host `qeaf-sim`, đổi font không đổi `framebuffer ... hash`** — đã
 kiểm với `kanit` và `bitcount-single` (cùng hash). Đây là giới hạn của runtime
 host, không phải bằng chứng font đã áp dụng; font render thật phải kiểm trên
@@ -146,7 +169,7 @@ Windows.
 
 `app/main.py` gọi `load_bundled_fonts()` sau khi tạo `QApplication` rồi áp
 `QSettings["ui/font_family"]` trước khi dựng `MainWindow`. Menu
-**Cài đặt → Font giao diện** có **Theo hệ thống** (mặc định) và sáu family.
+**Cài đặt → Font giao diện** có **Theo hệ thống** (mặc định) và 15 family.
 Đổi font IDE không làm đổi font ứng dụng QEAPP.
 
 ## Giấy phép

@@ -16,9 +16,11 @@ cùng tài nguyên phụ trợ:
 - manifest có kích thước, SHA-256 và chữ ký HMAC của toàn bộ gói.
 
 `.vqea` là **lớp phân phối**, không thay thế runtime `.qeapp`. LinuxViolet hỗ
-trợ cả hai: `qeaf-install` mở outer ZIP, lấy payload `.qeapp` rồi cài; `qeaf-run`
-có thể chạy trực tiếp `.vqea` sau khi kiểm `manifest.vqea.json` +
-`package.size`/`package.sha256` (không kiểm HMAC). Ngoài payload, OS chỉ chép
+trợ cả hai: `qeaf-install` gọi `/usr/bin/qeaf-verify` để kiểm HMAC của outer
+bundle + `package.size`/`package.sha256` + verify đầy đủ inner `.qeapp`
+(SIGNATURE/PUBLISHER.SIG/arch/module) rồi mới cài; `qeaf-run` có thể chạy trực
+tiếp `.vqea` sau khi kiểm `manifest.vqea.json` + `package.size`/`package.sha256`
+(không kiểm HMAC/Ed25519 ở đường chạy trực tiếp). Ngoài payload, OS chỉ chép
 thêm `fonts/` và `advanced/` khi cài — `assets/` ngoài payload bị bỏ. Xem
 [OS_ALIGNMENT.md](OS_ALIGNMENT.md).
 
@@ -132,10 +134,11 @@ signature = hex(HMAC-SHA256(key, header))
 phát hiện sửa đổi ngoài ý muốn hoặc cố ý khi không có khóa, nhưng không xác thực
 danh tính nhà phát hành. Không dùng mô hình này cho kho ứng dụng công khai.
 
-> **Trên LinuxViolet:** `qeaf-install` không kiểm `SIGNATURE`; `qeaf-run` khi
-> chạy trực tiếp `.vqea` chỉ kiểm `SIGNATURE` là 64 ký tự hex và SHA-256 của
-> payload, **không** kiểm HMAC. HMAC chỉ được kiểm bởi `vqea.py validate` trên
-> host. Xem [OS_ALIGNMENT.md](OS_ALIGNMENT.md).
+> **Trên LinuxViolet:** `qeaf-install` → `qeaf-verify` **kiểm HMAC của outer
+> bundle** (`VQEA_SIGNATURE_MISSING`/`VQEA_SIGNATURE_INVALID`) và verify đầy đủ
+> inner `.qeapp` (HMAC + Ed25519 nếu có). `qeaf-run` khi chạy trực tiếp `.vqea`
+> vẫn chỉ kiểm `SIGNATURE` là 64 ký tự hex và SHA-256 payload. Xem
+> [OS_ALIGNMENT.md](OS_ALIGNMENT.md).
 
 ## Giới hạn
 
@@ -159,11 +162,11 @@ và sao chép; `qeaf-run` mới kiểm module và payload. Vì vậy một `.vqe
 và `build_release.ps1` đặt sẵn `--unlimited`, nên nút Build .vqea không chạm
 trần.
 
-> **Lưu ý về phía OS.** `qeaf-install` không đọc `manifest.vqea.json`, không
-> kiểm SHA-256/chữ ký, và không có giới hạn 16 MiB/96 entry. Chỉ khi chạy trực
-> tiếp `qeaf-run <file.vqea>` thì runtime mới kiểm `format`, `format_version`,
-> `entry`, `size`, `sha256` và sự tồn tại của `SIGNATURE` (không kiểm HMAC).
-> Các trần 16 MiB/96 entry là của SDK/`vqea.py`, không phải của installer.
+> **Lưu ý về phía OS.** `qeaf-install`/`qeaf-verify` đọc và kiểm
+> `manifest.vqea.json`, SHA-256 payload, HMAC outer, vệ sinh ZIP và inner
+> `.qeapp` đầy đủ (chữ ký/arch/module). Nó không áp trần 16 MiB/96 entry của
+> SDK. `qeaf-run <file.vqea>` chạy trực tiếp vẫn chỉ kiểm `format`,
+> `format_version`, `entry`, `size`, `sha256` và `SIGNATURE` 64 hex.
 
 ### Thư viện hình ảnh
 
@@ -176,7 +179,7 @@ dưới tiền tố `assets/`. Khi không truyền, trình biên dịch tự dò
 > hiện chỉ chép `fonts/` và `advanced/`; `assets/` ngoài payload bị bỏ. Đây là
 > metadata/phân phối cho công cụ host, không phải asset runtime. Muốn asset đi
 > cùng app trên violet, đặt nó trong `advanced/` của `.vqea` hoặc trong
-> `assets/` **của payload `.qeapp`** (và chịu trần 512 KiB/32 entry).
+> `assets/` **của payload `.qeapp`** (SDK không còn đóng trần dung lượng/số entry).
 
 Manifest ghi lại thư viện để `validate` kiểm chứng được:
 
@@ -196,12 +199,12 @@ vẫn hợp lệ.
 
 ### Giới hạn của `.qeapp` bên trong
 
-Payload `.qeapp` vẫn do SDK biên dịch, và SDK đóng trần `512 KiB` / `32 entry`
-(hợp đồng an toàn của SDK; `qeaf-install` hiện **không** tự từ chối gói vượt
-các con số này). `product/vqeafengine/patch_sdk_limits.py` biến hai hằng số đó
-thành `VQEAF_QEAPP_MAX_BYTES` / `VQEAF_QEAPP_MAX_ENTRIES` với **mặc định giữ
-nguyên**, nên hành vi không đổi khi biến chưa đặt. IDE đặt cả hai về `0` khi build,
-nhờ vậy ảnh trong `assets/` đi được vào payload chứ không chỉ vào bundle.
+Payload `.qeapp` vẫn do SDK biên dịch. SDK **không** giới hạn kích thước gói
+hay số entry khi phát triển: mặc định cả hai trần bằng trần cứng chống zip bomb
+4 GiB (`QEAPP_HARD_CEILING`), khác với trần 16 MiB / 96 entry của chính `.vqea`
+ở trên. `VQEAF_QEAPP_MAX_BYTES` / `VQEAF_QEAPP_MAX_ENTRIES` vẫn đặt được ngân
+sách nhỏ hơn khi cần (`0` = không trần). Nhờ vậy ảnh trong `assets/` đi được vào
+payload chứ không chỉ vào bundle.
 
 ## Lệnh
 

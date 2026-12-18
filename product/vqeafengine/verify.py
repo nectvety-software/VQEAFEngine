@@ -56,6 +56,12 @@ def main() -> int:
         encoding="utf-8", errors="replace")
     storage_header = require(stage / "framework/application_api/qeaf_storage.h").read_text(
         encoding="utf-8", errors="replace")
+    render_header = require(stage / "framework/render/qeaf_render.h").read_text(
+        encoding="utf-8", errors="replace")
+    soft_header = require(stage / "framework/render/backend_soft.h").read_text(
+        encoding="utf-8", errors="replace")
+    gpu_header = require(stage / "framework/render/backend_gpu.h").read_text(
+        encoding="utf-8", errors="replace")
     qen = require(stage / "sdk/compiler/qen.py").read_text(
         encoding="utf-8", errors="replace")
     require(stage / "template_qeapp/manifest.json")
@@ -67,7 +73,9 @@ def main() -> int:
     font_root = stage / "app/resources/fonts"
     font_faces = sorted(font_root.rglob("*.ttf"))
     font_licenses = sorted(font_root.rglob("OFL.txt")) + sorted(font_root.rglob("UFL.txt"))
-    if len(font_faces) != 17 or len(font_licenses) != 6:
+    # 15 families in the catalogue: 45 logical faces backed by 42 data files
+    # (Noto Sans Cuneiform has Regular only), one licence file per family.
+    if len(font_faces) != 42 or len(font_licenses) != 15:
         raise SystemExit(
             f"Bundled font set is incomplete: {len(font_faces)} faces, "
             f"{len(font_licenses)} licences"
@@ -95,6 +103,10 @@ def main() -> int:
         ("qeaf_game.h", game_header, "qeaf_g_scene_update"),
         ("qeaf_game.h", game_header, "qeaf_g_box_hits_map"),
         ("qeaf_game.h", game_header, "qeaf_g_resolve_solids"),
+        ("qeaf_render.h", render_header, "qeaf_render_backend"),
+        ("qeaf_render.h", render_header, "qeaf_render_target"),
+        ("backend_soft.h", soft_header, "qeaf_soft_backend_make"),
+        ("backend_gpu.h", gpu_header, "qeaf_gpu_backend_make"),
         ("qen.py", qen, "IMPORT_API_V6"),
         ("qen.py", qen, "IMPORT_API_V7"),
     ):

@@ -21,6 +21,9 @@ win32/
     qen_loader.h           copied from LinuxViolet
     font8x8.h              copied from LinuxViolet
     nova-ui.h              ui-kit interfaces (headers only)
+    nova-volume.h          central 4-stream volume state interface
+    nova-alert.h           ringtone/alarm playback and control interface
+    nova-media-volume.h    music/video live PCM volume interface
     nova-clipboard.h
     nova-kb.h
     sys/*, arpa/*, netdb.h, poll.h, linux/input.h   POSIX-shaped include shims
@@ -91,7 +94,7 @@ on both.
   with the `qeaf-sim` CLI contract: `--device`, `--fb`, `--panel-fb`,
   `--touches`, `--keys`, `--call-ms`, `--mem-bytes`, `--list-devices`, `--ui`.
   `sdk/simulator/qesim.py` compiles this exe with zig on demand (and raises the
-  module arena bound to 8 MiB via `sdk/tools/sim_arena_bound.py`); the copy
+  module arena bound to 256 MiB via `sdk/tools/sim_arena_bound.py`); the copy
   shipped at `build/qeapp-simulator/qeaf-sim.exe` is this ABI v2..v9 build.
   The IDE's Máy ảo VQEAF uses the rebuilt simulator now.
 

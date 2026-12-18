@@ -13,8 +13,8 @@
  * Exits 0 only when the VQGraphies layer version matches, AMBER paints amber
  * pixels, QEAF themes load, the VQEABI bridge drives a page through a mock
  * ABI v6 table and accepts an ABI v9 table, and the header-only framework
- * libraries (QEAF ABI, material, 2D/3D game, gamepad UI, media, net, OS
- * services) compile and answer a few fixed-point checks.
+ * libraries (QEAF ABI, material, 2D/3D game, render backends, gamepad UI,
+ * media, net, OS services) compile and answer a few fixed-point checks.
  */
 
 #include "amber/amber.h"
@@ -26,6 +26,9 @@
 #include "qeaf_material.h"
 #include "qeaf_game.h"
 #include "qeaf_game3d.h"
+#include "qeaf_render.h"
+#include "backend_soft.h"
+#include "backend_gpu.h"
 #include "qeaf_gamepad_ui.h"
 #include "qeaf_videoplayer.h"
 #include "qeaf_musicplayer.h"
@@ -163,6 +166,15 @@ static int check_framework(void)
     if(qeaf_g_rect_area(r) != 1200) return 0;
     if(!qeaf_g_rect_contains(r, 10, 20)) return 0;
     if(qeaf_g_rect_contains(r, 40, 60)) return 0;
+
+    /* render: the GPU adapter fails cleanly when the OS has no qeaf_gpu_api */
+    qeaf_render_backend rb;
+    qeaf_gpu_backend_make(&rb);
+    qeaf_gpu_backend gpu;
+    memset(&gpu, 0, sizeof(gpu));
+    if(rb.init(&gpu, 64, 64) != QEAF_RENDER_UNSUPPORTED) return 0;
+    if(rb.target(&gpu) != NULL) return 0;
+    rb.shutdown(&gpu);
 
     /* gamepad UI: an initialised pad is centred with no buttons down */
     qeaf_gamepad_t gp;

@@ -35,7 +35,7 @@ Three real steps:
 3. **`qenlink` → one position-independent blob → `qen.build_module`.**
 
 Result for arm64: `code 126 KB, bss 6.6 MB, exports 5, module 129 KB`, package
-390 KB, against the 8 MiB module bound. `qenlink` exports only the lifecycle
+390 KB, against the 256 MiB module bound. `qenlink` exports only the lifecycle
 hooks; exporting every VQGraphies global produced 368 exports and the phone
 rejected it with `load failed: too many exports` (limit 256).
 

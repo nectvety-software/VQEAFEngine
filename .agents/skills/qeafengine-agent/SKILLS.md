@@ -197,8 +197,9 @@ Kiểm tra host cho API Rust (không cần simulator):
 cargo test --manifest-path sdk\rust\Cargo.toml
 ```
 
-Chọn arm64 cho thiết bị thật bằng `--target arm64` khi build; máy host chỉ chạy
-module x86_64.
+Manifest của project mặc định là arm64 cho thiết bị thật; máy host chỉ chạy
+module x86_64 nên khi test/run trên host phải build `--target x86_64` (gói có
+hậu tố `-x86_64`).
 
 ---
 
@@ -326,7 +327,7 @@ dòng chữ; không vẽ thêm nền riêng bên dưới.
 
 ---
 
-## Recipe 7 — Chọn font cho ứng dụng (catalog 6 family)
+## Recipe 7 — Chọn font cho ứng dụng (catalog 15 family)
 
 Font của app **không** phải font của IDE. Nguồn sự thật duy nhất là
 `fonts/font_catalog.json`; các nơi đọc nó:
@@ -337,8 +338,11 @@ Font của app **không** phải font của IDE. Nguồn sự thật duy nhất 
 | `sdk/cli/qeaf.py` (`KNOWN_FONTS`, `validate_manifest`) | chặn font sai khi build/validate |
 | `qeaf-sim.exe` | runtime host; hiện render bằng font mặc định, **chưa** đổi theo `manifest.font` (kiểm 14/12/2026) |
 
-Sáu id: `roboto` (mặc định) · `google-sans-flex` · `ubuntu` · `kanit` ·
-`prompt` · `bitcount-single`.
+15 id, mặc định là `ubuntu`; `roboto` là fallback tiếng Việt. Sáu id gốc:
+`google-sans-flex` · `roboto` · `ubuntu` · `kanit` · `prompt` ·
+`bitcount-single`; sau đó `montserrat` · `tiktok-sans` · `noto-sans-cuneiform` ·
+`be-vietnam-pro` · `inter` · `open-sans` · `noto-sans` · `oswald` ·
+`playfair-display`.
 
 Cách chọn, theo thứ tự ưu tiên:
 
@@ -371,7 +375,7 @@ phải bằng chứng font đã áp dụng; đừng báo PASS font render dựa 
 Font sai bị chặn:
 
 ```text
-ERROR: font must be one of: roboto, google-sans-flex, ubuntu, kanit, prompt, bitcount-single
+ERROR: font must be one of: google-sans-flex, roboto, ubuntu, kanit, prompt, bitcount-single, montserrat, tiktok-sans, noto-sans-cuneiform, be-vietnam-pro, inter, open-sans, noto-sans, oswald, playfair-display
 ```
 
 Quy tắc:
@@ -443,7 +447,8 @@ qeaf_g_tick(&game, 16);
 Dự án mẫu:
 
 - `examples/game-qeapp-native/` — platformer 2D.
-- `examples/game3d-qeapp-native/` — hai scene 2.5D + 3D.
+- `examples/game3d-qeapp-native/` — ba scene 2.5D + 3D + FPS.
+- `examples/fps-shooter-qeapp-native/` — FPS ABI v8: joystick, bắn, streaming map.
 
 Test:
 
@@ -451,6 +456,7 @@ Test:
 .\.venv\Scripts\python.exe -m unittest product.vqeafengine.test_game
 .\.venv\Scripts\python.exe -m unittest product.vqeafengine.test_game3d
 .\.venv\Scripts\python.exe examples\game3d-qeapp-native\tests\test_demo.py
+.\.venv\Scripts\python.exe examples\fps-shooter-qeapp-native\tests\test_project.py
 ```
 
 Test biên dịch header với freestanding flags, kiểm tra không có undefined
@@ -515,9 +521,9 @@ ABI v7, v8 và v9 đã tồn tại: v7 = prefix v6 + `write_file`/`list_dir`/
 `remove_file` + `now_ms`; v8 = clipboard/IME/font scale (`qeaf_os_services.h`);
 v9 = socket TCP/UDP do host mở (`qeaf_net.h`, quyền `net.internet`, bảng 272
 byte, `ApiV9Raw`). Module 2–6 nhận bảng v6; 7/8/9 nhận bảng v7/v8/v9 tương ứng.
-`qeaf-sim.exe` vẫn là ABI v6 vì source C không còn; simulator build từ source
-tối đa v7. Python/Rust SDK, `qenlink`, LinuxViolet `qeaf-run` và package
-validators đều đã nhận tới 9.
+`qeaf-sim.exe` (dựng từ `sdk/simulator/win32`, bản Windows của host runtime)
+nhận ABI v2–v9, arena mô-đun 256 MiB. Python/Rust SDK, `qenlink`, LinuxViolet
+`qeaf-run` và package validators đều đã nhận tới 9.
 
 Nếu cần revision **v10** (các bước dưới đây đã áp dụng cho v9):
 
@@ -731,10 +737,11 @@ Montserrat thật) thay vì tự vẽ từng pixel bằng bảng v6:
    Trong `build()` gọi `qeaf_rs_theme(true)`, `qeaf_rs_font_dir("engine/fonts")`,
    `qeaf_rs_animations(false)` như demo.
 4. Build: `python sdk/cli/qeaf.py build <dự án> --target x86_64` (hoặc arm64).
-   Gói ~417 KB (trần 512 KiB), module ~400 KB, bss ~7,35 MiB (trần 8 MiB).
-5. Chạy: `qeaf-sim.exe` (v6) từ chối gói ABI 9; dùng
-   `QEAF_HEADLESS=1 /mnt/d/os-system/LinuxViolet/tools/qeaf/qeaf-run-host <gói.qeapp>`
-   hoặc `qeaf-run` trên máy. Log mong đợi: `vqg demo: create`,
+   Gói ~417 KB (SDK không giới hạn dung lượng/số entry khi build), module ~400 KB,
+   bss ~7,35 MiB (trần 256 MiB).
+5. Chạy: `qeaf simulate <gói.qeapp>` dùng `qeaf-sim.exe` ABI v9 (dựng từ
+   `sdk/simulator/win32`, `sim_abi = 9`) cho gói x86_64; hoặc `qeaf-run` trên
+   máy. Log mong đợi: `vqg demo: create`,
    `font mounted: Montserrat-Medium.ttf (243180 bytes)`, `started`, dòng
    `vqg-demo: ui ...`, và `vqg-demo: localhost -> 127.0.0.1 (ABI v9)`.
 6. Mạng: `vqeabi_net_resolve/open/state/send/recv/close` (ABI v9, cần

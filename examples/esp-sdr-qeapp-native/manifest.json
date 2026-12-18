@@ -1,0 +1,25 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 8,
+  "runtime": "native",
+  "id": "org.vqeaf.espsdr",
+  "name": "ESP-SDR",
+  "version": "1.0.0",
+  "description": "Port of dieron/esp-sdr-lilka (GPL-3.0): 1840-2790 MHz pocket spectrum analyzer and waterfall with a 65 dB scale, Welch FFT-1024, DC notch, peak hold and 27 Wi-Fi/BLE/Zigbee/DECT/cellular presets. The Lilka ESP32-S3 Wi-Fi-radio ADC-dump capture path does not exist on this device, so each frame is a deterministic 16380-sample 10-bit I/Q snapshot from a built-in signal simulator fed through the ported DSP.",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "roboto",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive"
+  ],
+  "dependencies": [],
+  "signature": null
+}

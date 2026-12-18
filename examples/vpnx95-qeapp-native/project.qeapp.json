@@ -1,0 +1,19 @@
+{
+  "format": "VQEAF QEAPP Project",
+  "format_version": 1,
+  "kind": "qeapp",
+  "engine_version": "1.0.0",
+  "name": "VPN X-95",
+  "app_name": "vpn_x_95",
+  "app_id": "2126949",
+  "template": "qeapp-native",
+  "package_name": "org.vqeaf.vpnx95",
+  "created_at": "2026-12-17T09:34:56.816969+00:00",
+  "modified_at": "2026-12-17T09:34:56.816969+00:00",
+  "qeapp": {
+    "id": "org.vqeaf.vpnx95",
+    "entry": "native/arm64/app.qen",
+    "format_version": 2,
+    "package_basename": "vpnx95"
+  }
+}

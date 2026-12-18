@@ -40,7 +40,7 @@ lifecycle already define them.
 ```
 
 Observed x86_64 module: code ~154 KB, rodata ~245 KB (includes the 243 KB
-TTF), bss ~7.35 MiB (bound 8 MiB), exports 8, package ~417 KB (limit 512 KiB).
+TTF), bss ~7.35 MiB (bound 256 MiB), exports 8, package ~417 KB (limit 512 KiB).
 
 ## Run
 

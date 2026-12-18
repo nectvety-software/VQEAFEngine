@@ -8,11 +8,11 @@
   "app_id": "7600145",
   "template": "qeapp-native",
   "package_name": "org.vqeaf.codeeditor",
-  "created_at": "2026-12-10T23:28:38.111052+00:00",
-  "modified_at": "2026-12-11T06:40:00.000000+00:00",
+  "created_at": "2026-12-17T06:43:36.079469+00:00",
+  "modified_at": "2026-12-17T06:43:36.079469+00:00",
   "qeapp": {
     "id": "org.vqeaf.codeeditor",
-    "entry": "native/x86_64/app.qen",
+    "entry": "native/arm64/app.qen",
     "format_version": 2,
     "package_basename": "codeeditor-qeapp"
   }

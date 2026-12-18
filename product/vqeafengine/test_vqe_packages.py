@@ -5,12 +5,17 @@ modelled on VQGraphies (`D:\\os-system\\LibraryS\\VQGraphies\\docs\\VQE.md`):
 
   * the five VQGraphies layers (engine, vqg, qeaf, amber, vqeabi) rebuilt from
     `libs/vqgraphies` with zig, keeping the upstream ids, file names and layout;
-  * eight header-only QEAF framework packages (`org.vqeafengine.*`, kind
-    `header`) copied from `framework/application_api`;
-  * the suite bundle `org.vqeafengine` carrying all thirteen as `payload/*.vqe`.
+  * twenty-one header-only QEAF framework packages (`org.vqeafengine.*`, kind
+    `header`) copied from `framework/application_api` and `framework/render`,
+    plus the JSON library from `libs/qeafjson`;
+  * the suite bundle `org.vqeafengine` carrying all twenty-six as
+    `payload/*.vqe`.
 
 What is covered:
-  * `pack` writes 14 verified packages plus `SHA256SUMS.txt`;
+  * `pack` writes 36 verified packages plus `SHA256SUMS.txt`: the 27 QEAF
+    packages plus the seven NovaLinux OS UI/audio component packages synced
+    from LinuxViolet `tools/ui-kit` (clipboard, gesture, volume, alert, ui,
+    statusbar, keyboard) and their `org.novalinux.osui` bundle;
   * layer identity/version against the vendored VQGraphies, header packages and
     the bundle manifest;
   * `verify` rejects a changed byte, an uncovered entry, an unsafe name and a
@@ -48,13 +53,42 @@ LAYER_IDS = [
 HEADER_IDS = [
     "org.vqeafengine.qeaf",
     "org.vqeafengine.material",
+    "org.vqeafengine.button-effects",
+    "org.vqeafengine.box-shadow",
+    "org.vqeafengine.popup-notify",
+    "org.vqeafengine.radio",
+    "org.vqeafengine.floating-view",
+    "org.vqeafengine.plyr",
+    "org.vqeafengine.flubber",
+    "org.vqeafengine.http",
+    "org.vqeafengine.dynamic-components",
     "org.vqeafengine.game2d",
     "org.vqeafengine.game3d",
+    "org.vqeafengine.render",
     "org.vqeafengine.gamepad-ui",
     "org.vqeafengine.media",
     "org.vqeafengine.net",
     "org.vqeafengine.os-services",
+    "org.vqeafengine.json",
+    "org.vqeafengine.volume",
+    "org.vqeafengine.fonts",
 ]
+OS_IDS = [
+    "org.novalinux.clipboard",
+    "org.novalinux.gesture",
+    "org.novalinux.volume",
+    "org.novalinux.alert",
+    "org.novalinux.media-volume",
+    "org.novalinux.ui",
+    "org.novalinux.statusbar",
+    "org.novalinux.keyboard",
+]
+OS_BUNDLE_ID = "org.novalinux.osui"
+OS_BUNDLE_FILE = "novalinux-osui-0.1.0.vqe"
+OS_LIBS = ["lib/libnova-status.a", "lib/libnova-media-volume.a",
+           "lib/libnova-keyboard.a", "lib/libnova-ui.a",
+           "lib/libnova-gesture.a", "lib/libnova-clipboard.a",
+           "lib/libnova-alert.a", "lib/libnova-volume.a"]
 BUNDLE_ID = "org.vqeafengine"
 BUNDLE_FILE = "vqeafengine-libraries-0.1.0.vqe"
 LIB_ORDER = ["lib/libvqeabi.a", "lib/libamber.a", "lib/libqeaf.a",
@@ -111,21 +145,43 @@ class VqePackTests(unittest.TestCase):
 
     def test_pack_succeeds_and_reports_every_package(self):
         self.assertEqual(self.pack_rc, 0, self.pack_output)
-        self.assertIn("vqe: packed 14 packages into", self.pack_output)
-        for pid in LAYER_IDS + HEADER_IDS + [BUNDLE_ID]:
+        self.assertIn("vqe: packed 36 packages into", self.pack_output)
+        for pid in LAYER_IDS + HEADER_IDS + OS_IDS + [OS_BUNDLE_ID, BUNDLE_ID]:
             self.assertIn(pid, self.pack_output)
 
-    def test_pack_writes_fourteen_packages_and_sha256sums(self):
+    def test_pack_writes_thirty_five_packages_and_sha256sums(self):
         files = self._packages()
-        self.assertEqual(len(files), 14)
+        self.assertEqual(len(files), 36)
         expected = {
             "vqgraphies-engine-0.2.0.vqe", "vqgraphies-vqg-0.2.0.vqe",
             "vqgraphies-qeaf-0.2.0.vqe", "vqgraphies-amber-0.2.0.vqe",
             "vqgraphies-vqeabi-0.2.0.vqe",
             "vqeafengine-qeaf-0.1.0.vqe", "vqeafengine-material-0.1.0.vqe",
+            "vqeafengine-button-effects-0.1.0.vqe",
+            "vqeafengine-box-shadow-0.1.0.vqe",
+            "vqeafengine-popup-notify-0.1.0.vqe",
+            "vqeafengine-radio-0.1.0.vqe",
+            "vqeafengine-floating-view-0.1.0.vqe",
+            "vqeafengine-plyr-0.1.0.vqe",
+            "vqeafengine-flubber-0.1.0.vqe",
+            "vqeafengine-http-0.1.0.vqe",
+            "vqeafengine-dynamic-components-0.1.0.vqe",
             "vqeafengine-game2d-0.1.0.vqe", "vqeafengine-game3d-0.1.0.vqe",
+            "vqeafengine-render-0.1.0.vqe",
             "vqeafengine-gamepad-ui-0.1.0.vqe", "vqeafengine-media-0.1.0.vqe",
             "vqeafengine-net-0.1.0.vqe", "vqeafengine-os-services-0.1.0.vqe",
+            "vqeafengine-json-0.1.0.vqe",
+            "vqeafengine-volume-0.1.0.vqe",
+            "vqeafengine-fonts-0.1.0.vqe",
+            "novalinux-clipboard-0.1.0.vqe",
+            "novalinux-gesture-0.1.0.vqe",
+            "novalinux-volume-0.1.0.vqe",
+            "novalinux-alert-0.1.0.vqe",
+            "novalinux-media-volume-0.1.0.vqe",
+            "novalinux-ui-0.1.0.vqe",
+            "novalinux-statusbar-0.1.0.vqe",
+            "novalinux-keyboard-0.1.0.vqe",
+            OS_BUNDLE_FILE,
             BUNDLE_FILE,
         }
         self.assertEqual({p.name for p in files}, expected)
@@ -199,6 +255,49 @@ class VqePackTests(unittest.TestCase):
         # The freestanding runtime ships in src/ but is never archived.
         self.assertIn("src/vqeabi_rt.c", vqeabi)
 
+    def test_volume_package_ships_header_rust_source_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-volume-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.volume")
+        self.assertEqual(manifest["docs"], ["docs/VOLUME.md"])
+        self.assertEqual(
+            entries["src/volume.rs"],
+            (REPO / "libs" / "volume" / "rust" / "volume.rs").read_bytes())
+        self.assertEqual(
+            entries["include/qeaf_volume.h"],
+            (REPO / "framework" / "application_api" / "qeaf_volume.h").read_bytes())
+        self.assertIn("docs/VOLUME.md", entries)
+
+    def test_fonts_package_ships_header_rust_source_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-fonts-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.fonts")
+        self.assertEqual(manifest["docs"], ["docs/FONTS_LIBRARY.md"])
+        self.assertEqual(manifest["headers"], ["include/qeaf_fonts.h"])
+        self.assertEqual(
+            entries["src/fonts.rs"],
+            (REPO / "libs" / "fonts" / "rust" / "fonts.rs").read_bytes())
+        self.assertEqual(
+            entries["include/qeaf_fonts.h"],
+            (REPO / "framework" / "application_api" / "qeaf_fonts.h").read_bytes())
+        self.assertIn("docs/FONTS_LIBRARY.md", entries)
+        self.assertEqual(
+            entries["docs/FONTS_LIBRARY.md"],
+            (REPO / "docs" / "FONTS_LIBRARY.md").read_bytes())
+
+    def test_render_package_ships_the_backend_headers_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-render-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.render")
+        self.assertEqual(manifest["headers"],
+                         ["include/qeaf_render.h", "include/backend_soft.h",
+                          "include/backend_gpu.h"])
+        for header in ("qeaf_render.h", "backend_soft.h", "backend_gpu.h"):
+            self.assertEqual(
+                entries["include/" + header],
+                (REPO / "framework" / "render" / header).read_bytes())
+        self.assertIn("docs/RENDER_BACKEND.md", entries)
+
     def test_engine_assets_install_to_the_default_font_directory(self):
         _, manifest = vqe.verify_file(self.dist / "vqgraphies-engine-0.2.0.vqe")
         install = {a["path"]: a["install"] for a in manifest["assets"]}
@@ -223,10 +322,15 @@ class VqePackTests(unittest.TestCase):
                 self.assertIn(header, entries)
             self.assertTrue(manifest["components"], pid)
             direct[pid] = [d["id"] for d in manifest["dependencies"]]
+        self.assertEqual(direct["org.vqeafengine.volume"], ["org.vqeafengine.qeaf"])
+        self.assertEqual(direct["org.vqeafengine.fonts"], ["org.vqeafengine.qeaf"])
         self.assertEqual(direct["org.vqeafengine.qeaf"], [])
+        self.assertEqual(direct["org.vqeafengine.json"], [])  # self-contained
         self.assertEqual(direct["org.vqeafengine.game3d"], ["org.vqeafengine.game2d"])
+        self.assertEqual(direct["org.vqeafengine.render"],
+                         ["org.vqeafengine.qeaf", "org.vqeafengine.game3d"])
         for pid in HEADER_IDS:
-            if pid == "org.vqeafengine.qeaf":
+            if pid in ("org.vqeafengine.qeaf", "org.vqeafengine.json"):
                 continue
             seen, stack = set(), list(direct[pid])
             while stack:
@@ -237,14 +341,15 @@ class VqePackTests(unittest.TestCase):
                 stack.extend(direct.get(dep, []))
             self.assertIn("org.vqeafengine.qeaf", seen, pid)
 
-    def test_bundle_carries_all_thirteen_packages(self):
+    def test_bundle_carries_all_twenty_six_packages(self):
         entries, manifest = vqe.verify_file(self.dist / BUNDLE_FILE)
         self.assertEqual(manifest["id"], BUNDLE_ID)
         self.assertEqual(manifest["kind"], "bundle")
         self.assertEqual(manifest["version"], "0.1.0")
         members = {m["id"]: m for m in manifest["members"]}
-        self.assertEqual(sorted(members), sorted(LAYER_IDS + HEADER_IDS))
-        self.assertEqual(len(members), 13)
+        self.assertEqual(sorted(members),
+                         sorted(LAYER_IDS + HEADER_IDS + OS_IDS))
+        self.assertEqual(len(members), 34)
         for pid, mem in members.items():
             self.assertTrue(mem["path"].startswith("payload/"), mem["path"])
             self.assertIn(mem["path"], entries)
@@ -389,23 +494,32 @@ class VqePackTests(unittest.TestCase):
         with contextlib.redirect_stdout(captured):
             rc = vqe.main(["resolve", str(self.dist / BUNDLE_FILE), str(out)])
         self.assertEqual(rc, 0, captured.getvalue())
-        self.assertIn("resolved 13 package(s)", captured.getvalue())
+        self.assertIn("resolved 34 package(s)", captured.getvalue())
 
         lock = json.loads((out / "vqe-resolve.json").read_text(encoding="utf-8"))
         self.assertEqual(lock["root"]["id"], BUNDLE_ID)
         self.assertEqual(lock["root"]["kind"], "bundle")
-        self.assertEqual(len(lock["packages"]), 13)
-        self.assertEqual(lock["libs"], LIB_ORDER)
+        self.assertEqual(len(lock["packages"]), 34)
+        self.assertEqual(lock["libs"], OS_LIBS + LIB_ORDER)
         self.assertEqual(lock["system_libs"], ["-lm"])
 
         for rel in ("include/vqe.h", "include/vqg/vqg.h",
                     "include/qeaf/qeaf.h", "include/amber/amber.h",
                     "include/vqeabi/vqeabi.h", "include/qeaf_api.h",
-                    "include/qeaf_material.h", "include/qeaf_game.h",
+                    "include/qeaf_material.h", "include/qeaf_button_effects.h",
+                    "include/qeaf_box_shadow.h", "include/qeaf_popup_notify.h", "include/qeaf_radio.h",
+                    "include/qeaf_floating_view.h", "include/qeaf_plyr.h",
+                    "include/qeaf_flubber.h",
+                    "include/qeaf_http.h",
+                    "include/qeaf_http2.h", "include/qeaf_dynamic_components.h",
+                    "include/qeaf_game.h",
                     "include/qeaf_game3d.h", "include/qeaf_gamepad_ui.h",
+                    "include/qeaf_render.h", "include/backend_soft.h",
+                    "include/backend_gpu.h",
                     "include/qeaf_videoplayer.h", "include/qeaf_musicplayer.h",
                     "include/qeaf_net.h", "include/qeaf_os_services.h",
                     "include/qeaf_storage.h", "include/qeaf_time.h",
+                    "include/qeaf_volume.h", "include/qeaf_fonts.h",
                     "engine/fonts/Montserrat-Medium.ttf",
                     "examples/smoke.c", "docs/VQE.md", "README.md"):
             self.assertTrue((out / rel).is_file(), rel)
@@ -428,6 +542,47 @@ class VqePackTests(unittest.TestCase):
             self.assertIn("smoke: vqg 0.2.0,", run.stdout)
             self.assertIn("vqeabi v6/v9 bands ok", run.stdout)
             self.assertIn("framework headers ok", run.stdout)
+
+    def test_novalinux_osui_packages_ship_components_and_bundle(self):
+        entries, manifest = vqe.verify_file(self.dist / OS_BUNDLE_FILE)
+        self.assertEqual(manifest["id"], OS_BUNDLE_ID)
+        self.assertEqual(manifest["kind"], "bundle")
+        self.assertEqual(sorted(m["id"] for m in manifest["members"]),
+                         sorted(OS_IDS))
+        for pid in OS_IDS:
+            manifest_pkg = next(m for m in manifest["members"]
+                                if m["id"] == pid)
+            path = self.dist / Path(manifest_pkg["path"]).name
+            pkg_entries, pkg_manifest = vqe.verify_file(path)
+            self.assertEqual(pkg_manifest["id"], pid)
+            self.assertEqual(pkg_manifest["kind"], "component")
+            self.assertEqual(pkg_manifest["version"], "0.1.0")
+            self.assertEqual(pkg_manifest["architecture"], ["arm64"])
+            self.assertEqual(len(pkg_manifest["libs"]), 1)
+            self.assertEqual(pkg_manifest["libs"][0]["type"], "static")
+            self.assertIn(pkg_manifest["libs"][0]["path"], pkg_entries)
+            self.assertTrue(pkg_manifest["headers"])
+            for h in pkg_manifest["headers"]:
+                self.assertIn(h, pkg_entries)
+            self.assertIn("checksums.sha256", pkg_entries)
+            self.assertEqual(entries[manifest_pkg["path"]], path.read_bytes())
+
+        # The resolved OS bundle includes the shared status bar/keyboard/
+        # clipboard headers and archives.
+        out = self.tmp / "tree-osui"
+        captured = io.StringIO()
+        with contextlib.redirect_stdout(captured):
+            rc = vqe.main(["resolve", str(self.dist / OS_BUNDLE_FILE),
+                           str(out), "--repo", str(self.dist)])
+        self.assertEqual(rc, 0, captured.getvalue())
+        for rel in ("include/nova-status.h", "include/nova-kb.h",
+                    "include/nova-clipboard.h", "include/nova-ui.h",
+                    "include/nova-gesture.h", "include/nova-volume.h",
+                    "include/nova-alert.h", "include/nova-media-volume.h",
+                    "lib/libnova-status.a", "lib/libnova-keyboard.a",
+                    "lib/libnova-clipboard.a", "lib/libnova-volume.a",
+                    "lib/libnova-alert.a", "lib/libnova-media-volume.a"):
+            self.assertTrue((out / rel).is_file(), rel)
 
     def test_cli_list_and_extract_commands(self):
         pkg = self.dist / "vqgraphies-vqg-0.2.0.vqe"

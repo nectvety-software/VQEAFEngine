@@ -21,6 +21,13 @@ QEAPP_HARD_CEILING = 4 * 1024 * 1024 * 1024
 
 
 def _env_ceiling(name, default, hard=QEAPP_HARD_CEILING):
+    """A build ceiling from the environment; 0 means "no ceiling".
+
+    Both package ceilings default to ``QEAPP_HARD_CEILING`` (the 4 GiB
+    zip-bomb guard), so a development build is not limited by size or entry
+    count. Set VQEAF_QEAPP_MAX_BYTES / VQEAF_QEAPP_MAX_ENTRIES to impose a
+    smaller budget.
+    """
     raw = os.environ.get(name, "").strip()
     if not raw:
         return default
@@ -147,11 +154,13 @@ def native_compile_command(zig, arch, source, obj, project, includes=(),
     if arch not in NATIVE_TARGETS:
         raise ValueError("unsupported native architecture: %s" % arch)
     api_include = Path(__file__).resolve().parents[2] / "framework" / "application_api"
+    render_include = Path(__file__).resolve().parents[2] / "framework" / "render"
     warnings = ["-Wall", "-Wextra", "-Werror"] if strict else ["-w"]
     cmd = [zig, "cc", "-target", NATIVE_TARGETS[arch], "-fPIC", "-ffreestanding",
            "-fno-stack-protector", "-fno-jump-tables", "-O2", "-std=c11"]
     cmd += warnings
-    cmd += ["-I", str(api_include), "-I", str(Path(project) / "src")]
+    cmd += ["-I", str(api_include), "-I", str(render_include),
+            "-I", str(Path(project) / "src")]
     cmd += list(includes)
     cmd += ["-c", str(source), "-o", str(obj)]
     if arch == "arm64":
@@ -394,10 +403,12 @@ def compile_project(project, mode, sdk, target=None):
         key = publisher.read_key(publisher_key_path)
         entries["PUBLISHER.SIG"] = publisher.make_publisher_entry(entries.items(), key)
     entries["SIGNATURE"] = sdk.package_signature(entries.items()).encode("ascii")
-    max_entries = _env_ceiling("VQEAF_QEAPP_MAX_ENTRIES", 32)
+    # Development builds are not size-limited: both ceilings default to the
+    # 4 GiB zip-bomb guard. Set VQEAF_QEAPP_MAX_* only to check a smaller budget.
+    max_entries = _env_ceiling("VQEAF_QEAPP_MAX_ENTRIES", QEAPP_HARD_CEILING)
     if len(entries) > max_entries:
         raise ValueError(
-            "package has %d entries; limit is %d (VQEAF_QEAPP_MAX_ENTRIES)"
+            "package has %d entries; limit is %d (VQEAF_QEAPP_MAX_ENTRIES; unset = unlimited)"
             % (len(entries), max_entries)
         )
 
@@ -410,10 +421,11 @@ def compile_project(project, mode, sdk, target=None):
         with zipfile.ZipFile(package, "w", zipfile.ZIP_STORED) as archive:
             for name, data in sorted(entries.items()):
                 archive.writestr(zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0)), data)
-        max_bytes = _env_ceiling("VQEAF_QEAPP_MAX_BYTES", 512 * 1024)
+        max_bytes = _env_ceiling("VQEAF_QEAPP_MAX_BYTES", QEAPP_HARD_CEILING)
         if package.stat().st_size > max_bytes:
             raise ValueError(
-                "Violet runtime package limit is %d bytes" % max_bytes
+                "package is %d bytes; limit is %d (VQEAF_QEAPP_MAX_BYTES; unset = unlimited)"
+                % (package.stat().st_size, max_bytes)
             )
         errors = sdk.validate_package(package)
         if errors:

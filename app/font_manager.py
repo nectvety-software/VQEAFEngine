@@ -21,7 +21,7 @@ CATALOG_RELATIVE = Path("fonts") / "font_catalog.json"
 # Keep in sync with fonts/font_catalog.json; the Rust core has the mirror.
 _FALLBACK_CATALOG = {
     "version": 1,
-    "default": "roboto",
+    "default": "ubuntu",
     "families": [
         {
             "id": "google-sans-flex",
@@ -30,7 +30,7 @@ _FALLBACK_CATALOG = {
             "regular": "Google_Sans_Flex/static/GoogleSansFlex_36pt-Regular.ttf",
             "semibold": "Google_Sans_Flex/static/GoogleSansFlex_36pt-SemiBold.ttf",
             "bold": "Google_Sans_Flex/static/GoogleSansFlex_36pt-Bold.ttf",
-            "license": "Google_Sans_Flex/OFL.txt",
+            "license": "Google_Sans_Flex/OFL.txt"
         },
         {
             "id": "roboto",
@@ -39,7 +39,7 @@ _FALLBACK_CATALOG = {
             "regular": "Roboto/static/Roboto-Regular.ttf",
             "semibold": "Roboto/static/Roboto-SemiBold.ttf",
             "bold": "Roboto/static/Roboto-Bold.ttf",
-            "license": "Roboto/OFL.txt",
+            "license": "Roboto/OFL.txt"
         },
         {
             "id": "ubuntu",
@@ -48,7 +48,7 @@ _FALLBACK_CATALOG = {
             "regular": "Ubuntu/Ubuntu-Regular.ttf",
             "semibold": "Ubuntu/Ubuntu-Bold.ttf",
             "bold": "Ubuntu/Ubuntu-Bold.ttf",
-            "license": "Ubuntu/UFL.txt",
+            "license": "Ubuntu/UFL.txt"
         },
         {
             "id": "kanit",
@@ -57,7 +57,7 @@ _FALLBACK_CATALOG = {
             "regular": "Kanit/Kanit-Regular.ttf",
             "semibold": "Kanit/Kanit-SemiBold.ttf",
             "bold": "Kanit/Kanit-Bold.ttf",
-            "license": "Kanit/OFL.txt",
+            "license": "Kanit/OFL.txt"
         },
         {
             "id": "prompt",
@@ -66,7 +66,7 @@ _FALLBACK_CATALOG = {
             "regular": "Prompt/Prompt-Regular.ttf",
             "semibold": "Prompt/Prompt-SemiBold.ttf",
             "bold": "Prompt/Prompt-Bold.ttf",
-            "license": "Prompt/OFL.txt",
+            "license": "Prompt/OFL.txt"
         },
         {
             "id": "bitcount-single",
@@ -75,12 +75,93 @@ _FALLBACK_CATALOG = {
             "regular": "Bitcount_Single/static/BitcountSingle-Regular.ttf",
             "semibold": "Bitcount_Single/static/BitcountSingle-SemiBold.ttf",
             "bold": "Bitcount_Single/static/BitcountSingle-Bold.ttf",
-            "license": "Bitcount_Single/OFL.txt",
+            "license": "Bitcount_Single/OFL.txt"
         },
-    ],
+        {
+            "id": "montserrat",
+            "label": "Montserrat",
+            "folder": "Montserrat",
+            "regular": "Montserrat/static/Montserrat-Regular.ttf",
+            "semibold": "Montserrat/static/Montserrat-SemiBold.ttf",
+            "bold": "Montserrat/static/Montserrat-Bold.ttf",
+            "license": "Montserrat/OFL.txt"
+        },
+        {
+            "id": "tiktok-sans",
+            "label": "TikTok Sans",
+            "folder": "TikTok_Sans",
+            "regular": "TikTok_Sans/static/TikTokSans-Regular.ttf",
+            "semibold": "TikTok_Sans/static/TikTokSans-SemiBold.ttf",
+            "bold": "TikTok_Sans/static/TikTokSans-Bold.ttf",
+            "license": "TikTok_Sans/OFL.txt"
+        },
+        {
+            "id": "noto-sans-cuneiform",
+            "label": "Noto Sans Cuneiform",
+            "folder": "Noto_Sans_Cuneiform",
+            "regular": "Noto_Sans_Cuneiform/NotoSansCuneiform-Regular.ttf",
+            "semibold": "Noto_Sans_Cuneiform/NotoSansCuneiform-Regular.ttf",
+            "bold": "Noto_Sans_Cuneiform/NotoSansCuneiform-Regular.ttf",
+            "license": "Noto_Sans_Cuneiform/OFL.txt"
+        },
+        {
+            "id": "be-vietnam-pro",
+            "label": "Be Vietnam Pro",
+            "folder": "Be_Vietnam_Pro",
+            "regular": "Be_Vietnam_Pro/BeVietnamPro-Regular.ttf",
+            "semibold": "Be_Vietnam_Pro/BeVietnamPro-SemiBold.ttf",
+            "bold": "Be_Vietnam_Pro/BeVietnamPro-Bold.ttf",
+            "license": "Be_Vietnam_Pro/OFL.txt"
+        },
+        {
+            "id": "inter",
+            "label": "Inter",
+            "folder": "Inter",
+            "regular": "Inter/static/Inter-Regular.ttf",
+            "semibold": "Inter/static/Inter-SemiBold.ttf",
+            "bold": "Inter/static/Inter-Bold.ttf",
+            "license": "Inter/OFL.txt"
+        },
+        {
+            "id": "open-sans",
+            "label": "Open Sans",
+            "folder": "Open_Sans",
+            "regular": "Open_Sans/static/OpenSans-Regular.ttf",
+            "semibold": "Open_Sans/static/OpenSans-SemiBold.ttf",
+            "bold": "Open_Sans/static/OpenSans-Bold.ttf",
+            "license": "Open_Sans/OFL.txt"
+        },
+        {
+            "id": "noto-sans",
+            "label": "Noto Sans",
+            "folder": "Noto_Sans",
+            "regular": "Noto_Sans/static/NotoSans-Regular.ttf",
+            "semibold": "Noto_Sans/static/NotoSans-SemiBold.ttf",
+            "bold": "Noto_Sans/static/NotoSans-Bold.ttf",
+            "license": "Noto_Sans/OFL.txt"
+        },
+        {
+            "id": "oswald",
+            "label": "Oswald",
+            "folder": "Oswald",
+            "regular": "Oswald/static/Oswald-Regular.ttf",
+            "semibold": "Oswald/static/Oswald-SemiBold.ttf",
+            "bold": "Oswald/static/Oswald-Bold.ttf",
+            "license": "Oswald/OFL.txt"
+        },
+        {
+            "id": "playfair-display",
+            "label": "Playfair Display",
+            "folder": "Playfair_Display",
+            "regular": "Playfair_Display/static/PlayfairDisplay-Regular.ttf",
+            "semibold": "Playfair_Display/static/PlayfairDisplay-SemiBold.ttf",
+            "bold": "Playfair_Display/static/PlayfairDisplay-Bold.ttf",
+            "license": "Playfair_Display/OFL.txt"
+        }
+    ]
 }
 
-DEFAULT_FONT_ID = "roboto"
+DEFAULT_FONT_ID = "ubuntu"
 SYSTEM_FONT_LABEL = "Theo hệ thống"
 
 

@@ -165,7 +165,7 @@ def main():
     print("  code    %7d bytes" % len(linked["code"]))
     print("  rodata  %7d bytes" % len(linked["rodata"]))
     print("  data    %7d bytes" % len(linked["data"]))
-    print("  bss     %7d bytes  (arena limit 8388608)" % linked["bss_size"])
+    print("  bss     %7d bytes  (arena limit 268435456)" % linked["bss_size"])
     print("  exports %7d" % len(linked["exports"]))
     print("  module  %7d bytes -> %s" % (len(module), out.relative_to(HERE)))
     print("  package %7d bytes -> %s" % (pkg.stat().st_size, pkg.relative_to(HERE)))

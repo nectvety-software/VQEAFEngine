@@ -1,0 +1,26 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 7,
+  "runtime": "native",
+  "id": "org.vqeaf.plyr-playlist",
+  "name": "Playlist Player",
+  "version": "1.0.0",
+  "description": "Video playlist player built on the vqeafengine-plyr-0.1.0 library (qeaf_plyr.h): transport, progress, loop, speed, captions and quality state machine driving the QVF video component.",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "roboto",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive",
+    "storage.read"
+  ],
+  "dependencies": [],
+  "signature": null
+}

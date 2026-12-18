@@ -34,7 +34,7 @@ use std::fmt;
 pub const MAGIC: &[u8; 9] = b"QEAF-QEN1";
 pub const MODULE_VERSION: u8 = 1;
 pub const HEADER_SIZE: usize = 64;
-pub const MAX_MODULE_SIZE: usize = 8 * 1024 * 1024;
+pub const MAX_MODULE_SIZE: usize = 256 * 1024 * 1024;
 pub const MAX_SECTIONS: u16 = 16;
 
 const O_MODULE_VERSION: usize = 9;

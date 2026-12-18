@@ -10,12 +10,14 @@ Those numbers describe the *device*, which loads a package into RAM; they are
 wrong for the desktop builder, where an image-heavy project hits "Violet runtime
 package limit is 512 KiB" before anything is ever run.
 
-Rather than rewrite every comparison (``package.py`` uses the constant in six
-places, including a read cap), the constants themselves are made env-driven at
-import time. Every existing call site keeps working untouched:
+The repo's own SDK now defaults both ceilings to the 4 GiB zip-bomb guard
+(development builds are not size-limited), so this script is only a fallback for
+an older staged checkout that still hard-codes the numbers. Rather than rewrite
+every comparison (``package.py`` uses the constant in six places, including a
+read cap), the constants themselves are made env-driven at import time:
 
-    VQEAF_QEAPP_MAX_BYTES     default 524288   (0 = no ceiling)
-    VQEAF_QEAPP_MAX_ENTRIES   default 32       (0 = no ceiling)
+    VQEAF_QEAPP_MAX_BYTES     default 4294967296 = no ceiling (0 = same)
+    VQEAF_QEAPP_MAX_ENTRIES   default 4294967296 = no ceiling (0 = same)
 
 A hard 4 GiB guard survives even with 0, so a corrupt length field cannot make
 the builder allocate without bound. The same patch also removes the stale
@@ -40,10 +42,9 @@ CEILING_HELPER = '''QEAPP_HARD_CEILING = 4 * 1024 * 1024 * 1024
 def _env_ceiling(name, default, hard=QEAPP_HARD_CEILING):
     """A build ceiling from the environment; 0 means "no ceiling".
 
-    The defaults are the on-device numbers. The desktop builder is not bound by
-    them: a project that carries an image library legitimately exceeds the
-    ceiling, and the package is a file on disk here, not a buffer held in device
-    RAM.
+    Development builds are not size-limited: the package is a file on disk
+    here, not a buffer inside a phone's RAM, so both ceilings default to the
+    4 GiB zip-bomb guard. Set the environment variable to impose a budget.
     """
     raw = os.environ.get(name, "").strip()
     if not raw:
@@ -63,8 +64,8 @@ MAX_PACKAGE_ENTRIES = 32
 
 PACKAGE_NEW = CEILING_HELPER + '''
 
-MAX_PACKAGE_SIZE = _env_ceiling("VQEAF_QEAPP_MAX_BYTES", 512 * 1024)
-MAX_PACKAGE_ENTRIES = _env_ceiling("VQEAF_QEAPP_MAX_ENTRIES", 32)
+MAX_PACKAGE_SIZE = _env_ceiling("VQEAF_QEAPP_MAX_BYTES", QEAPP_HARD_CEILING)
+MAX_PACKAGE_ENTRIES = _env_ceiling("VQEAF_QEAPP_MAX_ENTRIES", QEAPP_HARD_CEILING)
 
 
 def _too_large(what="package"):
@@ -85,10 +86,10 @@ PACKAGE_TEXT_SWAPS = (
 COMPILE_ORIGINAL = '''        if package.stat().st_size > 512 * 1024:
             raise ValueError("Violet runtime package limit is 512 KiB")'''
 
-COMPILE_NEW = '''        max_bytes = _env_ceiling("VQEAF_QEAPP_MAX_BYTES", 512 * 1024)
+COMPILE_NEW = '''        max_bytes = _env_ceiling("VQEAF_QEAPP_MAX_BYTES", QEAPP_HARD_CEILING)
         if package.stat().st_size > max_bytes:
             raise ValueError(
-                "package is %d bytes; limit is %d (VQEAF_QEAPP_MAX_BYTES)"
+                "package is %d bytes; limit is %d (VQEAF_QEAPP_MAX_BYTES; unset = unlimited)"
                 % (package.stat().st_size, max_bytes)
             )'''
 

@@ -63,14 +63,15 @@ void ed_init(qeaf_editor_t *e)
     load_file(e, 0);
 }
 
-void ed_set_layout(qeaf_editor_t *e, int cell_w, int gutter_w)
+void ed_set_metrics(qeaf_editor_t *e, int cell_w, int line_h, int gutter_w)
 {
     int max;
     if(e == NULL) return;
     if(cell_w < 8) cell_w = 8;
+    if(line_h < 8) line_h = 8;
     if(gutter_w < 0) gutter_w = 0;
     e->cell_w = cell_w;
-    e->line_h = cell_w + 8;
+    e->line_h = line_h;
     e->text_x = gutter_w + 8;
     e->gutter_w = gutter_w;
     e->rows = TH_EDIT_H / e->line_h;
@@ -82,6 +83,12 @@ void ed_set_layout(qeaf_editor_t *e, int cell_w, int gutter_w)
     if(e->scroll_line > max) e->scroll_line = max;
     if(e->scroll_line < 0) e->scroll_line = 0;
     ed_ensure_visible(e);
+}
+
+void ed_set_layout(qeaf_editor_t *e, int cell_w, int gutter_w)
+{
+    if(e == NULL) return;
+    ed_set_metrics(e, cell_w, cell_w + 8, gutter_w);
 }
 
 void ed_sync(qeaf_editor_t *e)

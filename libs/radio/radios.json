@@ -1,0 +1,1608 @@
+[
+  {
+    "index": 0,
+    "credits": "Bootstrap",
+    "size": 16,
+    "border": 1,
+    "border_colour": 0,
+    "fill": 65535,
+    "checked_border": 2942,
+    "checked_fill": 2942,
+    "dot": 8,
+    "dot_colour": 65535,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        0,
+        0,
+        0,
+        64
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        13,
+        110,
+        253,
+        255
+      ],
+      "dot": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 1,
+    "credits": "Flowbite",
+    "size": 16,
+    "border": 1,
+    "border_colour": 52890,
+    "fill": 61341,
+    "checked_border": 0,
+    "checked_fill": 0,
+    "dot": 8,
+    "dot_colour": 0,
+    "halo": 0,
+    "label_colour": 4260,
+    "raw": {
+      "border": [
+        209,
+        213,
+        219,
+        255
+      ],
+      "fill": [
+        243,
+        244,
+        246,
+        255
+      ],
+      "checked_fill": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "dot": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "halo": null,
+      "label": [
+        17,
+        24,
+        39,
+        255
+      ]
+    }
+  },
+  {
+    "index": 2,
+    "credits": "CSS Scan",
+    "size": 20,
+    "border": 1,
+    "border_colour": 11068,
+    "fill": 65535,
+    "checked_border": 15292,
+    "checked_fill": 15292,
+    "dot": 10,
+    "dot_colour": 15292,
+    "halo": 11068,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        46,
+        105,
+        235,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        65,
+        119,
+        238,
+        255
+      ],
+      "dot": [
+        65,
+        119,
+        238,
+        255
+      ],
+      "halo": [
+        46,
+        105,
+        235,
+        255
+      ],
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 3,
+    "credits": "Stripe (Inspired)",
+    "size": 14,
+    "border": 1,
+    "border_colour": 11068,
+    "fill": 65535,
+    "checked_border": 25311,
+    "checked_fill": 25311,
+    "dot": 7,
+    "dot_colour": 25311,
+    "halo": 11068,
+    "label_colour": 4233,
+    "raw": {
+      "border": [
+        46,
+        105,
+        235,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        99,
+        91,
+        255,
+        255
+      ],
+      "dot": [
+        99,
+        91,
+        255,
+        255
+      ],
+      "halo": [
+        46,
+        105,
+        235,
+        255
+      ],
+      "label": [
+        20,
+        19,
+        78,
+        255
+      ]
+    }
+  },
+  {
+    "index": 4,
+    "credits": "Material",
+    "size": 20,
+    "border": 1,
+    "border_colour": 44503,
+    "fill": 23504,
+    "checked_border": 23504,
+    "checked_fill": 23504,
+    "dot": 10,
+    "dot_colour": 8452,
+    "halo": 0,
+    "label_colour": 23275,
+    "raw": {
+      "border": [
+        176,
+        190,
+        197,
+        255
+      ],
+      "fill": [
+        96,
+        125,
+        139,
+        255
+      ],
+      "checked_fill": [
+        96,
+        125,
+        139,
+        255
+      ],
+      "dot": [
+        33,
+        33,
+        33,
+        255
+      ],
+      "halo": null,
+      "label": [
+        97,
+        97,
+        97,
+        255
+      ]
+    }
+  },
+  {
+    "index": 5,
+    "credits": "Aaron Iker",
+    "size": 19,
+    "border": 1,
+    "border_colour": 33909,
+    "fill": 65535,
+    "checked_border": 33909,
+    "checked_fill": 33909,
+    "dot": 9,
+    "dot_colour": 33909,
+    "halo": 0,
+    "label_colour": 33909,
+    "raw": {
+      "border": [
+        138,
+        145,
+        180,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        138,
+        145,
+        180,
+        255
+      ],
+      "dot": [
+        138,
+        145,
+        180,
+        255
+      ],
+      "halo": null,
+      "label": [
+        138,
+        145,
+        180,
+        255
+      ]
+    }
+  },
+  {
+    "index": 6,
+    "credits": "Andreas Storm",
+    "size": 20,
+    "border": 1,
+    "border_colour": 31727,
+    "fill": 65535,
+    "checked_border": 31727,
+    "checked_fill": 31727,
+    "dot": 10,
+    "dot_colour": 31727,
+    "halo": 25116,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "dot": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "halo": [
+        103,
+        67,
+        238,
+        255
+      ],
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 7,
+    "credits": "Aaron Iker",
+    "size": 22,
+    "border": 1,
+    "border_colour": 23774,
+    "fill": 65535,
+    "checked_border": 23774,
+    "checked_fill": 23774,
+    "dot": 11,
+    "dot_colour": 23774,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        93,
+        155,
+        251,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        93,
+        155,
+        251,
+        255
+      ],
+      "dot": [
+        93,
+        155,
+        251,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 8,
+    "credits": "Tristan White",
+    "size": 22,
+    "border": 1,
+    "border_colour": 44437,
+    "fill": 44437,
+    "checked_border": 11452,
+    "checked_fill": 11452,
+    "dot": 11,
+    "dot_colour": 11452,
+    "halo": 61341,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        180,
+        180,
+        180,
+        255
+      ],
+      "fill": [
+        180,
+        180,
+        180,
+        255
+      ],
+      "checked_fill": [
+        49,
+        151,
+        238,
+        255
+      ],
+      "dot": [
+        49,
+        151,
+        238,
+        255
+      ],
+      "halo": [
+        244,
+        244,
+        244,
+        255
+      ],
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 9,
+    "credits": "Kris Hedstrom",
+    "size": 20,
+    "border": 1,
+    "border_colour": 31727,
+    "fill": 65535,
+    "checked_border": 31727,
+    "checked_fill": 31727,
+    "dot": 10,
+    "dot_colour": 31727,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "dot": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 10,
+    "credits": "Abubaker Saeed",
+    "size": 16,
+    "border": 1,
+    "border_colour": 8452,
+    "fill": 8219,
+    "checked_border": 8219,
+    "checked_fill": 8219,
+    "dot": 8,
+    "dot_colour": 8452,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        36,
+        36,
+        36,
+        255
+      ],
+      "fill": [
+        37,
+        0,
+        224,
+        255
+      ],
+      "checked_fill": [
+        37,
+        0,
+        224,
+        255
+      ],
+      "dot": [
+        36,
+        36,
+        36,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 11,
+    "credits": "Na3ar-17 + CSS Scan",
+    "size": 17,
+    "border": 1,
+    "border_colour": 31,
+    "fill": 65535,
+    "checked_border": 17114,
+    "checked_fill": 31,
+    "dot": 8,
+    "dot_colour": 57151,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        0,
+        0,
+        255,
+        102
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        0,
+        0,
+        255,
+        102
+      ],
+      "dot": [
+        225,
+        233,
+        255,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 12,
+    "credits": "Andreas Storm",
+    "size": 20,
+    "border": 1,
+    "border_colour": 31727,
+    "fill": 65535,
+    "checked_border": 23275,
+    "checked_fill": 23275,
+    "dot": 10,
+    "dot_colour": 23275,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        96,
+        96,
+        98,
+        255
+      ],
+      "dot": [
+        96,
+        96,
+        98,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 13,
+    "credits": "Flowbite",
+    "size": 16,
+    "border": 1,
+    "border_colour": 19116,
+    "fill": 12809,
+    "checked_border": 0,
+    "checked_fill": 0,
+    "dot": 8,
+    "dot_colour": 0,
+    "halo": 0,
+    "label_colour": 52890,
+    "raw": {
+      "border": [
+        75,
+        85,
+        99,
+        255
+      ],
+      "fill": [
+        55,
+        65,
+        81,
+        255
+      ],
+      "checked_fill": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "dot": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "halo": null,
+      "label": [
+        209,
+        213,
+        219,
+        255
+      ]
+    }
+  },
+  {
+    "index": 14,
+    "credits": "Alex Bergin",
+    "size": 30,
+    "border": 1,
+    "border_colour": 34798,
+    "fill": 4325,
+    "checked_border": 34798,
+    "checked_fill": 34798,
+    "dot": 15,
+    "dot_colour": 34798,
+    "halo": 34798,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        133,
+        255,
+        122,
+        255
+      ],
+      "fill": [
+        21,
+        32,
+        42,
+        255
+      ],
+      "checked_fill": [
+        133,
+        255,
+        122,
+        255
+      ],
+      "dot": [
+        133,
+        255,
+        122,
+        255
+      ],
+      "halo": [
+        133,
+        255,
+        122,
+        255
+      ],
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 15,
+    "credits": "CSS Scan",
+    "size": 20,
+    "border": 1,
+    "border_colour": 3135,
+    "fill": 65535,
+    "checked_border": 3135,
+    "checked_fill": 3135,
+    "dot": 10,
+    "dot_colour": 3135,
+    "halo": 3135,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        11,
+        136,
+        255,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        11,
+        136,
+        255,
+        255
+      ],
+      "dot": [
+        11,
+        136,
+        255,
+        255
+      ],
+      "halo": [
+        11,
+        136,
+        255,
+        255
+      ],
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 16,
+    "credits": "Mert Cukuren",
+    "size": 20,
+    "border": 1,
+    "border_colour": 31727,
+    "fill": 65535,
+    "checked_border": 31727,
+    "checked_fill": 31727,
+    "dot": 10,
+    "dot_colour": 31727,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "dot": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 17,
+    "credits": "amikambs",
+    "size": 20,
+    "border": 1,
+    "border_colour": 31727,
+    "fill": 65535,
+    "checked_border": 31727,
+    "checked_fill": 31727,
+    "dot": 10,
+    "dot_colour": 31727,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "dot": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 18,
+    "credits": "Yaya12085",
+    "size": 20,
+    "border": 1,
+    "border_colour": 12810,
+    "fill": 65535,
+    "checked_border": 65535,
+    "checked_fill": 65535,
+    "dot": 10,
+    "dot_colour": 65535,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        51,
+        65,
+        85,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "dot": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 19,
+    "credits": "Pradeepsaranbishnoi",
+    "size": 20,
+    "border": 1,
+    "border_colour": 540,
+    "fill": 65535,
+    "checked_border": 55103,
+    "checked_fill": 55103,
+    "dot": 10,
+    "dot_colour": 55103,
+    "halo": 540,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        0,
+        67,
+        237,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        222,
+        231,
+        255,
+        255
+      ],
+      "dot": [
+        222,
+        231,
+        255,
+        255
+      ],
+      "halo": [
+        0,
+        67,
+        237,
+        255
+      ],
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 20,
+    "credits": "Stripe (Inspired)",
+    "size": 20,
+    "border": 1,
+    "border_colour": 20958,
+    "fill": 65535,
+    "checked_border": 20958,
+    "checked_fill": 20958,
+    "dot": 10,
+    "dot_colour": 20958,
+    "halo": 25311,
+    "label_colour": 20958,
+    "raw": {
+      "border": [
+        83,
+        58,
+        253,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        83,
+        58,
+        253,
+        255
+      ],
+      "dot": [
+        83,
+        58,
+        253,
+        255
+      ],
+      "halo": [
+        103,
+        93,
+        255,
+        255
+      ],
+      "label": [
+        83,
+        58,
+        253,
+        255
+      ]
+    }
+  },
+  {
+    "index": 21,
+    "credits": "H\u00e5vard Brynjulfsen",
+    "size": 20,
+    "border": 1,
+    "border_colour": 8959,
+    "fill": 65535,
+    "checked_border": 8959,
+    "checked_fill": 8959,
+    "dot": 10,
+    "dot_colour": 8959,
+    "halo": 0,
+    "label_colour": 27501,
+    "raw": {
+      "border": [
+        34,
+        96,
+        255,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        34,
+        96,
+        255,
+        255
+      ],
+      "dot": [
+        34,
+        96,
+        255,
+        255
+      ],
+      "halo": null,
+      "label": [
+        112,
+        112,
+        112,
+        255
+      ]
+    }
+  },
+  {
+    "index": 22,
+    "credits": "WIP",
+    "size": 20,
+    "border": 1,
+    "border_colour": 53540,
+    "fill": 65535,
+    "checked_border": 0,
+    "checked_fill": 63357,
+    "dot": 10,
+    "dot_colour": 63357,
+    "halo": 53540,
+    "label_colour": 53540,
+    "raw": {
+      "border": [
+        220,
+        38,
+        38,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        254,
+        242,
+        242,
+        255
+      ],
+      "dot": [
+        254,
+        242,
+        242,
+        255
+      ],
+      "halo": [
+        220,
+        38,
+        38,
+        255
+      ],
+      "label": [
+        220,
+        38,
+        38,
+        255
+      ]
+    }
+  },
+  {
+    "index": 23,
+    "credits": "Sailboat UI",
+    "size": 16,
+    "border": 1,
+    "border_colour": 8988,
+    "fill": 65535,
+    "checked_border": 0,
+    "checked_fill": 0,
+    "dot": 8,
+    "dot_colour": 0,
+    "halo": 0,
+    "label_colour": 12809,
+    "raw": {
+      "border": [
+        37,
+        99,
+        235,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "dot": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "halo": null,
+      "label": [
+        55,
+        65,
+        81,
+        255
+      ]
+    }
+  },
+  {
+    "index": 24,
+    "credits": "Sailboat UI",
+    "size": 16,
+    "border": 1,
+    "border_colour": 8988,
+    "fill": 65535,
+    "checked_border": 0,
+    "checked_fill": 0,
+    "dot": 8,
+    "dot_colour": 0,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        37,
+        99,
+        235,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "dot": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 25,
+    "credits": "CSS Scan",
+    "size": 16,
+    "border": 1,
+    "border_colour": 8988,
+    "fill": 65535,
+    "checked_border": 0,
+    "checked_fill": 0,
+    "dot": 8,
+    "dot_colour": 0,
+    "halo": 55003,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        37,
+        99,
+        235,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "dot": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "halo": [
+        216,
+        222,
+        228,
+        255
+      ],
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 26,
+    "credits": "daisyUI",
+    "size": 24,
+    "border": 1,
+    "border_colour": 31727,
+    "fill": 65535,
+    "checked_border": 31727,
+    "checked_fill": 31727,
+    "dot": 12,
+    "dot_colour": 31727,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "dot": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 27,
+    "credits": "daisyUI",
+    "size": 24,
+    "border": 1,
+    "border_colour": 31727,
+    "fill": 65535,
+    "checked_border": 31727,
+    "checked_fill": 31727,
+    "dot": 12,
+    "dot_colour": 31727,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "dot": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 28,
+    "credits": "Brandon McConnell",
+    "size": 20,
+    "border": 1,
+    "border_colour": 31727,
+    "fill": 65535,
+    "checked_border": 31727,
+    "checked_fill": 31727,
+    "dot": 10,
+    "dot_colour": 31727,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "dot": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 29,
+    "credits": "Kenan Yusuf",
+    "size": 20,
+    "border": 1,
+    "border_colour": 11511,
+    "fill": 65535,
+    "checked_border": 11511,
+    "checked_fill": 11511,
+    "dot": 10,
+    "dot_colour": 11511,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        42,
+        161,
+        192,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        42,
+        161,
+        192,
+        255
+      ],
+      "dot": [
+        42,
+        161,
+        192,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 30,
+    "credits": "Andreas Storm",
+    "size": 20,
+    "border": 1,
+    "border_colour": 8927,
+    "fill": 65535,
+    "checked_border": 8927,
+    "checked_fill": 8927,
+    "dot": 10,
+    "dot_colour": 8927,
+    "halo": 0,
+    "label_colour": 8484,
+    "raw": {
+      "border": [
+        34,
+        92,
+        255,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        34,
+        92,
+        255,
+        255
+      ],
+      "dot": [
+        34,
+        92,
+        255,
+        255
+      ],
+      "halo": null,
+      "label": [
+        33,
+        37,
+        41,
+        255
+      ]
+    }
+  },
+  {
+    "index": 31,
+    "credits": "simurai",
+    "size": 24,
+    "border": 1,
+    "border_colour": 31727,
+    "fill": 65535,
+    "checked_border": 31727,
+    "checked_fill": 31727,
+    "dot": 12,
+    "dot_colour": 31727,
+    "halo": 0,
+    "label_colour": 40277,
+    "raw": {
+      "border": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "dot": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "halo": null,
+      "label": [
+        160,
+        172,
+        178,
+        255
+      ]
+    }
+  },
+  {
+    "index": 32,
+    "credits": "Colin + CSS Scan",
+    "size": 14,
+    "border": 1,
+    "border_colour": 11861,
+    "fill": 65535,
+    "checked_border": 7278,
+    "checked_fill": 20151,
+    "dot": 7,
+    "dot_colour": 20151,
+    "halo": 20151,
+    "label_colour": 27533,
+    "raw": {
+      "border": [
+        45,
+        206,
+        177,
+        255
+      ],
+      "fill": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "checked_fill": [
+        80,
+        217,
+        192,
+        255
+      ],
+      "dot": [
+        80,
+        217,
+        192,
+        255
+      ],
+      "halo": [
+        79,
+        217,
+        192,
+        255
+      ],
+      "label": [
+        115,
+        115,
+        115,
+        255
+      ]
+    }
+  }
+]

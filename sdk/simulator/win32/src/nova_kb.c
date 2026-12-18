@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "win_compat.h"
+
 #include "nova-ui.h"
 #include "nova-kb.h"
 #include "nova-clipboard.h"

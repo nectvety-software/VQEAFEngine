@@ -8,7 +8,7 @@
   "publisher": "Qeafivels Software",
   "author": "VQEAF SDK",
   "icon": "assets/icon.rgba",
-  "font": "roboto",
+  "font": "ubuntu",
   "entry": "src/main.qe",
   "min_os": "0.1.0",
   "permissions": [],

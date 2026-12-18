@@ -11,10 +11,24 @@ Bộ đóng gói nằm ở `sdk/tools/vqe.py`; kết quả ghi vào `dist/vqe/`:
 
 - **5 lớp VQGraphies** — cùng id, tên file, bố cục với gói gốc upstream, nhưng
   dựng lại từ bản sao `libs/vqgraphies/` bằng toolchain zig của SDK;
-- **8 thư viện header-only** của framework (`framework/application_api/`) —
-  `kind: "header"`, id `org.vqeafengine.<tên>`;
+- **20 thư viện header-only** của framework (`framework/application_api/`) —
+  `kind: "header"`, id `org.vqeafengine.<tên>`; riêng **QEAF JSON** lấy từ
+  `libs/qeafjson/` (`org.vqeafengine.json`). `button-effects`, `box-shadow`,
+  `popup-notify`, `http`, `radio`, `volume`, `fonts` và các thư viện khác đóng
+  gói header C cùng nguồn Rust tham chiếu từ `libs/<tên>/rust/` (ví dụ
+  `libs/volume/rust/` cho `volume`, `libs/fonts/rust/` cho `fonts`);
+- **5 gói thành phần UI hệ điều hành NovaLinux** (đồng bộ từ LinuxViolet
+  `tools/ui-kit/` qua `libs/novalinux-osui/vqe/`): `org.novalinux.clipboard`,
+  `org.novalinux.gesture`, `org.novalinux.ui`, `org.novalinux.statusbar`,
+  `org.novalinux.keyboard` — `kind: "component"`, static archive arm64 + header C
+  + source + docs, cùng bundle `org.novalinux.osui` chứa 5 gói này;
 - **1 bundle** `org.vqeafengine` — `vqeafengine-libraries-0.1.0.vqe` chứa toàn
-  bộ 13 gói trên làm `payload/*.vqe`.
+  bộ 30 gói thành phần ở trên (5 lớp + 20 header + 5 UI OS) làm `payload/*.vqe`.
+
+> Quy ước khi tạo thư viện mới hoặc cập nhật thư viện: viết bằng Rust tại
+> `libs/<tên>/rust/` rồi tự đóng gói lại thành `.vqe` qua `sdk/tools/vqe.py pack`
+> (không tạo ZIP tay) — xem [RUST_LIBRARIES.md](RUST_LIBRARIES.md) và prompt
+> [`ai/prompts/rust-library-vqe-prompt.md`](../ai/prompts/rust-library-vqe-prompt.md).
 
 ## 1. Cấu trúc container
 
@@ -70,7 +84,7 @@ Khác biệt với upstream (VQE format 1, phần mở rộng tương thích ng�
 
 ## 2. Các gói được dựng
 
-`python sdk/tools/vqe.py pack` dựng archive từng lớp rồi ghi 14 file vào
+`python sdk/tools/vqe.py pack` dựng archive từng lớp rồi ghi 32 file vào
 `dist/vqe/` cùng `SHA256SUMS.txt`:
 
 | File | id | kind | phụ thuộc | lib | phiên bản |
@@ -82,18 +96,38 @@ Khác biệt với upstream (VQE format 1, phần mở rộng tương thích ng�
 | `vqgraphies-vqeabi-0.2.0.vqe` | `org.vqgraphies.vqeabi` | `component` | engine, qeaf | `libvqeabi.a` | 0.2.0 |
 | `vqeafengine-qeaf-0.1.0.vqe` | `org.vqeafengine.qeaf` | `header` | — | — | 0.1.0 |
 | `vqeafengine-material-0.1.0.vqe` | `org.vqeafengine.material` | `header` | qeaf | — | 0.1.0 |
+| `vqeafengine-button-effects-0.1.0.vqe` | `org.vqeafengine.button-effects` | `header` | qeaf | — | 0.1.0 |
+| `vqeafengine-box-shadow-0.1.0.vqe` | `org.vqeafengine.box-shadow` | `header` | qeaf | — | 0.1.0 |
+| `vqeafengine-http-0.1.0.vqe` | `org.vqeafengine.http` | `header` | qeaf | — | 0.1.0 |
+| `vqeafengine-dynamic-components-0.1.0.vqe` | `org.vqeafengine.dynamic-components` | `header` | qeaf | — | 0.1.0 |
+| `vqeafengine-popup-notify-0.1.0.vqe` | `org.vqeafengine.popup-notify` | `header` | qeaf | — | 0.1.0 |
+| `vqeafengine-radio-0.1.0.vqe` | `org.vqeafengine.radio` | `header` | qeaf | — | 0.1.0 |
+| `vqeafengine-floating-view-0.1.0.vqe` | `org.vqeafengine.floating-view` | `header` | qeaf | — | 0.1.0 |
+| `vqeafengine-plyr-0.1.0.vqe` | `org.vqeafengine.plyr` | `header` | qeaf | — | 0.1.0 |
+| `vqeafengine-flubber-0.1.0.vqe` | `org.vqeafengine.flubber` | `header` | qeaf | — | 0.1.0 |
 | `vqeafengine-game2d-0.1.0.vqe` | `org.vqeafengine.game2d` | `header` | qeaf, material | — | 0.1.0 |
 | `vqeafengine-game3d-0.1.0.vqe` | `org.vqeafengine.game3d` | `header` | game2d | — | 0.1.0 |
 | `vqeafengine-gamepad-ui-0.1.0.vqe` | `org.vqeafengine.gamepad-ui` | `header` | qeaf | — | 0.1.0 |
 | `vqeafengine-media-0.1.0.vqe` | `org.vqeafengine.media` | `header` | qeaf, material | — | 0.1.0 |
 | `vqeafengine-net-0.1.0.vqe` | `org.vqeafengine.net` | `header` | qeaf | — | 0.1.0 |
 | `vqeafengine-os-services-0.1.0.vqe` | `org.vqeafengine.os-services` | `header` | qeaf | — | 0.1.0 |
-| `vqeafengine-libraries-0.1.0.vqe` | `org.vqeafengine` | `bundle` | 13 gói trên | — | 0.1.0 |
+| `vqeafengine-json-0.1.0.vqe` | `org.vqeafengine.json` | `header` | — | — | 0.1.0 |
+| `vqeafengine-volume-0.1.0.vqe` | `org.vqeafengine.volume` | `header` | qeaf | — | 0.1.0 |
+| `vqeafengine-fonts-0.1.0.vqe` | `org.vqeafengine.fonts` | `header` | qeaf | — | 0.1.0 |
+| `novalinux-clipboard-0.1.0.vqe` | `org.novalinux.clipboard` | `component` | — | `libnova-clipboard.a` | 0.1.0 |
+| `novalinux-gesture-0.1.0.vqe` | `org.novalinux.gesture` | `component` | — | `libnova-gesture.a` | 0.1.0 |
+| `novalinux-ui-0.1.0.vqe` | `org.novalinux.ui` | `component` | gesture | `libnova-ui.a` | 0.1.0 |
+| `novalinux-statusbar-0.1.0.vqe` | `org.novalinux.statusbar` | `component` | ui | `libnova-status.a` | 0.1.0 |
+| `novalinux-keyboard-0.1.0.vqe` | `org.novalinux.keyboard` | `component` | ui, clipboard | `libnova-keyboard.a` | 0.1.0 |
+| `novalinux-osui-0.1.0.vqe` | `org.novalinux.osui` | `bundle` | 5 gói NovaLinux trên | — | 0.1.0 |
+| `vqeafengine-libraries-0.1.0.vqe` | `org.vqeafengine` | `bundle` | 30 gói trên (không gồm bundle con) | — | 0.1.0 |
 
 Thứ tự phụ thuộc: `amber → qeaf → engine`, `vqeabi → qeaf → engine`,
-`vqg → engine`; `material → qeaf`, `game2d → material → qeaf`,
+`vqg → engine`; `material → qeaf`, `button-effects → qeaf`,
+`box-shadow → qeaf`, `http → qeaf`, `dynamic-components → qeaf`, `popup-notify → qeaf`, `radio → qeaf`, `floating-view → qeaf`, `plyr → qeaf`, `flubber → qeaf`,
+`game2d → material → qeaf`,
 `game3d → game2d`, `gamepad-ui → qeaf`, `media → material → qeaf`,
-`net → qeaf`, `os-services → qeaf`.
+`net → qeaf`, `os-services → qeaf`, `volume → qeaf`, `fonts → qeaf`.
 
 ### Lớp VQGraphies (dựng từ `libs/vqgraphies`)
 
@@ -119,12 +153,16 @@ Mỗi gói `kind: "header"` chép header của mình vào `include/<tên>.h` (g�
 | --- | --- | --- |
 | `qeaf` | `qeaf_api.h`, `qeaf_native_abi.h`, `qeaf_drives_api.h` | `app_api` (bảng gọi ABI v1..v9), `module_abi`, `drives`; kèm `docs/ABI_V7..V9.md` |
 | `material` | `qeaf_material.h` | `button`, `card`, `app_bar`, `text`, `list`, `scrollbar` |
+| `popup-notify` | `qeaf_popup_notify.h` | `center`, `layout`, `draw`; nguồn Rust `src/popup_notify.rs`, kèm `docs/POPUP_NOTIFY.md` |
 | `game2d` | `qeaf_game.h` | `frame`, `paint`, `atlas`, `tilemap`, `scene`, `camera`, `entity`, `anim`, `particles`, `input`, `joystick`, `dpad`, `button`; kèm `docs/GRAPHICS_LIBRARY.md` |
 | `game3d` | `qeaf_game3d.h` | `frame`, `math`, `camera`, `raster`, `mesh`, `billboard`, `iso`, `particles`; kèm `docs/GAME_3D.md` |
 | `gamepad-ui` | `qeaf_gamepad_ui.h` | `layout`, `feed`, `axis`, `buttons`, `draw` |
 | `media` | `qeaf_videoplayer.h`, `qeaf_musicplayer.h` | `videoplayer`, `musicplayer`; kèm `docs/MEDIA_LIBRARIES.md` |
 | `net` | `qeaf_net.h` | `resolve`, `open`, `state`, `send`, `recv`, `close`; kèm `docs/NETWORK.md`, `ABI_V9.md` |
 | `os-services` | `qeaf_os_services.h`, `qeaf_storage.h`, `qeaf_time.h` | `clipboard`, `ime`, `font_scale`, `storage`, `time`; kèm `docs/OS_SERVICES.md`, `KEYBOARD.md`, `ABI_V7.md`, `ABI_V8.md` |
+| `json` | `qeaf_json.h` | `parse`, `read`, `write`; nguồn ở `libs/qeafjson/`, kèm `docs/JSON.md` |
+| `volume` | `qeaf_volume.h` | `state`, `levels`, `keys`, `touch`, `draw`; nguồn Rust `src/volume.rs` (`libs/volume/rust/`), kèm `docs/VOLUME.md` |
+| `fonts` | `qeaf_fonts.h` | `families`, `style`, `measure`, `draw`; nguồn Rust `src/fonts.rs` (`libs/fonts/rust/`), kèm `docs/FONTS_LIBRARY.md` |
 
 Lưu ý: `include/qeaf_api.h` (framework) và `include/vqeabi/qeaf_api.h` (bản
 sao trong VQEABI) là hai bản sao **giống hệt nhau**, cùng guard
@@ -134,7 +172,10 @@ sao trong VQEABI) là hai bản sao **giống hệt nhau**, cùng guard
 
 `vqeafengine-libraries-0.1.0.vqe` chứa `README.md`, `docs/VQE.md`,
 `docs/VQGRAPHIES.md`, `examples/smoke.c` (nguồn `sdk/tools/vqe_smoke.c`) và
-13 `payload/*.vqe`. Bundle tự chứa: `resolve` nó không cần file bên cạnh.
+30 `payload/*.vqe` (gồm 5 gói UI OS `org.novalinux.*`). Bundle tự chứa:
+`resolve` nó không cần file bên cạnh. `libs/novalinux-osui/vqe/` giữ bản sao
+`.vqe` sinh từ LinuxViolet; `pack` tự chép vào `dist/vqe/` và thêm vào bundle;
+bundle `novalinux-osui-0.1.0.vqe` resolve riêng 5 gói UI OS.
 
 ## 3. Lệnh
 
@@ -149,7 +190,7 @@ python sdk/tools/vqe.py resolve dist/vqe/vqgraphies-amber-0.2.0.vqe build/amber 
 
 | Lệnh | Công dụng |
 | --- | --- |
-| `pack` | dựng archive từng lớp, ghi 14 file `.vqe` + `SHA256SUMS.txt`, verify tất cả, rồi kiểm chứng consumer |
+| `pack` | dựng archive từng lớp, ghi 32 file `.vqe` + `SHA256SUMS.txt`, verify tất cả, rồi kiểm chứng consumer |
 | `list` | tóm tắt manifest + liệt kê entry (như `jar tf`) |
 | `verify` | kiểm container, manifest, checksum và đường dẫn được khai báo |
 | `extract` | giải nén một gói vào thư mục rỗng |
@@ -178,7 +219,7 @@ chuẩn.
 `verify_consumers` sau khi ghi đủ gói:
 
 1. `resolve` từng file `.vqe` trong `dist/vqe/` (trừ chính bundle — bundle
-   resolve 13 thành viên) vào cây tạm;
+   resolve 19 thành viên) vào cây tạm;
 2. biên dịch một probe C chỉ với `-I <tree>/include` bằng
    `zig cc -target x86_64-windows-gnu -std=c11`, probe `#include` mọi header
    công khai của gói (bundle: tất cả header của mọi gói);

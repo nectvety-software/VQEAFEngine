@@ -15,7 +15,7 @@
 
 #define QEN_HEADER_SIZE 64u
 #define QEN_MAGIC "QEAF-QEN1"
-#define QEN_MAX_MODULE (8u * 1024u * 1024u)
+#define QEN_MAX_MODULE (256u * 1024u * 1024u)
 
 /* Only execute modules for the machine we are running on. */
 #if defined(__aarch64__)

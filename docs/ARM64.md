@@ -237,10 +237,14 @@ Hai trình đọc trên máy **không** phải trình đọc JSON của Python:
   rồi thử `native/arm64/app.qen`, `native/aarch64/app.qen`,
   `native/arm64v8/app.qen`.
 
-Vì vậy một `manifest.json` hợp lệ với SDK vẫn có thể cài sai trên máy. Lệnh sau
-kiểm **hợp đồng thiết bị** của SDK (số entry ≤ 32, gói ≤ 512 KiB, entry < 128
-byte, icon 64×64 BGRA = 16384 byte, module phải là arm64, entry phải có trong
-gói):
+Vì vậy một `manifest.json` hợp lệ với SDK vẫn có thể cài sai trên máy. Từ bản
+cập nhật `qeaf-verify`/`qeaf-install` mới, installer kiểm cả ZIP an toàn, HMAC/
+Ed25519, manifest (id/name/version/entry/icon/ABI/arch/quyền), module `.qen` và
+policy cập nhật trước khi giải nén; gói x86_64 bị từ chối với `ARCH_UNSUPPORTED`
+và UI Files/Browser hiện màn hình lỗi thay vì cài xong mới chết ở `qeaf-run`.
+Lệnh sau kiểm **hợp đồng thiết bị** của SDK (entry < 128 byte, icon 64×64 BGRA
+= 16384 byte, module phải là arm64, chữ ký hợp lệ, entry phải có trong gói;
+**không** giới hạn kích thước gói hay số entry):
 
 ```powershell
 python sdk\cli\qeaf.py validate build\releases\demo.qeapp --device
@@ -248,10 +252,11 @@ python sdk\cli\qeaf.py validate build\releases\demo.qeapp --device
 
 Kết quả đạt: `device: installable on violet`.
 
-> `qeaf-install` hiện **không tự từ chối** gói vượt 32 entry/512 KiB/độ dài
-> entry/icon; các con số đó do SDK giữ để gói vừa RAM và vừa thiết kế. Máy chỉ
-> chặn thật ở module `.qen` (header, arch, hash, ≤ 8 MiB) và export ≤ 256. Xem
-> [OS_ALIGNMENT.md](OS_ALIGNMENT.md).
+> `qeaf-install`/`qeaf-verify` **không** từ chối gói lớn hay nhiều entry —
+> LinuxViolet chỉ giải nén và chép, nên SDK cũng bỏ trần kích thước/số entry
+> cho bản build phát triển (chỉ còn trần cứng chống zip bomb 4 GiB). Module
+> `.qen` không còn trần 8 MiB (QEN1 `module_size` là uint32 ≈4 GiB); export
+> vẫn ≤ 256 ở loader. Xem [OS_ALIGNMENT.md](OS_ALIGNMENT.md).
 
 **Nén:** SDK ghi entry **stored**. Bản `sdk/qeapp/device.py` và
 `sdk/qeapp/package.py` chấp nhận **stored hoặc deflate**, vì `busybox unzip`
@@ -259,8 +264,9 @@ trên máy đọc cả hai và các script trong `D:\os-system\LinuxViolet\tools
 (`make_test_packages.py`) ghi deflate. Phương thức khác (bzip2, lzma) bị từ chối
 với `COMPRESSION_UNSUPPORTED`.
 
-**Chữ ký:** `qeaf-run` chỉ kiểm cấu trúc module; với `.qeapp` nó **không** kiểm
-`SIGNATURE` hay `PUBLISHER.SIG`. Với `.vqea` chạy trực tiếp, nó chỉ kiểm
-`SIGNATURE` là 64 hex và SHA-256 payload, **không** kiểm HMAC. Chữ ký thật do
-SDK/IDE kiểm; đừng nói thiết bị đã xác thực nhà phát hành. Xem
+**Chữ ký:** `qeaf-run` chỉ kiểm cấu trúc module khi chạy; **`qeaf-install` →
+`qeaf-verify` kiểm `SIGNATURE` HMAC-SHA256 bắt buộc và `PUBLISHER.SIG` Ed25519
+nếu có trước khi giải nén**, lưu publisher fingerprint vào `.qeaf-install` và
+áp policy cập nhật (cùng khóa, không hạ version). Với `.vqea` chạy trực tiếp,
+`qeaf-run` chỉ kiểm `SIGNATURE` 64 hex và SHA-256 payload, không kiểm HMAC. Xem
 [OS_ALIGNMENT.md](OS_ALIGNMENT.md).

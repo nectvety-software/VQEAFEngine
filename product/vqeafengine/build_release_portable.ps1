@@ -123,6 +123,9 @@ Copy-Tree $sdk (Join-Path $Stage 'sdk') @('/XD', 'build', '__pycache__', 'toolch
 
 $headers = Join-Path $Root 'framework\application_api'
 Copy-Tree $headers (Join-Path $Stage 'framework\application_api')
+$renderHeaders = Join-Path $Root 'framework\render'
+if (-not (Test-Path -LiteralPath (Join-Path $renderHeaders 'qeaf_render.h'))) { throw "Render backend headers not found: $renderHeaders" }
+Copy-Tree $renderHeaders (Join-Path $Stage 'framework\render')
 Copy-Item -LiteralPath (Join-Path $Product 'api\qeaf_game.h') -Destination (Join-Path $Stage 'framework\application_api\qeaf_game.h') -Force
 
 if (-not $SimSource) {

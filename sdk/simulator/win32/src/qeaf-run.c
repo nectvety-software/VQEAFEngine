@@ -26,6 +26,7 @@
 #include <sys/ioctl.h>
 
 #include "nova-ui.h"
+#include "nova-status.h"
 #include "qeaf_host.h"
 #include "qen_loader.h"
 
@@ -144,7 +145,9 @@ static int run_shell(const char *cmd)
 }
 
 /* Extraction helpers: the device uses busybox unzip/tar with single-quoted
- * paths, Windows uses bsdtar (ships with Windows 10+) and cmd quoting. */
+ * paths, Windows uses bsdtar (ships with Windows 10+) and cmd quoting.
+ * tar.exe lives under System32 (no spaces), so it is left unquoted: cmd.exe
+ * strips the outer quotes when the command starts with a quoted word. */
 static void temp_base(char *out, size_t cap, const char *tag)
 {
 #if defined(_WIN32)
@@ -170,7 +173,7 @@ static void reset_dir_cmd(char *cmd, size_t cap, const char *dir)
 static void unzip_cmd(char *cmd, size_t cap, const char *path, const char *dir)
 {
 #if defined(_WIN32)
-    snprintf(cmd, cap, "\"C:\\Windows\\System32\\tar.exe\" -xf \"%s\" -C \"%s\" >NUL 2>NUL", path, dir);
+    snprintf(cmd, cap, "C:\\Windows\\System32\\tar.exe -xf \"%s\" -C \"%s\" >NUL 2>NUL", path, dir);
 #else
     snprintf(cmd, cap, "unzip -q -o '%s' -d '%s' 2>/dev/null", path, dir);
 #endif
@@ -179,7 +182,7 @@ static void unzip_cmd(char *cmd, size_t cap, const char *path, const char *dir)
 static void untar_cmd(char *cmd, size_t cap, const char *tgz, const char *dir)
 {
 #if defined(_WIN32)
-    snprintf(cmd, cap, "\"C:\\Windows\\System32\\tar.exe\" -xzf \"%s\" -C \"%s\" >NUL 2>NUL", tgz, dir);
+    snprintf(cmd, cap, "C:\\Windows\\System32\\tar.exe -xzf \"%s\" -C \"%s\" >NUL 2>NUL", tgz, dir);
 #else
     snprintf(cmd, cap, "tar -xzf '%s' -C '%s' 2>/dev/null", tgz, dir);
 #endif

@@ -9,11 +9,18 @@
   "description": "Source editor for Python, C/C++, HTML, CSS, JavaScript and Rust using the system OS keyboard, shared clipboard history and long-press selection handles",
   "publisher": "Qeafivels Software",
   "author": "VQEAF SDK",
-  "entry": "native/x86_64/app.qen",
+  "entry": "native/arm64/app.qen",
   "icon": "assets/icon.rgba",
   "min_os": "0.2.0",
-  "architecture": ["x86_64"],
-  "permissions": ["ui.display", "input.receive", "storage.read", "storage.write.app"],
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive",
+    "storage.read",
+    "storage.write.app"
+  ],
   "dependencies": [],
   "signature": null
 }

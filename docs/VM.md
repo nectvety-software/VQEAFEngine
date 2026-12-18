@@ -40,7 +40,7 @@ python sdk\cli\qeaf.py simulate `
 > CLI, báo cáo, `--ui`/`--fb`/`--panel-fb`/`--touches`/`--keys` của
 > `qeaf-sim` cũ. `qeaf.py simulate` dùng zig dựng lại
 > `build/qeapp-simulator/qeaf-sim.exe` khi binary thiếu hoặc cũ hơn nguồn, rồi
-> nâng trần module arena lên 8 MiB bằng `sdk/tools/sim_arena_bound.py`. Nếu mã
+> nâng trần module arena lên 256 MiB bằng `sdk/tools/sim_arena_bound.py`. Nếu mã
 > nguồn vắng mặt (payload IDE đã cài) nhưng còn `qeaf-sim.exe`, SDK in cảnh
 > báo ra **stderr** và dùng bản có sẵn; thiếu cả hai thì báo lỗi rõ ràng thay
 > vì `FileNotFound` khó hiểu.

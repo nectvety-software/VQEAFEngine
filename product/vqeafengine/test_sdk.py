@@ -785,12 +785,18 @@ class ManifestValidationTests(unittest.TestCase):
                       CLI.read_text(encoding="utf-8"))
 
     def test_package_ceilings_are_env_driven(self) -> None:
-        """The on-device numbers must stay overridable, with a hard bomb guard."""
+        """Budgets stay overridable, with a hard bomb guard, but the default is
+        no ceiling: development builds are not limited by size or entry count."""
         for path in (SDK / "qeapp" / "package.py", COMPILER):
             text = path.read_text(encoding="utf-8")
             self.assertIn("VQEAF_QEAPP_MAX_BYTES", text, path.name)
-        self.assertIn("VQEAF_QEAPP_MAX_ENTRIES",
-                      (SDK / "qeapp" / "package.py").read_text(encoding="utf-8"))
+            self.assertNotIn('"VQEAF_QEAPP_MAX_BYTES", 512 * 1024', text, path.name)
+            self.assertIn('"VQEAF_QEAPP_MAX_BYTES", QEAPP_HARD_CEILING', text, path.name)
+            self.assertIn('"VQEAF_QEAPP_MAX_ENTRIES", QEAPP_HARD_CEILING', text, path.name)
+            self.assertNotIn('"VQEAF_QEAPP_MAX_ENTRIES", 32)', text, path.name)
+        device = (SDK / "qeapp" / "device.py").read_text(encoding="utf-8")
+        self.assertNotIn("MAX_BYTES", device)
+        self.assertNotIn("MAX_ENTRIES", device)
 
 
 class SimulatorScreenshotTests(unittest.TestCase):
@@ -875,7 +881,7 @@ class SimulatorScreenshotTests(unittest.TestCase):
     def test_real_run_writes_the_device_panel(self) -> None:
         exe = REPO / "build" / "qeapp-simulator" / "qeaf-sim.exe"
         package = (REPO / "examples" / "productlist-qeapp" / "build" /
-                   "releases" / "productlist-qeapp.qeapp")
+                   "releases" / "productlist-qeapp-x86_64.qeapp")
         if not exe.is_file() or not package.is_file():
             self.skipTest("needs the prebuilt simulator and the sample package")
         with tempfile.TemporaryDirectory() as tmp:
@@ -923,7 +929,7 @@ class PublisherSigningTests(unittest.TestCase):
         "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155"
         "5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b")
     SAMPLE = (REPO / "examples" / "productlist-qeapp" / "build" /
-              "releases" / "productlist-qeapp.qeapp")
+              "releases" / "productlist-qeapp-x86_64.qeapp")
 
     @staticmethod
     def _modules():
@@ -1110,7 +1116,8 @@ class DeviceCompatibilityTests(unittest.TestCase):
 
     def _package(self, tmp: Path, arch: str = "arm64", *, entry: str | None = None,
                  icon_bytes: int = 16384, compression=zipfile.ZIP_STORED,
-                 abi: int = 6, permissions: list[str] | None = None) -> Path:
+                 abi: int = 6, permissions: list[str] | None = None,
+                 extra_entries: int = 0, padding: int = 0) -> Path:
         package = self._load("package_compat", "qeapp/package.py")
         qen = self._load("qen_compat", "compiler/qen.py")
         native = ("native/arm64/app.qen" if arch in ("arm64", "aarch64")
@@ -1129,6 +1136,10 @@ class DeviceCompatibilityTests(unittest.TestCase):
             native: qen.build_stub(arch, min_api=abi, abi_version=abi),
             "assets/icon.rgba": bytes(icon_bytes),
         }
+        for index in range(extra_entries):
+            entries["assets/extra-%03d.bin" % index] = b"x" * 16
+        if padding:
+            entries["assets/padding.bin"] = bytes(padding)
         entries["SIGNATURE"] = package.package_signature(
             entries.items()).encode("ascii")
         target = tmp / "compat.qeapp"
@@ -1136,6 +1147,39 @@ class DeviceCompatibilityTests(unittest.TestCase):
             for name, data in sorted(entries.items()):
                 archive.writestr(name, data)
         return target
+
+    def test_a_package_past_the_old_512_kib_and_32_entry_ceilings_is_accepted(self) -> None:
+        """Development builds are not size-limited. 512 KiB / 32 entries were
+        SDK policy the device never enforced, and ordinary projects hit them."""
+        package = self._load("package_large", "qeapp/package.py")
+        device = self._load("device_large", "qeapp/device.py")
+        self.assertGreater(package.MAX_PACKAGE_SIZE, 512 * 1024)
+        self.assertGreater(package.MAX_PACKAGE_ENTRIES, 32)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = self._package(Path(tmp), extra_entries=40, padding=600 * 1024)
+            self.assertGreater(target.stat().st_size, 512 * 1024)
+            with zipfile.ZipFile(target) as archive:
+                self.assertGreater(len(archive.namelist()), 32)
+            self.assertEqual(device.check_package(target), [])
+            metadata = package.preview_package(target)
+            self.assertEqual(metadata["id"], "org.example.compat")
+
+    def test_env_budget_can_still_impose_a_smaller_ceiling(self) -> None:
+        """The env knobs remain for tests and release gates that need a budget."""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = self._package(Path(tmp), padding=2048)
+            previous = os.environ.get("VQEAF_QEAPP_MAX_BYTES")
+            os.environ["VQEAF_QEAPP_MAX_BYTES"] = "1024"
+            try:
+                package = self._load("package_budget", "qeapp/package.py")
+            finally:
+                if previous is None:
+                    os.environ.pop("VQEAF_QEAPP_MAX_BYTES", None)
+                else:
+                    os.environ["VQEAF_QEAPP_MAX_BYTES"] = previous
+            with self.assertRaises(package.QEAPPError) as caught:
+                package.preview_package(target)
+            self.assertEqual(caught.exception.code, "PACKAGE_TOO_LARGE")
 
     def test_a_deflated_package_is_accepted(self) -> None:
         package = self._load("package_deflate", "qeapp/package.py")

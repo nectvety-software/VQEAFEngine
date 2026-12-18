@@ -20,6 +20,7 @@
 #include "nova-clipboard.h"
 #include "nova-kb.h"
 #include "nova-ui.h"
+#include "nova-status.h"
 #include "qeaf_host.h"
 #include "font8x8.h"
 

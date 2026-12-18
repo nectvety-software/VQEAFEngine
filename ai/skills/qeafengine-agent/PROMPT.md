@@ -25,7 +25,7 @@ QEAPP project
 sdk/cli/qeaf.py + sdk/compiler/*   Python SDK: build, sign, validate, preview
         │
         ▼
-qeapp (.qeapp)             ZIP stored + HMAC-SHA256, tối đa 512 KiB / 32 entry
+qeapp (.qeapp)             ZIP stored + HMAC-SHA256, build phát triển không giới hạn dung lượng
         │
         ▼
 build/qeapp-simulator/qeaf-sim.exe   runtime host x86_64 (Máy ảo VQEAF)
@@ -63,9 +63,10 @@ nếu có thể đặt trong overlay.
   `Rect` 16, `TextMetrics` 12.
 - Chữ ký `.qeapp` là HMAC-SHA256 với khoá phát triển
   `VQEAF-QEAPP-DEV-KEY-2026`. Nó phát hiện sửa đổi, **không** xác thực nhà phát
-  hành. Không dùng mô hình này cho kho công khai. LinuxViolet **không xác thực**
-  HMAC/Ed25519: `qeaf-install` không kiểm chữ ký; `qeaf-run` trực tiếp `.vqea`
-  chỉ kiểm `SIGNATURE` là 64 hex và SHA-256 payload. SDK/IDE mới là cổng kiểm.
+  hành. Không dùng mô hình này cho kho công khai. LinuxViolet xác thực HMAC bắt
+  buộc và Ed25519 `PUBLISHER.SIG` (nếu có) khi cài bằng `qeaf-install` →
+  `qeaf-verify`; `qeaf-run` trực tiếp `.vqea` chỉ kiểm `SIGNATURE` 64 hex và
+  SHA-256 payload. SDK/IDE vẫn là cổng kiểm/quản lý trust.
 - Không được đổi thứ tự field của bảng API. Nếu cần mở rộng, tạo revision mới
   và giữ prefix cũ byte-identical.
 - **Font của app** là `manifest.font`, một id trong `fonts/font_catalog.json`:
@@ -88,8 +89,8 @@ nếu có thể đặt trong overlay.
 - Game 2D/3D chỉ là header tĩnh gọi API v6–v8. ABI v6 **không có đồng hồ,
   audio hay `request_frame()`**; game chạy theo `dt_ms`. ABI v7 thêm
   `now_ms`/`on_tick` và storage; ABI v8 thêm clipboard hệ thống, bàn phím OS
-  overlay và font scale. `qeaf-sim.exe` vẫn là v6; v7/v8 chạy bằng
-  `qeaf-run-host` hoặc thiết bị.
+  overlay và font scale. `qeaf-sim.exe` ABI v2–v9 (dựng từ
+  `sdk/simulator/win32`) nên v7/v8/v9 chạy được headless.
 
 ## 3. Quy trình làm việc
 

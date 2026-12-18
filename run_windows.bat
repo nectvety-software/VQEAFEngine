@@ -142,14 +142,25 @@ if errorlevel 1 goto :failed
 echo [TEST] test_game3d.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_game3d.py"
 if errorlevel 1 goto :failed
+echo [TEST] test_render_backend.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_render_backend.py"
+if errorlevel 1 goto :failed
 echo [TEST] test_sim_arena_bound.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_sim_arena_bound.py"
 if errorlevel 1 goto :failed
 echo [TEST] test_vqe_packages.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_vqe_packages.py"
 if errorlevel 1 goto :failed
+echo [TEST] test_volume.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_volume.py"
+if errorlevel 1 goto :failed
+echo [TEST] test_fonts.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_fonts.py"
+if errorlevel 1 goto :failed
 echo [TEST] examples/game3d-qeapp-native
 "%VENV_PY%" "%ROOT_DIR%examples\game3d-qeapp-native\tests\test_demo.py"
+echo [TEST] examples/fps-shooter-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\fps-shooter-qeapp-native\tests\test_project.py"
 if errorlevel 1 goto :failed
 echo [TEST] examples/gamepad-qeapp-native
 "%VENV_PY%" "%ROOT_DIR%examples\gamepad-qeapp-native\tests\test_project.py"
@@ -174,6 +185,18 @@ echo [TEST] examples/codeeditor-qeapp
 if errorlevel 1 goto :failed
 echo [TEST] examples/terminal-qeapp-native
 "%VENV_PY%" "%ROOT_DIR%examples\terminal-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/plyr-playlist-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\plyr-playlist-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/stryker-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\stryker-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/esp-sdr-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\esp-sdr-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/fonts-showcase-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\fonts-showcase-qeapp-native\tests\test_project.py"
 if errorlevel 1 goto :failed
 echo [TEST] template_qeapp_native
 "%VENV_PY%" "%ROOT_DIR%template_qeapp_native\tests\test_project.py"

@@ -32,7 +32,10 @@ MAGIC = b"QEAF-QEN1"
 MODULE_VERSION = 1
 ABI_VERSION = 2
 HEADER_SIZE = 64
-MAX_MODULE_SIZE = 8 * 1024 * 1024
+# QEN1 stores module_size in a uint32; there is no 8 MiB ceiling anymore.
+# The OS loader (LinuxViolet qen_loader.c) accepts the same full uint32 range;
+# memory availability is the practical limit.
+MAX_MODULE_SIZE = 0xFFFFFFFF
 MAX_SECTIONS = 16
 
 ARCH_ARM64 = 1

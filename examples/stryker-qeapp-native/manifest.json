@@ -1,0 +1,26 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 8,
+  "runtime": "native",
+  "id": "org.vqeaf.stryker",
+  "name": "StrykerApp",
+  "version": "1.0.0",
+  "description": "Mobile penetration-testing workbench (Nmap, Metasploit, Nuclei, Hydra, Wi-Fi audit, Exploit Hub, VNC/SSH remote) for Debian ARM64 QEAF devices, with touch UI, command generation and a deterministic job runner.",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "roboto",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive",
+    "storage.read"
+  ],
+  "dependencies": [],
+  "signature": null
+}

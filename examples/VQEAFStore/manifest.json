@@ -1,0 +1,26 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 9,
+  "runtime": "native",
+  "id": "org.vqeaf.store",
+  "name": "VQEAF Store",
+  "version": "1.0.0",
+  "description": "App store for QEAF OS; catalog synced from Airtable by the host tool and refreshable over ABI v9 sockets",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF Store",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "roboto",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive",
+    "net.internet"
+  ],
+  "dependencies": [],
+  "signature": null
+}

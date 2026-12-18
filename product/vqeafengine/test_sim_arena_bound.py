@@ -8,11 +8,12 @@ Background
 
 That number lived only in the prebuilt binary: the simulator's C sources are no
 longer in this repository, so the check could be neither read nor edited at its
-origin. Meanwhile the device-side package reader accepts 8 MiB
-(`QEAPP_NATIVE_MAX` in `homo/framework/qeapp_check.h`) and the device loader maps
-up to 8 MiB (`QEN_MAX_MODULE` in `tools/qeaf/src/qen_loader.c`). The simulator was
-therefore rejecting modules the phone runs -- a 4x mismatch that only ever cost
-development time.
+origin. Meanwhile the device side is not limited to 2 MiB: LinuxViolet's loader
+maps up to the 32-bit module size and the Homo/QEAFIVELS package reader has its
+own `QEAPP_NATIVE_MAX`. The simulator was therefore rejecting modules the phone
+runs -- a mismatch that only cost development time. It is now raised to 256 MiB
+so large native modules (the Google Fonts library and similar) fit comfortably
+on the 6 GB Redmi Note 7 Pro target.
 
 `sdk/tools/sim_arena_bound.py` raises the bound in the shipped binary. This file
 is what stops the limit creeping back, because a regression here is invisible:
@@ -43,7 +44,7 @@ SIM = REPO / "build" / "qeapp-simulator" / "qeaf-sim.exe"
 TOOL = REPO / "sdk" / "tools" / "sim_arena_bound.py"
 RELEASE = REPO / "product" / "vqeafengine" / "build_release.ps1"
 
-DEVICE_BOUND = 8 * 1024 * 1024
+DEVICE_BOUND = 256 * 1024 * 1024
 OLD_BOUND = 2 * 1024 * 1024
 
 sys.path.insert(0, str(TOOL.parent))
@@ -146,7 +147,8 @@ class ArenaBoundToolTests(unittest.TestCase):
         source.write_text(text, encoding="utf-8", newline="")
 
         built = subprocess.run(
-            [sys.executable, str(REPO / "sdk" / "cli" / "qeaf.py"), "build", str(project)],
+            [sys.executable, str(REPO / "sdk" / "cli" / "qeaf.py"), "build", str(project),
+             "--target", "x86_64"],
             capture_output=True, text=True, timeout=300)
         if built.returncode != 0:
             raise unittest.SkipTest("build failed (no toolchain?):\n"

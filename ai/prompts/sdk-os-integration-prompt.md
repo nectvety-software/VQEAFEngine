@@ -45,21 +45,27 @@ Tại 15/12/2026:
   timer + storage. **Không có WebView/HTML/JS/WebGL/WebAudio/network/ads/audio.**
 - `.qen` header 64 byte; `arch`: 1 = arm64, 2 = x86_64.
 - `qeaf-run` trên violet chọn bảng v6 cho module ABI 2–6 và bảng v7 cho module
-  ABI 7; `qeaf-sim.exe` host chỉ chạy x86_64 và **chỉ hỗ trợ ABI v6** vì source
-  C của nó không còn.
+  ABI 7; `qeaf-sim.exe` host chỉ chạy x86_64 và hỗ trợ **ABI v2–v9** (source ở
+  `sdk/simulator/win32`, dựng lại bằng zig, arena mô-đun 256 MiB).
 - `qeaf-install` cài payload `.qeapp`, chỉ chép thêm `fonts/` và `advanced/`
   từ `.vqea`; **không chép `assets/` ngoài payload**. ABI v7 giữ `data/` khi
   cài lại.
-- Thiết bị **không xác thực HMAC/Ed25519**; chỉ SDK/IDE kiểm.
+- Thiết bị xác thực HMAC-SHA256 bắt buộc và Ed25519 `PUBLISHER.SIG` (nếu có)
+  bằng `qeaf-verify` trước khi giải nén (`qeaf-install`), kiểm thêm
+  arch/ABI/manifest/module; SDK/IDE vẫn là cổng kiểm và quản lý trust.
 - Manifest `"orientation": "landscape"` là extension của OS: runtime cấp canvas
   1560×720; `qeaf-sim` vẫn portrait.
 - Touch stream của OS có down, move (`pressed=1`) và up; joystick cần move.
 - `qeaf-run` đọc `package.size`/`package.sha256` của `.vqea`, không lấy
   `"size"` đầu tiên.
 - Package `.qeapp` v2: một kiến trúc; `assets/icon.rgba` 64×64 BGRA = 16384 B;
-  trần SDK 32 entry/512 KiB; `.qen` module ≤ 8 MiB, export ≤ 256.
-- Giới hạn 32/512/icon là **hợp đồng SDK**, không phải `qeaf-install` đang
-  chặn; runtime chỉ chặn module/arch/hash/8 MiB.
+  **không giới hạn kích thước/số entry khi phát triển** (chỉ trần cứng zip
+  bomb 4 GiB; `VQEAF_QEAPP_MAX_BYTES`/`VQEAF_QEAPP_MAX_ENTRIES` chỉ để đặt ngân
+  sách nhỏ hơn khi cần); `.qen` module không còn trần 8 MiB (uint32 ≈4 GiB),
+  export ≤ 256.
+- Icon/entry/arch/module là **hợp đồng SDK và `qeaf-verify`**: installer từ
+  chối gói sai kiến trúc/chữ ký/manifest trước khi giải nén (`ERROR CODE`),
+  Files/Browser hiện màn hình lỗi.
 
 ### ABI v7 đã triển khai (15/12/2026)
 
@@ -69,8 +75,8 @@ Tại 15/12/2026:
 - Storage ghi dưới `<app-dir>/data/`; `storage.write.app` cho write/remove,
   `storage.read` cho list/read; path traversal bị chặn, write 1 MiB, temp+rename.
 - Helper: `framework/application_api/qeaf_time.h`, `qeaf_storage.h`.
-- `qeaf-sim.exe` v6 **không chạy v7**; `qeaf simulate` báo rõ. Test v7 dùng
-  `qeaf-run-host` hoặc thiết bị đã flash image mới.
+- `qeaf-sim.exe` ABI v9 chạy được module v7/v8/v9 headless (`qeaf simulate`
+  báo `sim_abi = 9`); v8 clipboard trong bộ nhớ, IME headless.
 - Không có audio/network/GPU/UI widget trong v7.
 
 Nếu code OS và prompt này khác nhau, **code OS thắng**; cập nhật prompt/docs
@@ -112,7 +118,7 @@ fc /b framework\application_api\qeaf_storage.h D:\os-system\LinuxViolet\tools\qe
 - So `qecompile.py`/`vqea.py` với `qeaf-install`/`qeaf-run`.
 - Grep các hằng số/giới hạn và thông báo:
   - `8 MiB`, `QEN_MAX_MODULE`, `QEN_MAX_EXPORTS`;
-  - `512 KiB`, `32 entry`, `MAX_ENTRIES`;
+  - `QEAPP_HARD_CEILING`, `VQEAF_QEAPP_MAX_BYTES`, `VQEAF_QEAPP_MAX_ENTRIES`;
   - `template_qeapp*`, `examples/*/manifest.json`;
   - `x86_64`, `native/arm64`, `orientation`, `assets/`, `fonts/`, `advanced/`;
   - `SIGNATURE`, `PUBLISHER.SIG`, `HMAC`.

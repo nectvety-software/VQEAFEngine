@@ -14,6 +14,7 @@
 #include "win_compat.h"
 #include "qeaf_api.h"
 #include "nova-ui.h"
+#include "nova-status.h"
 #include "nova-clipboard.h"
 #include "nova-kb.h"
 #include "font8x16.h"
@@ -244,6 +245,35 @@ int nv_batt_capacity(void) { return -1; }
 void nv_status_bar(const struct nv_status_info *si, uint32_t fg, uint32_t dim)
 {
     (void)si; (void)fg; (void)dim;
+}
+
+/* Shared status-bar visual helpers (same constants as LinuxViolet's
+ * nova-status.c so headers/consumers stay API-compatible on the host). */
+unsigned nv_batt_glyph_cp(int cap, int charging)
+{
+    static const uint32_t bars[7] = {
+        0xEBDCu, 0xEBD9u, 0xEBE0u, 0xEBDDu, 0xEBE2u, 0xEBD4u, 0xEBD2u
+    };
+    if(charging) return 0xE1A3u;
+    if(cap < 0) return 0xE1A6u;
+    if(cap >= 100) return 0xE1A4u;
+    int idx = cap / 15;
+    if(idx < 0) idx = 0;
+    if(idx > 6) idx = 6;
+    return bars[idx];
+}
+
+uint32_t nv_batt_color(int cap, int charging, uint32_t normal, int dark)
+{
+    if(charging) return dark ? 0x4C8DFFu : 0x2663D6u;
+    if(cap >= 0 && cap <= 15) return dark ? 0xFF6363u : 0xC83434u;
+    if(cap >= 100) return dark ? 0x53D692u : 0x168A58u;
+    return normal;
+}
+
+uint32_t nv_sb_accent(int dark)
+{
+    return dark ? 0x4C8DFFu : 0x2663D6u;
 }
 
 int nv_read_int(const char *path, int def)

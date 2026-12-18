@@ -1,7 +1,7 @@
 {
   "format": "vqeaf-ui-design",
   "version": 1,
-  "font": "roboto",
+  "font": "ubuntu",
   "active_screen": "Screen1",
   "screens": [
     {

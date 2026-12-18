@@ -15,6 +15,10 @@ device / with the non-headless runtime. See `docs/OS_SERVICES.md` and
 
 ## Run (Linux/WSL host)
 
+The project manifest targets the phone (arm64). This host procedure builds an
+x86_64 module explicitly for `qeaf-run-host`; the phone package is built with
+`qeaf.py build examples\abi8-os-services-qeapp-native --target arm64`.
+
 Use an isolated clipboard store so the host's real history is untouched:
 
 ```bash

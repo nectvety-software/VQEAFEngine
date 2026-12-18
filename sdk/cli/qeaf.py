@@ -25,12 +25,21 @@ REQUIRED_V2 = REQUIRED | {"runtime","abi_version"}
 ID_RE = re.compile(r"^[a-z0-9]+(?:[.-][a-z0-9]+)+$")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 KNOWN_FONTS = (
-    "roboto",
     "google-sans-flex",
+    "roboto",
     "ubuntu",
     "kanit",
     "prompt",
     "bitcount-single",
+    "montserrat",
+    "tiktok-sans",
+    "noto-sans-cuneiform",
+    "be-vietnam-pro",
+    "inter",
+    "open-sans",
+    "noto-sans",
+    "oswald",
+    "playfair-display",
 )
 
 ENTRY_RE = re.compile(r"^[A-Za-z0-9_./-]+\.qe$")

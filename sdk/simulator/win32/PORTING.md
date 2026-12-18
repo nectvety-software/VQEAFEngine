@@ -13,8 +13,11 @@ LinuxViolet cập nhật runtime, chép lại source rồi áp các khác biệt
 | `qen_loader.c` | `LinuxViolet\tools\qeaf\src\qen_loader.c` |
 
 `include/qeaf_host.h`, `include/qen_loader.h`, `include/font8x8.h`,
-`include/nova-*.h` cũng chép từ cùng cây đó. Header ABI
-(`qeaf_api.h`, `qeaf_native_abi.h`, `qeaf_net.h`...) lấy trực tiếp từ
+`include/nova-*.h` cũng chép từ cùng cây đó. `nova-status.h`/`nova-ui.h`/
+`nova-kb.h/.c`/`nova-clipboard.h`/`nova-gesture.h`/`nova-volume.h`/`nova-alert.h`/`nova-media-volume.h` là cùng thành phần với các
+gói `.vqe` `org.novalinux.*` trong `libs/novalinux-osui/vqe/` (nguồn chuẩn
+LinuxViolet `tools/ui-kit/`); khi cập nhật UI OS phải sync cả hai nơi. Header
+ABI (`qeaf_api.h`, `qeaf_native_abi.h`, `qeaf_net.h`...) lấy trực tiếp từ
 `VQEAFEngine\framework\application_api` lúc build, không chép bản cũ vào đây.
 
 ## Khác biệt so với bản gốc

@@ -1,0 +1,25 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 7,
+  "runtime": "native",
+  "id": "org.vqeaf.popup-notify",
+  "name": "Popup Notify",
+  "version": "1.0.0",
+  "description": "Material-style pop-up notification library demo: tonal cards, slide/countdown lifecycle, Roboto typography (Rust, ABI v7)",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "roboto",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive"
+  ],
+  "dependencies": [],
+  "signature": null
+}

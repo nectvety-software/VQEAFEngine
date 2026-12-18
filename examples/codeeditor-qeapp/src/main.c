@@ -18,7 +18,10 @@
  *     the system keyboard (host preview) the request fails and the app
  *     degrades without faking keys.
  *   - copy/cut/paste uses the shared OS clipboard history via qeaf_clip_*.
- *   - all text sizes scale from qeaf_font_scale_percent() read once at start.
+ *   - text is drawn with the app's embedded faces (qeaf_font.c: Roboto for
+ *     chrome, Roboto Mono for code) because the runtime only has its fixed
+ *     8x8 raster; base sizes follow qeaf_font_scale_percent() read once at
+ *     start.
  *
  * Input arrives two ways:
  *   - touch, which drives carets, selection handles, toolbar actions and the
@@ -37,6 +40,7 @@
 #include "qeaf_check.h"
 #include "qeaf_code_util.h"
 #include "qeaf_editor.h"
+#include "qeaf_font.h"
 #include "qeaf_keymap.h"
 #include "qeaf_store.h"
 #include "qeaf_theme.h"
@@ -109,7 +113,7 @@ typedef struct {
     int console;
     check_report_t report;
 
-    /* transient messages (ASCII only: the raster is the 8x8 face) */
+    /* transient messages (ASCII only: the embedded faces cover 32..126) */
     char error[32];
     char toast[40];
     uint64_t toast_until;
@@ -133,63 +137,88 @@ static void ctx_act(int action);
 static int ctx_hit(int x, int y);
 static void on_press(int x, int y);
 
-/* ---- font scale + text helpers ---------------------------------------- */
+/* ---- fonts + text helpers --------------------------------------------- */
 
-/* Map a Material cell count through the OS font scale. The runtime rounds
- * text down to whole 8 px cells, so we round the scaled cell count to the
- * nearest whole cell; 100% reproduces the old sizes exactly. */
-static uint32_t scale_px(uint32_t base)
+/* Material base size -> pixel size of an embedded face, following the OS
+ * font scale. At 100% every base maps to itself (16 -> 16 ... 28 -> 28);
+ * other scales snap to the nearest face we ship. */
+static int ui_px(uint32_t base)
 {
-    uint32_t cells = base / 8u;
-    uint32_t pct = g_app.font_pct > 0 ? (uint32_t)g_app.font_pct : 100u;
-    uint32_t out;
-    if(cells == 0u) cells = 1u;
-    out = (cells * pct + 50u) / 100u;
-    if(out == 0u) out = 1u;
-    return out * 8u;
+    return qf_ui_size((int)base, g_app.font_pct > 0 ? g_app.font_pct : 100);
 }
 
-static int text_w(const char *s, uint32_t base)
+static int code_size(void)
 {
-    uint32_t cell = scale_px(base);
-    int n = 0;
+    return qf_mono_size(QF_CODE_SIZE,
+                        g_app.font_pct > 0 ? g_app.font_pct : 100);
+}
+
+static int name_size(void)
+{
+    return qf_mono_size(QF_NAME_SIZE,
+                        g_app.font_pct > 0 ? g_app.font_pct : 100);
+}
+
+/* The name field is monospace, so one advance serves caret, selection and
+ * touch mapping alike. */
+static int name_adv(void)
+{
+    return qf_mono_adv(name_size());
+}
+
+static int text_w(const char *s, uint32_t base, uint32_t weight)
+{
     if(s == NULL) return 0;
-    while(s[n] != '\0') n++;
-    return n * (int)cell;
+    return qf_text_w(ui_px(base), weight == QEAF_TEXT_WEIGHT_BOLD, s);
 }
 
 static void ui_text(const qeaf_app_api_v6 *api, int x, int y, const char *s,
                     uint32_t base, uint32_t weight, uint16_t fg, uint16_t bg)
 {
-    qeaf_md_text(api, x, y, s, scale_px(base), weight, fg, bg);
+    qf_text(api, x, y, ui_px(base), weight == QEAF_TEXT_WEIGHT_BOLD, s,
+            fg, bg);
 }
 
 static void ui_text_centered(const qeaf_app_api_v6 *api, int x, int y, int w,
                              int h, const char *s, uint32_t base,
                              uint32_t weight, uint16_t fg, uint16_t bg)
 {
-    qeaf_md_text_centered(api, x, y, w, h, s, scale_px(base), weight, fg, bg);
+    qf_text_centered(api, x, y, w, h, ui_px(base),
+                     weight == QEAF_TEXT_WEIGHT_BOLD, s, fg, bg);
 }
 
-/* Draw `s` truncated to fit `max_w` canvas pixels at the scaled size. Keeps
- * large system font scales from spilling headers/hints into neighbouring
- * controls without shrinking the selected type scale. */
+/* Draw `s` cut to fit `max_w` canvas pixels at the scaled size. Keeps large
+ * system font scales from spilling headers/hints into neighbouring controls
+ * without shrinking the selected type scale. */
 static void ui_text_fit(const qeaf_app_api_v6 *api, int x, int y,
                         const char *s, uint32_t base, uint32_t weight,
                         uint16_t fg, uint16_t bg, int max_w)
 {
     char tmp[72];
-    uint32_t cell = scale_px(base);
-    int maxc, n = 0;
+    int size, bold, n = 0;
     if(s == NULL || max_w <= 0) return;
-    maxc = max_w / (int)cell;
-    if(maxc > (int)sizeof(tmp) - 1) maxc = (int)sizeof(tmp) - 1;
-    while(s[n] != '\0' && n < maxc) {
+    size = ui_px(base);
+    bold = weight == QEAF_TEXT_WEIGHT_BOLD;
+    while(s[n] != '\0' && n < (int)sizeof(tmp) - 1) {
         tmp[n] = s[n];
+        tmp[n + 1] = '\0';
+        if(qf_text_w(size, bold, tmp) > max_w) break;
         n++;
     }
     tmp[n] = '\0';
-    if(n > 0) ui_text(api, x, y, tmp, base, weight, fg, bg);
+    if(n > 0) qf_text(api, x, y, size, bold, tmp, fg, bg);
+}
+
+/* Fits the code grid to the embedded monospace face at the current OS font
+ * scale: cell width and line pitch come from the face, not from 8 px cells. */
+static void editor_layout(void)
+{
+    int size = code_size();
+    int cell = qf_mono_adv(size);
+    int line_h = qf_mono_line_h(size) + 2;
+    int gutter = (TH_GUTTER_W * size + QF_CODE_SIZE / 2) / QF_CODE_SIZE;
+    if(gutter < 40) gutter = 40;
+    ed_set_metrics(&g_app.ed, cell, line_h, gutter);
 }
 
 static uint64_t app_now_ms(void)
@@ -265,52 +294,26 @@ static int append_size(char *buf, int cap, int p, int bytes)
     return qeaf_append_str(buf, cap, p, " KB");
 }
 
-static int append_langs(char *buf, int cap, int p, unsigned int langs)
-{
-    int lang;
-    for(lang = 1; lang <= QEAF_LANG_RS; lang++) {
-        if(!(langs & (1u << (unsigned)lang))) continue;
-        if(p > 0) p = qeaf_append_str(buf, cap, p, " ");
-        p = qeaf_append_str(buf, cap, p, lang_tag(lang));
-    }
-    return p;
-}
-
 /* ---- chrome ----------------------------------------------------------- */
 
-static void draw_status_bar(const qeaf_app_api_v6 *api)
+/* One tonal chip per language in a project card. Six chips always fit left
+ * of the delete button, so they never need wrapping. */
+static void draw_lang_chips(const qeaf_app_api_v6 *api, int x, int y,
+                            unsigned int langs)
 {
-    uint16_t bg = TH_C_BG, fg = TH_C_FG;
-    uint32_t clock = scale_px(32);
-    uint32_t pct = scale_px(8);
-    int cy = (TH_STATUS_H - (int)clock) / 2;
-    int px = 624 - text_w("78%", 8);
-
-    (void)api->fill_rounded_rect(0, 0, TH_W, TH_STATUS_H, 0, bg);
-    if(cy < 0) cy = 0;
-    qeaf_md_text(api, 32, cy, "05:00", clock, QEAF_TEXT_WEIGHT_BOLD, fg, bg);
-
-    /* signal: four bars, right-aligned */
-    (void)api->fill_rounded_rect(484, 30, 5, 9, 1, fg);
-    (void)api->fill_rounded_rect(493, 23, 5, 16, 1, fg);
-    (void)api->fill_rounded_rect(502, 16, 5, 23, 1, fg);
-    (void)api->fill_rounded_rect(511, 10, 5, 29, 1, fg);
-
-    /* wi-fi wedge */
-    (void)api->fill_rounded_rect(531, 7, 43, 5, 0, fg);
-    (void)api->fill_rounded_rect(538, 16, 29, 5, 0, fg);
-    (void)api->fill_rounded_rect(544, 26, 17, 5, 0, fg);
-    (void)api->fill_rounded_rect(550, 35, 5, 5, 0, fg);
-
-    /* percentage right-aligned to x=624, centred in the band */
-    qeaf_md_text(api, px, (TH_STATUS_H - (int)pct) / 2, "78%", pct,
-                 QEAF_TEXT_WEIGHT_REGULAR, fg, bg);
-
-    /* battery frame, inset and nub */
-    (void)api->fill_rounded_rect(630, 10, 53, 28, 4, fg);
-    (void)api->fill_rounded_rect(632, 12, 49, 24, 2, bg);
-    (void)api->fill_rounded_rect(635, 15, 33, 18, 2, fg);
-    (void)api->fill_rounded_rect(684, 18, 4, 12, 1, fg);
+    int lang;
+    int h = qf_ui_line_h(ui_px(16), 1) + 17;
+    for(lang = 1; lang <= QEAF_LANG_RS; lang++) {
+        const char *tag;
+        int w;
+        if(!(langs & (1u << (unsigned)lang))) continue;
+        tag = lang_tag(lang);
+        w = text_w(tag, 16, QEAF_TEXT_WEIGHT_BOLD) + 28;
+        (void)api->fill_rounded_rect(x, y, w, h, h / 2, TH_C_SOFT);
+        ui_text_centered(api, x, y, w, h, tag, 16,
+                         QEAF_TEXT_WEIGHT_BOLD, TH_C_ACCENT_INK, TH_C_SOFT);
+        x += w + 10;
+    }
 }
 
 static void draw_back_icon(const qeaf_app_api_v6 *api, int bx, int by,
@@ -318,11 +321,11 @@ static void draw_back_icon(const qeaf_app_api_v6 *api, int bx, int by,
 {
     int cy = by + 28;
 
-    (void)api->fill_rounded_rect(bx, by, 56, 56, 16, bg);
-    (void)api->fill_rounded_rect(bx + 18, cy - 3, 22, 6, 2, fg);
+    (void)api->fill_rounded_rect(bx, by, 56, 56, 28, bg);
+    (void)api->fill_rounded_rect(bx + 18, cy - 3, 22, 6, 3, fg);
     (void)api->fill_rounded_rect(bx + 18, cy - 9, 14, 4, 2, fg);
     (void)api->fill_rounded_rect(bx + 14, cy - 6, 10, 4, 2, fg);
-    (void)api->fill_rounded_rect(bx + 10, cy - 3, 10, 6, 2, fg);
+    (void)api->fill_rounded_rect(bx + 10, cy - 3, 10, 6, 3, fg);
     (void)api->fill_rounded_rect(bx + 14, cy + 2, 10, 4, 2, fg);
     (void)api->fill_rounded_rect(bx + 18, cy + 5, 14, 4, 2, fg);
 }
@@ -332,9 +335,11 @@ static void draw_app_bar(const qeaf_app_api_v6 *api, const char *title,
 {
     (void)api->fill_rounded_rect(0, TH_APPBAR_Y, TH_W, TH_APPBAR_H, 0,
                                  TH_C_PANEL);
-    ui_text_fit(api, title_x, TH_APPBAR_Y + 14, title, 24,
+    (void)api->fill_rounded_rect(0, TH_APPBAR_Y + TH_APPBAR_H - 1, TH_W, 1, 0,
+                                 TH_C_BORDER);
+    ui_text_fit(api, title_x, TH_APPBAR_Y + 10, title, 24,
                 QEAF_TEXT_WEIGHT_BOLD, TH_C_FG, TH_C_PANEL, max_w);
-    ui_text_fit(api, title_x, TH_APPBAR_Y + 64, subtitle, 16,
+    ui_text_fit(api, title_x, TH_APPBAR_Y + 61, subtitle, 16,
                 QEAF_TEXT_WEIGHT_REGULAR, TH_C_DIM, TH_C_PANEL, max_w);
 }
 
@@ -372,33 +377,34 @@ static void draw_card(const qeaf_app_api_v6 *api, int index)
     const store_entry_t *e = &g_app.store.entries[index];
     int y = TH_CARD_Y(index);
     char meta[64];
-    char langs[48];
     int p = 0;
     int armed = (g_app.confirm_del == index);
-    uint16_t del_bg = armed ? TH_C_KEY_ACT : TH_C_KEY;
-    uint16_t del_fg = armed ? TH_C_KEYWORD : TH_C_DIM;
+    uint16_t del_bg = armed ? TH_C_ERROR : TH_C_ERROR_SOFT;
+    uint16_t del_fg = armed ? TH_C_ON_ACCENT : TH_C_ERROR;
 
-    (void)api->draw_elevation(TH_CARD_X, y, TH_CARD_W, TH_CARD_H, 20,
+    (void)api->draw_elevation(TH_CARD_X, y, TH_CARD_W, TH_CARD_H, 24,
                               QEAF_ELEVATION_LOW);
-    (void)api->fill_rounded_rect(TH_CARD_X, y, TH_CARD_W, TH_CARD_H, 20,
-                                 TH_C_PANEL);
+    /* 1 px outline drawn as a border-coloured rounded rect with the white
+     * surface inset by one: the API has fills, not strokes. */
+    (void)api->fill_rounded_rect(TH_CARD_X, y, TH_CARD_W, TH_CARD_H, 24,
+                                 TH_C_BORDER);
+    (void)api->fill_rounded_rect(TH_CARD_X + 1, y + 1, TH_CARD_W - 2,
+                                 TH_CARD_H - 2, 23, TH_C_PANEL);
 
-    ui_text(api, TH_CARD_X + 24, y + 20, e->name, 28,
-            QEAF_TEXT_WEIGHT_BOLD, TH_C_FG, TH_C_PANEL);
+    ui_text_fit(api, TH_CARD_X + 28, y + 20, e->name, 28,
+                QEAF_TEXT_WEIGHT_BOLD, TH_C_FG, TH_C_PANEL,
+                TH_CARD_W - 28 - TH_DELETE_W - 24 - 8);
 
     p = qeaf_append_int(meta, (int)sizeof(meta), p, e->files);
     p = qeaf_append_str(meta, (int)sizeof(meta), p, " files  -  ");
     (void)append_size(meta, (int)sizeof(meta), p, e->bytes);
-    ui_text(api, TH_CARD_X + 24, y + 72, meta, 16,
+    ui_text(api, TH_CARD_X + 28, y + 73, meta, 16,
             QEAF_TEXT_WEIGHT_REGULAR, TH_C_DIM, TH_C_PANEL);
 
-    langs[0] = '\0';
-    (void)append_langs(langs, (int)sizeof(langs), 0, e->langs);
-    ui_text(api, TH_CARD_X + 24, y + 112, langs, 16,
-            QEAF_TEXT_WEIGHT_BOLD, TH_C_ACCENT, TH_C_PANEL);
+    draw_lang_chips(api, TH_CARD_X + 28, y + 116, e->langs);
 
     (void)api->fill_rounded_rect(delete_x(), delete_y(index), TH_DELETE_W,
-                                 TH_DELETE_H, 16, del_bg);
+                                 TH_DELETE_H, 18, del_bg);
     ui_text_centered(api, delete_x(), delete_y(index), TH_DELETE_W,
                      TH_DELETE_H, armed ? "SURE?" : "DEL", 16,
                      QEAF_TEXT_WEIGHT_BOLD, del_fg, del_bg);
@@ -414,8 +420,6 @@ static void draw_list(const qeaf_app_api_v6 *api)
     char sub[64];
     int p = 0, i, by;
 
-    draw_status_bar(api);
-
     p = qeaf_append_int(sub, (int)sizeof(sub), p, g_app.store.count);
     p = qeaf_append_str(sub, (int)sizeof(sub), p,
                         g_app.store.disk ? " projects  -  saved to device"
@@ -424,28 +428,42 @@ static void draw_list(const qeaf_app_api_v6 *api)
 
     draw_pill(api, badge_x(), TH_APPBAR_Y + 34, BADGE_W, BADGE_H,
               store_mode(&g_app.store), 16,
-              g_app.store.disk ? TH_C_ACCENT : TH_C_WARN, TH_C_KEY_ACT);
+              g_app.store.disk ? TH_C_ACCENT_INK : TH_C_WARN,
+              g_app.store.disk ? TH_C_ACCENT_SOFT : TH_C_WARN_SOFT);
 
     for(i = 0; i < g_app.store.count; i++) draw_card(api, i);
 
     by = new_button_y();
-    (void)api->draw_elevation(TH_CARD_X, by, TH_CARD_W, TH_NEW_BTN_H, 24,
+    (void)api->draw_elevation(TH_CARD_X, by, TH_CARD_W, TH_NEW_BTN_H, 26,
                               QEAF_ELEVATION_MEDIUM);
-    draw_pill(api, TH_CARD_X, by, TH_CARD_W, TH_NEW_BTN_H, "NEW PROJECT", 20,
-              TH_C_BG, TH_C_ACCENT);
+    (void)api->fill_rounded_rect(TH_CARD_X, by, TH_CARD_W, TH_NEW_BTN_H, 26,
+                                 TH_C_ACCENT);
+    {
+        int size = ui_px(20);
+        int tw = text_w("NEW PROJECT", 20, QEAF_TEXT_WEIGHT_BOLD);
+        int lh = qf_ui_line_h(size, 1);
+        int gx = TH_CARD_X + (TH_CARD_W - (24 + 12 + tw)) / 2;
+        int ty = by + (TH_NEW_BTN_H - lh) / 2;
+        int cy = by + TH_NEW_BTN_H / 2;
+        (void)api->fill_rounded_rect(gx, cy - 3, 24, 6, 3, TH_C_ON_ACCENT);
+        (void)api->fill_rounded_rect(gx + 9, cy - 12, 6, 24, 3,
+                                     TH_C_ON_ACCENT);
+        qf_text(api, gx + 36, ty, size, 1, "NEW PROJECT", TH_C_ON_ACCENT,
+                TH_C_ACCENT);
+    }
 
-    ui_text(api, TH_CARD_X, by + TH_NEW_BTN_H + 20,
+    ui_text(api, TH_CARD_X, by + TH_NEW_BTN_H + 24,
             g_app.store.disk ? "each project is one .qep file under"
                              : "disk storage needs ABI v7/v8 permissions:",
             16, QEAF_TEXT_WEIGHT_REGULAR, TH_C_DIM, TH_C_BG);
-    ui_text(api, TH_CARD_X, by + TH_NEW_BTN_H + 44,
+    ui_text(api, TH_CARD_X, by + TH_NEW_BTN_H + 48,
             g_app.store.disk ? "apps/codeeditor/projects"
                              : "edits last until the app closes",
             16, QEAF_TEXT_WEIGHT_REGULAR, TH_C_FAINT, TH_C_BG);
 
     if(g_app.error[0] != '\0')
-        ui_text(api, TH_CARD_X, by + TH_NEW_BTN_H + 80, g_app.error, 16,
-                QEAF_TEXT_WEIGHT_BOLD, TH_C_KEYWORD, TH_C_BG);
+        ui_text(api, TH_CARD_X, by + TH_NEW_BTN_H + 84, g_app.error, 16,
+                QEAF_TEXT_WEIGHT_BOLD, TH_C_ERROR, TH_C_BG);
 }
 
 /* ---- screen: new project ---------------------------------------------- */
@@ -481,7 +499,7 @@ static int name_sel_range(int *lo, int *hi)
 }
 
 static void draw_name_part(const qeaf_app_api_v6 *api, int start, int end,
-                           int ty, uint32_t cell, uint16_t fg, uint16_t bg)
+                           int ty, int size, int adv, uint16_t fg, uint16_t bg)
 {
     char tmp[STORE_NAME_MAX];
     int n = 0, i;
@@ -491,35 +509,41 @@ static void draw_name_part(const qeaf_app_api_v6 *api, int start, int end,
         tmp[n++] = g_app.new_name[i];
     tmp[n] = '\0';
     if(n == 0) return;
-    ui_text(api, TH_FIELD_X + 24 + start * (int)cell, ty, tmp, 24,
-            QEAF_TEXT_WEIGHT_REGULAR, fg, bg);
+    qf_mono_text(api, TH_FIELD_X + 24 + start * adv, ty, size, tmp, fg, bg);
 }
 
 static void draw_name_field(const qeaf_app_api_v6 *api)
 {
-    uint32_t cell = scale_px(24);
-    int ty = TH_FIELD_Y + (TH_FIELD_H - (int)cell) / 2;
+    int size = name_size();
+    int adv = name_adv();
+    int lh = qf_mono_line_h(size);
+    int ty = TH_FIELD_Y + (TH_FIELD_H - lh) / 2;
     int len = qeaf_strlen(g_app.new_name);
     int lo, hi;
+    int focused = g_app.ime_open && g_app.ime_target == TARGET_NAME;
+    uint16_t edge = focused ? TH_C_ACCENT : TH_C_BORDER;
 
     (void)api->fill_rounded_rect(TH_FIELD_X, TH_FIELD_Y, TH_FIELD_W,
-                                 TH_FIELD_H, 16, TH_C_PANEL);
+                                 TH_FIELD_H, 20, edge);
+    (void)api->fill_rounded_rect(TH_FIELD_X + 2, TH_FIELD_Y + 2,
+                                 TH_FIELD_W - 4, TH_FIELD_H - 4, 18,
+                                 TH_C_PANEL);
     if(len == 0) {
-        ui_text(api, TH_FIELD_X + 24, ty, "untitled", 24,
-                QEAF_TEXT_WEIGHT_REGULAR, TH_C_FAINT, TH_C_PANEL);
+        qf_mono_text(api, TH_FIELD_X + 24, ty, size, "untitled",
+                     TH_C_FAINT, TH_C_PANEL);
         return;
     }
     if(name_sel_range(&lo, &hi)) {
-        draw_name_part(api, 0, lo, ty, cell, TH_C_FG, TH_C_PANEL);
-        draw_name_part(api, lo, hi, ty, cell, TH_C_FG, TH_C_SEL);
-        draw_name_part(api, hi, len, ty, cell, TH_C_FG, TH_C_PANEL);
+        draw_name_part(api, 0, lo, ty, size, adv, TH_C_FG, TH_C_PANEL);
+        draw_name_part(api, lo, hi, ty, size, adv, TH_C_ACCENT_INK, TH_C_SEL);
+        draw_name_part(api, hi, len, ty, size, adv, TH_C_FG, TH_C_PANEL);
     } else {
         int cur = g_app.name_cur;
-        draw_name_part(api, 0, len, ty, cell, TH_C_FG, TH_C_PANEL);
+        draw_name_part(api, 0, len, ty, size, adv, TH_C_FG, TH_C_PANEL);
         if(cur < 0) cur = 0;
         if(cur > len) cur = len;
-        (void)api->fill_rounded_rect(TH_FIELD_X + 24 + cur * (int)cell + 2,
-                                     ty, 2, (int)cell, 0, TH_C_CARET);
+        (void)api->fill_rounded_rect(TH_FIELD_X + 24 + cur * adv + 1,
+                                     ty + 5, 3, lh - 10, 1, TH_C_CARET);
     }
 }
 
@@ -527,37 +551,38 @@ static void draw_new(const qeaf_app_api_v6 *api)
 {
     int i;
 
-    draw_status_bar(api);
-    draw_back_icon(api, 16, TH_APPBAR_Y + 28, TH_C_FG, TH_C_KEY);
     draw_app_bar(api, "New project", "name it, pick a language", 88,
                  TH_W - 88 - 32);
+    draw_back_icon(api, 16, TH_APPBAR_Y + 28, TH_C_FG, TH_C_KEY);
 
     ui_text(api, TH_FIELD_X, TH_FIELD_Y - 36, "NAME", 16,
-            QEAF_TEXT_WEIGHT_BOLD, TH_C_FAINT, TH_C_BG);
+            QEAF_TEXT_WEIGHT_BOLD, TH_C_DIM, TH_C_BG);
     draw_name_field(api);
 
     ui_text(api, TH_FIELD_X, TH_CHIP_Y - 36, "LANGUAGE", 16,
-            QEAF_TEXT_WEIGHT_BOLD, TH_C_FAINT, TH_C_BG);
+            QEAF_TEXT_WEIGHT_BOLD, TH_C_DIM, TH_C_BG);
 
     for(i = 0; i < TH_CHIP_N; i++) {
         int sel = (k_chip_langs[i] == g_app.new_lang);
-        uint16_t bg = sel ? TH_C_ACCENT : TH_C_KEY;
-        uint16_t fg = sel ? TH_C_BG : TH_C_DIM;
+        uint16_t bg = sel ? TH_C_ACCENT : TH_C_SOFT;
+        uint16_t fg = sel ? TH_C_ON_ACCENT : TH_C_DIM;
         (void)api->fill_rounded_rect(chip_x(i), TH_CHIP_Y, TH_CHIP_W,
-                                     TH_CHIP_H, 16, bg);
+                                     TH_CHIP_H, 20, bg);
         ui_text_centered(api, chip_x(i), TH_CHIP_Y, TH_CHIP_W, TH_CHIP_H,
                          lang_tag(k_chip_langs[i]), 20,
                          QEAF_TEXT_WEIGHT_BOLD, fg, bg);
     }
 
+    (void)api->draw_elevation(TH_FIELD_X, TH_CREATE_Y, TH_FIELD_W,
+                              TH_CREATE_H, 26, QEAF_ELEVATION_MEDIUM);
     draw_pill(api, TH_FIELD_X, TH_CREATE_Y, TH_FIELD_W, TH_CREATE_H, "CREATE",
-              20, TH_C_BG, TH_C_ACCENT);
+              20, TH_C_ON_ACCENT, TH_C_ACCENT);
 
     if(g_app.error[0] != '\0')
-        ui_text(api, TH_FIELD_X, TH_CREATE_Y - 32, g_app.error, 16,
-                QEAF_TEXT_WEIGHT_BOLD, TH_C_KEYWORD, TH_C_BG);
+        ui_text(api, TH_FIELD_X, TH_CREATE_Y - 36, g_app.error, 16,
+                QEAF_TEXT_WEIGHT_BOLD, TH_C_ERROR, TH_C_BG);
 
-    ui_text_fit(api, TH_FIELD_X, TH_CREATE_Y + TH_CREATE_H + 24,
+    ui_text_fit(api, TH_FIELD_X, TH_CREATE_Y + TH_CREATE_H + 28,
                 "Tap NAME to type, Enter OK",
                 16, QEAF_TEXT_WEIGHT_REGULAR, TH_C_FAINT, TH_C_BG,
                 TH_W - 2 * TH_FIELD_X);
@@ -585,12 +610,12 @@ static void draw_tabs(const qeaf_app_api_v6 *api)
 
     for(i = 0; i < g_app.ed.count; i++) {
         int active = (i == g_app.ed.active);
-        uint16_t bg = active ? TH_C_KEY_ACT : TH_C_PANEL;
-        uint16_t fg = active ? TH_C_ACCENT : TH_C_DIM;
-        (void)api->fill_rounded_rect(tab_x(&g_app.ed, i), y, w, h, 12, bg);
+        uint16_t bg = active ? TH_C_ACCENT_SOFT : TH_C_SOFT;
+        uint16_t fg = active ? TH_C_ACCENT_INK : TH_C_DIM;
+        (void)api->fill_rounded_rect(tab_x(&g_app.ed, i), y, w, h, 16, bg);
         if(active)
-            (void)api->fill_rounded_rect(tab_x(&g_app.ed, i), y + h - 4, w, 4,
-                                         2, TH_C_ACCENT);
+            (void)api->fill_rounded_rect(tab_x(&g_app.ed, i) + 16, y + h - 4,
+                                         w - 32, 4, 2, TH_C_ACCENT);
         ui_text_centered(api, tab_x(&g_app.ed, i), y, w, h,
                          g_app.ed.files[i].ext, 16, QEAF_TEXT_WEIGHT_BOLD,
                          fg, bg);
@@ -634,8 +659,8 @@ static void draw_runs(const qeaf_app_api_v6 *api, const char *text,
         }
         run[n] = '\0';
         if(n == 0) break;
-        ui_text(api, ed->text_x + (i - skip) * cell, y, run, 16,
-                QEAF_TEXT_WEIGHT_REGULAR, role_colour(role), cbg);
+        qf_mono_text(api, ed->text_x + (i - skip) * cell, y, code_size(), run,
+                     role_colour(role), cbg);
         i = j;
     }
 }
@@ -650,13 +675,15 @@ static void draw_editor_text(const qeaf_app_api_v6 *api)
     int lines = ed_line_count(ed);
     int sel_lo = -1, sel_hi = -1;
     int has_sel = editor_sel_range(&sel_lo, &sel_hi);
-    int cell = (int)scale_px(16);
-    int text_off = (ed->line_h - cell) / 2;
+    int text_off = (ed->line_h - qf_mono_line_h(code_size())) / 2;
+    int gnum_off = (ed->line_h - qf_ui_line_h(ui_px(16), 0)) / 2;
     int i;
 
-    (void)api->fill_rounded_rect(0, TH_EDIT_Y, TH_W, TH_EDIT_H, 0, TH_C_BG);
+    (void)api->fill_rounded_rect(0, TH_EDIT_Y, TH_W, TH_EDIT_H, 0, TH_C_PANEL);
     (void)api->fill_rounded_rect(0, TH_EDIT_Y, ed->gutter_w, TH_EDIT_H, 0,
                                  TH_C_GUTTER);
+    (void)api->fill_rounded_rect(ed->gutter_w - 1, TH_EDIT_Y, 1, TH_EDIT_H, 0,
+                                 TH_C_BORDER);
 
     for(i = 0; i < ed->rows; i++) {
         int line = ed->scroll_line + i;
@@ -668,14 +695,14 @@ static void draw_editor_text(const qeaf_app_api_v6 *api)
         if(line >= lines) break;
         start = ed_line_start(text, line);
         len = ed_line_length(text, start);
-        line_bg = (line == cur_line) ? TH_C_LINEHL : TH_C_BG;
+        line_bg = (line == cur_line) ? TH_C_LINEHL : TH_C_PANEL;
 
         if(line == cur_line)
             (void)api->fill_rounded_rect(0, y, TH_W, ed->line_h, 0, line_bg);
 
         (void)qeaf_int_str(line + 1, num);
-        ui_text(api, ed->gutter_w - 10 - text_w(num, 16), y + text_off, num, 16,
-                QEAF_TEXT_WEIGHT_REGULAR,
+        ui_text(api, ed->gutter_w - 10 - text_w(num, 16, 0), y + gnum_off,
+                num, 16, QEAF_TEXT_WEIGHT_REGULAR,
                 (line == cur_line) ? TH_C_DIM : TH_C_FAINT,
                 (line == cur_line) ? line_bg : TH_C_GUTTER);
 
@@ -686,10 +713,18 @@ static void draw_editor_text(const qeaf_app_api_v6 *api)
             int cx = ed->text_x + (cur_col - ed->scroll_col) * ed->cell_w;
             if(cur_col >= ed->scroll_col &&
                cur_col <= ed->scroll_col + ed->cols)
-                (void)api->fill_rounded_rect(cx, y + 3, 2, ed->line_h - 6, 0,
+                (void)api->fill_rounded_rect(cx, y + 3, 3, ed->line_h - 6, 1,
                                              TH_C_CARET);
         }
     }
+}
+
+static int ui_step_down(int size)
+{
+    if(size > 24) return 24;
+    if(size > 20) return 20;
+    if(size > 16) return 16;
+    return 12;
 }
 
 static void draw_toolbar(const qeaf_app_api_v6 *api)
@@ -699,23 +734,24 @@ static void draw_toolbar(const qeaf_app_api_v6 *api)
     for(i = 0; i < g_app.bar_count; i++) {
         int run_key = (g_app.bar[i].kind == TB_RUN);
         uint16_t bg = run_key ? TH_C_ACCENT : TH_C_KEY;
-        uint16_t fg = run_key ? TH_C_BG : TH_C_FG;
-        uint32_t lsz = scale_px(16);
+        uint16_t fg = run_key ? TH_C_ON_ACCENT : TH_C_FG;
+        int size = ui_px(16);
         int w = g_app.bar[i].w;
-        while(lsz > 8 && qeaf_strlen(g_app.bar[i].label) * (int)lsz > w - 6)
-            lsz -= 8;
+        while(size > 12 &&
+              qf_text_w(size, 1, g_app.bar[i].label) > w - 8)
+            size = ui_step_down(size);
         (void)api->fill_rounded_rect(g_app.bar[i].x, g_app.bar[i].y,
-                                     w, g_app.bar[i].h, 12, bg);
-        qeaf_md_text_centered(api, g_app.bar[i].x, g_app.bar[i].y,
-                              w, g_app.bar[i].h, g_app.bar[i].label, lsz,
-                              QEAF_TEXT_WEIGHT_BOLD, fg, bg);
+                                     w, g_app.bar[i].h, 14, bg);
+        qf_text_centered(api, g_app.bar[i].x, g_app.bar[i].y,
+                         w, g_app.bar[i].h, size, 1, g_app.bar[i].label,
+                         fg, bg);
     }
 }
 
 static void draw_handle(const qeaf_app_api_v6 *api, int x, int y)
 {
     (void)api->fill_rounded_rect(x - 10, y - 10, 20, 20, 10, TH_C_ACCENT);
-    (void)api->fill_rounded_rect(x - 4, y - 4, 8, 8, 4, TH_C_BG);
+    (void)api->fill_rounded_rect(x - 4, y - 4, 8, 8, 4, TH_C_ON_ACCENT);
 }
 
 static int handle_pos(int which, int *hx, int *hy)
@@ -730,9 +766,9 @@ static int handle_pos(int which, int *hx, int *hy)
         return 1;
     }
     if(g_app.sel_field == SEL_NAME && name_sel_range(&lo, &hi)) {
-        uint32_t cell = scale_px(24);
+        int adv = name_adv();
         int pos = (which == DRAG_LO) ? lo : hi;
-        *hx = TH_FIELD_X + 24 + pos * (int)cell;
+        *hx = TH_FIELD_X + 24 + pos * adv;
         *hy = TH_FIELD_Y + TH_FIELD_H;
         return 1;
     }
@@ -785,36 +821,48 @@ static void draw_context(const qeaf_app_api_v6 *api)
 
     if(!g_app.ctx_show || g_app.sel_field == SEL_NONE) return;
     ctx_rect(&rx, &ry, &rw, &rh);
-    (void)api->draw_elevation(rx, ry, rw, rh, 16, QEAF_ELEVATION_MEDIUM);
-    (void)api->fill_rounded_rect(rx, ry, rw, rh, 16, TH_C_KEY_ACT);
+    (void)api->draw_elevation(rx, ry, rw, rh, 18, QEAF_ELEVATION_MEDIUM);
+    (void)api->fill_rounded_rect(rx, ry, rw, rh, 18, TH_C_BORDER);
+    (void)api->fill_rounded_rect(rx + 1, ry + 1, rw - 2, rh - 2, 17,
+                                 TH_C_PANEL);
     for(i = 0; i < CTX_BUTTONS; i++) {
         int bx = rx + i * (CTX_BTN_W + CTX_BTN_GAP);
         int bw = CTX_BTN_W;
         if(i == CTX_BUTTONS - 1) bw = rx + rw - bx;
-        (void)api->fill_rounded_rect(bx + 3, ry + 3, bw - 6, rh - 6, 12,
-                                     TH_C_KEY);
+        (void)api->fill_rounded_rect(bx + 4, ry + 4, bw - 8, rh - 8, 12,
+                                     TH_C_SOFT);
         ui_text_centered(api, bx, ry, bw, rh, labels[i], 16,
-                         QEAF_TEXT_WEIGHT_BOLD, TH_C_FG, TH_C_KEY);
+                         QEAF_TEXT_WEIGHT_BOLD, TH_C_FG, TH_C_SOFT);
     }
 }
 
 static void draw_console(const qeaf_app_api_v6 *api)
 {
-    int i, y, row_h = (int)scale_px(16) + 4;
+    int i, y, row_h = qf_ui_line_h(ui_px(16), 0) + 5;
     int bottom = TH_CON_Y + TH_CON_H - 40;
+    int cw = text_w("CLOSE", 16, QEAF_TEXT_WEIGHT_BOLD) + 32;
+    int cx = TH_W - 48 - cw;
+    int ch = qf_ui_line_h(ui_px(16), 1) + 17;
 
-    (void)api->draw_elevation(16, TH_CON_Y, TH_W - 32, TH_CON_H, 24,
+    (void)api->draw_elevation(16, TH_CON_Y, TH_W - 32, TH_CON_H, 28,
                               QEAF_ELEVATION_HIGH);
-    (void)api->fill_rounded_rect(16, TH_CON_Y, TH_W - 32, TH_CON_H, 24,
+    (void)api->fill_rounded_rect(16, TH_CON_Y, TH_W - 32, TH_CON_H, 28,
                                  TH_C_PANEL);
 
-    ui_text(api, 48, TH_CON_Y + 24, "RUN", 24, QEAF_TEXT_WEIGHT_BOLD,
-            TH_C_ACCENT, TH_C_PANEL);
-    ui_text(api, 48 + text_w("RUN", 24) + 16, TH_CON_Y + 32,
-            ed_name(&g_app.ed), 16, QEAF_TEXT_WEIGHT_REGULAR, TH_C_DIM,
-            TH_C_PANEL);
-    ui_text(api, TH_W - 48 - text_w("CLOSE", 16), TH_CON_Y + 32, "CLOSE", 16,
-            QEAF_TEXT_WEIGHT_BOLD, TH_C_ACCENT, TH_C_PANEL);
+    (void)api->fill_rounded_rect(48, TH_CON_Y + 30, 12, 12, 6, TH_C_ACCENT);
+    ui_text(api, 70, TH_CON_Y + 21, "RUN", 24, QEAF_TEXT_WEIGHT_BOLD,
+            TH_C_ACCENT_INK, TH_C_PANEL);
+    ui_text(api, 70 + text_w("RUN", 24, QEAF_TEXT_WEIGHT_BOLD) + 16,
+            TH_CON_Y + 28, ed_name(&g_app.ed), 16, QEAF_TEXT_WEIGHT_REGULAR,
+            TH_C_DIM, TH_C_PANEL);
+
+    (void)api->fill_rounded_rect(cx, TH_CON_Y + 18, cw, ch, 16,
+                                 TH_C_ACCENT_SOFT);
+    ui_text_centered(api, cx, TH_CON_Y + 18, cw, ch, "CLOSE", 16,
+                     QEAF_TEXT_WEIGHT_BOLD, TH_C_ACCENT_INK, TH_C_ACCENT_SOFT);
+
+    (void)api->fill_rounded_rect(48, TH_CON_Y + 84, TH_W - 96, 1, 0,
+                                 TH_C_BORDER);
 
     y = TH_CON_TEXT_Y;
     for(i = 0; i < g_app.report.count; i++) {
@@ -824,8 +872,8 @@ static void draw_console(const qeaf_app_api_v6 *api)
         else if(strncmp(row, "DEMO", 4) == 0) col = TH_C_WARN;
         else if(strncmp(row, "brackets: balanced", 18) == 0) col = TH_C_DIM;
         else if(strncmp(row, "strings: closed", 15) == 0) col = TH_C_DIM;
-        else if(strncmp(row, "brackets:", 9) == 0) col = TH_C_KEYWORD;
-        else if(strncmp(row, "strings:", 8) == 0) col = TH_C_KEYWORD;
+        else if(strncmp(row, "brackets:", 9) == 0) col = TH_C_ERROR;
+        else if(strncmp(row, "strings:", 8) == 0) col = TH_C_ERROR;
         else if(strncmp(row, "demo output skipped", 19) == 0) col = TH_C_FAINT;
         if(y + row_h > bottom) break;
         ui_text(api, 48, y, row, 16, QEAF_TEXT_WEIGHT_REGULAR, col,
@@ -840,24 +888,23 @@ static void draw_console(const qeaf_app_api_v6 *api)
 
 static void draw_toast(const qeaf_app_api_v6 *api)
 {
-    uint32_t cell = scale_px(16);
-    int tw, x, y;
+    int tw, x, y, th;
     if(g_app.toast[0] == '\0') return;
-    tw = text_w(g_app.toast, 16) + 32;
+    tw = text_w(g_app.toast, 16, QEAF_TEXT_WEIGHT_BOLD) + 40;
+    th = qf_ui_line_h(ui_px(16), 1) + 21;
     x = (TH_W - tw) / 2;
-    if(g_app.screen == SC_LIST) y = TH_H - 110;
-    else y = TH_KEYBAR_Y - 64;
-    (void)api->fill_rounded_rect(x, y, tw, (int)cell + 20, 12, TH_C_KEY_ACT);
-    ui_text(api, x + 16, y + 10, g_app.toast, 16, QEAF_TEXT_WEIGHT_BOLD,
-            TH_C_FG, TH_C_KEY_ACT);
+    if(g_app.screen == SC_LIST) y = TH_H - 120;
+    else y = TH_KEYBAR_Y - 72;
+    (void)api->draw_elevation(x, y, tw, th, 14, QEAF_ELEVATION_LOW);
+    (void)api->fill_rounded_rect(x, y, tw, th, 14, TH_C_SNACK);
+    ui_text_centered(api, x, y, tw, th, g_app.toast, 16,
+                     QEAF_TEXT_WEIGHT_BOLD, TH_C_ON_ACCENT, TH_C_SNACK);
 }
 
 static void draw_edit(const qeaf_app_api_v6 *api)
 {
     char sub[64];
     int p = 0;
-
-    draw_status_bar(api);
 
     p = qeaf_append_str(sub, (int)sizeof(sub), p, ed_name(&g_app.ed));
     p = qeaf_append_str(sub, (int)sizeof(sub), p, "  -  Ln ");
@@ -867,22 +914,29 @@ static void draw_edit(const qeaf_app_api_v6 *api)
 
     (void)api->fill_rounded_rect(0, TH_APPBAR_Y, TH_W, TH_APPBAR_H, 0,
                                  TH_C_PANEL);
+    (void)api->fill_rounded_rect(0, TH_APPBAR_Y + TH_APPBAR_H - 1, TH_W, 1, 0,
+                                 TH_C_BORDER);
     draw_back_icon(api, 16, TH_APPBAR_Y + 28, TH_C_FG, TH_C_KEY);
 
-    ui_text(api, 88, TH_APPBAR_Y + 14, "Code Editor", 24,
+    ui_text(api, 88, TH_APPBAR_Y + 10, "Code Editor", 24,
             QEAF_TEXT_WEIGHT_BOLD, TH_C_FG, TH_C_PANEL);
-    ui_text_fit(api, 88, TH_APPBAR_Y + 64, sub, 16, QEAF_TEXT_WEIGHT_REGULAR,
+    ui_text_fit(api, 88, TH_APPBAR_Y + 61, sub, 16, QEAF_TEXT_WEIGHT_REGULAR,
                 TH_C_DIM, TH_C_PANEL, TH_W - 32 - 150 - 8 - 88);
 
     draw_pill(api, TH_W - 32 - 150, TH_APPBAR_Y + 30, 150, 52,
-              lang_name(ed_lang(&g_app.ed)), 16, TH_C_ACCENT, TH_C_KEY_ACT);
+              lang_name(ed_lang(&g_app.ed)), 16, TH_C_ACCENT_INK,
+              TH_C_ACCENT_SOFT);
 
+    (void)api->fill_rounded_rect(0, TH_TABS_Y, TH_W, TH_TABS_H, 0, TH_C_PANEL);
     draw_tabs(api);
     draw_editor_text(api);
 
-    (void)api->fill_rounded_rect(0, TH_KEYBAR_Y, TH_W, TH_KEYBAR_H, 0, TH_C_BG);
+    (void)api->fill_rounded_rect(0, TH_KEYBAR_Y, TH_W, TH_KEYBAR_H, 0,
+                                 TH_C_PANEL);
+    (void)api->fill_rounded_rect(0, TH_KEYBAR_Y, TH_W, 1, 0, TH_C_BORDER);
     draw_toolbar(api);
-    ui_text_fit(api, TH_FIELD_X, TH_KEYBAR_Y + TH_KEYBAR_H + 20,
+    (void)api->fill_rounded_rect(0, TH_KB_Y, TH_W, TH_H - TH_KB_Y, 0, TH_C_BG);
+    ui_text_fit(api, TH_FIELD_X, TH_KB_Y + 18,
                 "Tap code for OS keyboard",
                 16, QEAF_TEXT_WEIGHT_REGULAR, TH_C_FAINT, TH_C_BG,
                 TH_W - 2 * TH_FIELD_X);
@@ -1225,7 +1279,7 @@ static void create_project(void)
     }
 
     ed_single(&g_app.ed, g_app.new_lang);
-    ed_set_layout(&g_app.ed, (int)scale_px(16), (int)scale_px(16) * 4);
+    editor_layout();
     if(store_save(&g_app.store, name, &g_app.ed) != 0) {
         qeaf_copy_trunc(g_app.error,
                         g_app.store.disk ? "could not write" : "RAM slots full",
@@ -1298,8 +1352,8 @@ static void name_backspace(void)
 
 static void name_tap(int x)
 {
-    uint32_t cell = scale_px(24);
-    int col = (x - (TH_FIELD_X + 24)) / (int)cell;
+    int adv = name_adv();
+    int col = (x - (TH_FIELD_X + 24)) / adv;
     int len = qeaf_strlen(g_app.new_name);
     if(col < 0) col = 0;
     if(col > len) col = len;
@@ -1337,9 +1391,9 @@ static void editor_drag_to(int which, int x, int y)
 
 static void name_drag_to(int which, int x)
 {
-    uint32_t cell = scale_px(24);
+    int adv = name_adv();
     int len = qeaf_strlen(g_app.new_name);
-    int col = (x - (TH_FIELD_X + 24)) / (int)cell;
+    int col = (x - (TH_FIELD_X + 24)) / adv;
     int lo, hi;
 
     if(col < 0) col = 0;
@@ -1626,9 +1680,9 @@ static void on_touch(const qeaf_input_event_t *event)
                 return;
             }
             if(g_app.long_fired && g_app.sel_field == SEL_NAME) {
-                uint32_t cell = scale_px(24);
+                int adv = name_adv();
                 int len = qeaf_strlen(g_app.new_name);
-                int col = (x - (TH_FIELD_X + 24)) / (int)cell;
+                int col = (x - (TH_FIELD_X + 24)) / adv;
                 if(col < 0) col = 0;
                 if(col > len) col = len;
                 g_app.name_sel_b = col;
@@ -1764,7 +1818,7 @@ static void seed_if_empty(void)
 {
     if(g_app.store.count > 0) return;
     ed_init(&g_app.ed);
-    ed_set_layout(&g_app.ed, (int)scale_px(16), (int)scale_px(16) * 4);
+    editor_layout();
     (void)store_save(&g_app.store, "demo", &g_app.ed);
 }
 
@@ -1785,7 +1839,7 @@ void *create(const qeaf_app_api_v6 *api)
     g_app.font_pct = qeaf_font_scale_percent(api);
 
     ed_init(&g_app.ed);
-    ed_set_layout(&g_app.ed, (int)scale_px(16), (int)scale_px(16) * 4);
+    editor_layout();
     g_app.bar_count = tb_layout(g_app.bar, TB_BAR_KEYS);
     (void)store_init(&g_app.store, api);
     seed_if_empty();

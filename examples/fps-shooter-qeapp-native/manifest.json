@@ -1,0 +1,27 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 8,
+  "runtime": "native",
+  "id": "org.vqeaf.fps-shooter",
+  "name": "FPS Shooter",
+  "version": "1.0.0",
+  "description": "Landscape first-person arena shooter: virtual joystick, FIRE/RELOAD/GRENADE/CROUCH buttons, 640x360 RGB565 + u16 depth renderer upscaled to 1560x720, textured walls, enemy AI and sector streaming from assets/map.bin (ABI v8, qeaf_render.h + backend_soft)",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "orientation": "landscape",
+  "font": "ubuntu",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive",
+    "storage.read"
+  ],
+  "dependencies": [],
+  "signature": null
+}

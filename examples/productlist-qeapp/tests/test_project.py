@@ -181,7 +181,8 @@ class BuiltPackageTests(unittest.TestCase):
             self.skipTest("run the build first")
         import zipfile
         with zipfile.ZipFile(PACKAGE) as archive:
-            module = archive.read("native/x86_64/app.qen")
+            manifest = json.loads(archive.read("manifest.json"))
+            module = archive.read(manifest["entry"])
         self.assertGreater(len(module), 1024)
         for name in (b"create", b"start", b"stop", b"destroy"):
             self.assertIn(name, module)

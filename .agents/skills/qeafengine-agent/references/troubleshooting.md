@@ -45,8 +45,8 @@ nhắc tới chúng, bỏ qua.
 | `unsafe package path` | entry tuyệt đối, `..` hoặc backslash |
 | `symbolic links are not allowed` | ZIP chứa symlink |
 | icon sai | `assets/icon.rgba` phải đúng 64×64 BGRA = 16384 byte |
-| `PACKAGE_TOO_LARGE` | gói > 512 KiB; bỏ asset thừa |
-| `TOO_MANY_ENTRIES` | gói > 32 entry; gộp/bỏ file rác |
+| `PACKAGE_TOO_LARGE` | chỉ khi `VQEAF_QEAPP_MAX_BYTES` được đặt nhỏ hơn gói, hoặc vượt trần cứng 4 GiB |
+| `TOO_MANY_ENTRIES` | chỉ khi `VQEAF_QEAPP_MAX_ENTRIES` được đặt nhỏ hơn số entry, hoặc vượt trần cứng 4 GiB |
 
 Manifest v2 yêu cầu đúng **một** kiến trúc. Muốn đổi arch, dùng
 `qeaf.py build --target arm64|x86_64`; manifest trên đĩa không bị sửa, manifest

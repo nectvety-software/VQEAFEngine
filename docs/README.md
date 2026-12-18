@@ -27,10 +27,57 @@ giao diện/installer là tương tự.
   trong `packaging/package.json`, `qeaf create --vqgraphies` và ví dụ
   `examples/vqeabi-demo-qeapp-native`.
 - [Định dạng thư viện `.vqe`](VQE.md) — chuẩn gói thư viện của QEAF (VQE format
-  1, theo VQGraphies): 5 lớp `org.vqgraphies.*` dựng từ `libs/vqgraphies`, 8
+  1, theo VQGraphies): 5 lớp `org.vqgraphies.*` dựng từ `libs/vqgraphies`, 20
   thư viện header `org.vqeafengine.*` từ `framework/application_api`, bundle
   `org.vqeafengine`; lệnh `qeaf vqe pack/list/verify/extract/resolve`, kiểm
   chứng consumer và cách tiêu thụ.
+- [Thư viện hiệu ứng button](BUTTON_EFFECTS.md) — `qeaf_button_effects.h`
+  (C, header-only) + `effects.rs` (Rust), đóng gói `.vqe`
+  `org.vqeafengine.button-effects`: state layer, ripple giọt nước, splash và
+  hook font cho VQGraphies/Montserrat.
+- [Thư viện box-shadow](BOX_SHADOW.md) — `qeaf_box_shadow.h` (C, header-only) +
+  `box_shadow.rs` (Rust), đóng gói `.vqe` `org.vqeafengine.box-shadow`: 96
+  preset CSS từ getcssscan, blend RGB565 và helper vẽ bóng ngoài/inset.
+- [Thư viện thông báo dạng pop-up](POPUP_NOTIFY.md) — `qeaf_popup_notify.h` (C,
+  header-only) + `popup_notify.rs` (Rust), đóng gói `.vqe`
+  `org.vqeafengine.popup-notify`: thẻ tonal 4 loại, trượt vào / giữ / trượt ra,
+  thanh đếm ngược, chạm để đóng, chữ qua hook font Google Fonts; ví dụ
+  `examples/popup-notify-qeapp-rust/`.
+- [Dynamic Components](DYNAMIC_COMPONENTS.md)  — port DynamicComponents-AI2 sang mô hình widget
+  `no_std`: registry ID, property/metadata, thứ tự, schema JSON; header C +
+  nguồn Rust trong gói `.vqe` `org.vqeafengine.dynamic-components`.
+- [Flubber animations](FLUBBER.md) — `qeaf_flubber.h` (C) + `flubber.rs`
+  (Rust), đóng gói `.vqe` `org.vqeafengine.flubber`: 41 preset animation,
+  31 curve (bezier/spring/linear), body builder và animator có event.
+- [Plyr media player](PLYR.md) — `qeaf_plyr.h` (C) + `plyr.rs` (Rust), đóng gói
+  `.vqe` `org.vqeafengine.plyr`: port Plyrio (media type, controls, subtitle,
+  quality, transport, event queue).
+- [Floating View](FLOATING_VIEW.md) — `qeaf_floating_view.h` (C) +
+  `floating_view.rs` (Rust), đóng gói `.vqe` `org.vqeafengine.floating-view`:
+  port FloatingViewAIX (kéo 5 px, click, position, focus, overlap 9 gravity).
+- [Radio styles](RADIO.md) — `qeaf_radio.h` (C, header-only) + `radio.rs`
+  (Rust), đóng gói `.vqe` `org.vqeafengine.radio`: 33 mẫu radio CSS từ
+  getcssscan, renderer vtable và blend RGB565.
+- [Volume HUD](VOLUME.md) — `qeaf_volume.h` (C11, header-only) + `volume.rs`
+  (Rust `no_std`), đóng gói `.vqe` `org.vqeafengine.volume`: port hệ âm lượng
+  LinuxViolet (`nv_volume_*` + `volume-set`) — 3 luồng media/call/alarm, phím
+  114/115 lặp 400/80 ms, mute/DND, HUD thu gọn/mở rộng, hook host và renderer.
+- [Thư viện font Google Fonts](FONTS_LIBRARY.md) — `qeaf_fonts.h` (C11,
+  header-only) + `fonts.rs` (Rust `no_std`), đóng gói `.vqe`
+  `org.vqeafengine.fonts`: 15 family Google Fonts × 3 weight (mặc định
+  Ubuntu, fallback Roboto), thang kích thước đồng bộ theo cap height,
+  rasterizer outline/Bitcount qua `blit_pixels`, phủ Cuneiform; ngoại lệ
+  nhúng dữ liệu font có chủ ý.
+- [Thư viện HTTP client](HTTP.md) — `qeaf_http.h` (HTTP/1.1) + `qeaf_http2.h`
+  (HTTP/2 h2c, HPACK/Huffman, flow control) và bản Rust, đóng gói `.vqe`
+  `org.vqeafengine.http`; transport vtable để chạy QEAF ABI v9 hoặc host.
+- [Thư viện Rust và đóng gói `.vqe`](RUST_LIBRARIES.md) — quy ước cho mọi thư
+  viện mới/cập nhật: viết bằng Rust tại `libs/<tên>/rust/`, tự đóng gói lại
+  thành `.vqe` theo cơ chế VQGraphies qua `sdk/tools/vqe.py pack`, cấu trúc gói,
+  đăng ký `spec`, quy tắc Rust no_std, quy trình tạo/cập nhật và checklist PASS.
+- [Prompt: tạo/cập nhật thư viện Rust + `.vqe`](../ai/prompts/rust-library-vqe-prompt.md)
+  — prompt dán nguyên văn khi giao việc tạo mới hoặc cập nhật một thư viện Rust
+  và đóng gói `.vqe`.
 - [VQGraphies Demo (VQEABI, ABI v9)](../examples/vqeabi-demo-qeapp-native/README.md)
   — trang QEAF vẽ bởi VQGraphies trong `.qen`, resolve `localhost` qua broker
   ABI v9; build bằng SDK, chạy bằng `qeaf-run-host`.
@@ -43,6 +90,17 @@ giao diện/installer là tương tự.
   LinuxViolet `tools/qeaf/test-host.sh` (`ABI8_OK`).
 - [Ví dụ CodeEditor ABI v8](../examples/codeeditor-qeapp/README.md) — bàn phím
   hệ thống, clipboard dùng chung, nhấn giữ chọn văn bản với handle + menu.
+- [StrykerApp — workbench kiểm thử xâm nhập](../examples/stryker-qeapp-native/README.md)
+  — app mẫu ABI v8: 6 thẻ cảm ứng cho Nmap/Metasploit/Nuclei/Hydra, Wi-Fi,
+  Exploit Hub, VNC/SSH, mẫu lệnh tùy biến; sinh lệnh Debian ARM64 + clipboard,
+  engine mô phỏng cục bộ có nhãn, bàn phím ảo mục tiêu, font Roboto 4-bit.
+
+- [ESP-SDR — phổ & waterfall 1840–2790 MHz](../examples/esp-sdr-qeapp-native/README.md)
+  — bản chuyển QEAPP native ABI v8 của dieron/esp-sdr-lilka (GPL-3.0):
+  tiêu đề + tần số lớn, phổ 65 dB với vạch kênh Wi-Fi 1/6/11, waterfall 544
+  hàng, 27 preset, giữ đỉnh, REF ±5 dB, gain 60-80-AGC-10…; nguồn dữ liệu là
+  bộ mô phỏng I/Q 16 380 mẫu 10-bit có nhãn `MÔ PHỎNG I/Q` (thiết bị không có
+  đường thu ADC của radio ESP32-S3), chạm phổ để dò tần số, font Roboto 4-bit.
 - [Máy ảo VQEAF](VM.md) — `qeaf-sim`, khung Redmi Note 7 Pro, nhúng framebuffer,
   cầu chạm, shell QEAF OS, chụp ảnh/quay video và đồng bộ thiết kế.
 - [Mạng & Dịch vụ hệ thống](NETWORK.md) — `sdk/net`: HTTP/HTTPS, REST/JSON, CLI
@@ -93,19 +151,22 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
   doomgeneric, WAD shareware, canvas 1560×720, không audio; cần runtime QEN
   map cố định 0x40000000 và `read_file` 32 MiB.
 - [Ký ứng dụng và nhà phát hành tin cậy](SIGNING.md) — HMAC phát hiện sửa gói;
-  Ed25519 (`publisher.key`, `PUBLISHER.SIG`, `qeaf trust`) trả lời *ai* đóng gói,
-  và giới hạn thật: LinuxViolet **không xác thực HMAC lẫn Ed25519**.
+  Ed25519 (`publisher.key`, `PUBLISHER.SIG`, `qeaf trust`) trả lời *ai* đóng gói;
+  LinuxViolet xác thực cả HMAC và Ed25519 khi cài bằng `qeaf-verify`, lưu
+  fingerprint và áp policy cập nhật kiểu Android.
 - [Định dạng `.vqea`](VQEA_FORMAT.md) — container phân phối nâng cao, chữ ký,
   giới hạn và lệnh build/validate/extract; `qeaf-run` đọc trực tiếp
   `package.size`/`package.sha256`, không nhầm `asset_library`/`fonts`.
 - [Kế hoạch sửa parser `.vqea`](VQEA_OS_PARSER_PLAN.md) — parser đã sửa trong
   `qeaf-run.c`; còn bước build/flash binary và cập nhật release note.
 - [Đối chiếu với LinuxViolet](OS_ALIGNMENT.md) — hành vi thật của
-  `qeaf-install`/`qeaf-run`: `.vqea` chỉ chép payload + `fonts/` + `advanced/`,
-  `assets/` ngoài payload bị bỏ, chữ ký và `manifest.font` không được máy đọc.
+  `qeaf-verify`/`qeaf-install`/`qeaf-run`: xác minh chữ ký/arch/module trước
+  khi giải nén, `.vqea` chỉ chép payload + `fonts/` + `advanced/`,
+  `assets/` ngoài payload bị bỏ, policy cập nhật và màn hình lỗi.
 - [Font giao diện](FONTS.md) — sáu family, đăng ký Qt, menu và đóng gói.
 - [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6–v8.
 - [Engine game 2.5D / 3D](GAME_3D.md) — `qeaf_game3d.h`: camera, depth buffer, billboards, iso, SFX.
+- [Render backend](RENDER_BACKEND.md) — `qeaf_render.h`, `backend_soft.h` (bọc rasterizer RGB565) và `backend_gpu.h` (stub lỗi sạch khi thiếu `qeaf_gpu_api`).
 - [Mục tiêu build arm64](ARM64.md) — chọn `architecture` trong manifest, vì sao
   **không có GOT thật** (loader không áp relocation), cách `qenlink` relax cặp
   `adrp`/`ldr` của aarch64, cái bẫy scale immediate, và cách chuyển gói lên máy

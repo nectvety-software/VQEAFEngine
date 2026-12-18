@@ -1,4 +1,4 @@
-"""Regression tests for the 2.5D / 3D engine demo (examples/game3d-qeapp-native).
+"""Regression tests for the 2.5D / 3D / FPS engine demo (examples/game3d-qeapp-native).
 
 The header tests in test_game3d.py prove the maths; this proves the *demo* puts
 pixels on the canvas. That distinction matters here because the first working
@@ -15,10 +15,12 @@ and the colour assertions here would silently be testing the wrong bytes.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -41,6 +43,22 @@ def near(pixel: tuple[int, int, int], target: int, tol: int = 6) -> bool:
     tr, tg, tb = rgb565(target)
     return (abs(pixel[0] - tr) <= tol and abs(pixel[1] - tg) <= tol
             and abs(pixel[2] - tb) <= tol)
+
+
+PANEL_W, PANEL_H = 1080, 2340
+
+
+def panel_touch(x: int, y: int) -> str:
+    """A press at canvas (x, y); --touches takes panel pixels."""
+    return f"{x * PANEL_W // W},{y * PANEL_H // H},1"
+
+
+def panel_touches(*points: tuple[int, int]) -> str:
+    return ";".join(panel_touch(x, y) for x, y in points)
+
+
+FPS_BUTTON = (360, 1065)      # centre of the FPS MODE button
+FORWARD_BUTTON = (360, 1410)  # centre of the FWD button inside the FPS HUD
 
 
 class Frame:
@@ -97,7 +115,8 @@ class Game3DDemoTests(unittest.TestCase):
         shutil.copytree(DEMO, project,
                         ignore=shutil.ignore_patterns("build", "__pycache__"))
         result = subprocess.run(
-            [sys.executable, str(QEAF), "build", str(project), "--config", "release"],
+            [sys.executable, str(QEAF), "build", str(project), "--config", "release",
+             "--target", "x86_64"],
             capture_output=True, text=True, timeout=300)
         if result.returncode != 0:
             raise unittest.SkipTest(
@@ -112,26 +131,33 @@ class Game3DDemoTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def render(self, name: str, touches: str | None = None) -> tuple[Frame, str]:
+    def run_sim(self, package: Path, name: str,
+                touches: str | None = None) -> tuple[Frame, str, float]:
         raw = self.tmp / f"{name}.raw"
-        cmd = [str(SIM), str(self.package), "--fb", str(raw)]
+        cmd = [str(SIM), str(package), "--fb", str(raw)]
         if touches:
             cmd += ["--touches", touches]
+        start = time.perf_counter()
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        elapsed = time.perf_counter() - start
         if result.returncode != 0:
             self.fail(f"simulator failed for {name}:\n{result.stdout}{result.stderr}")
-        return Frame(raw), result.stdout + result.stderr
+        return Frame(raw), result.stdout + result.stderr, elapsed
+
+    def render(self, name: str, touches: str | None = None) -> tuple[Frame, str]:
+        frame, log, _ = self.run_sim(self.package, name, touches)
+        return frame, log
 
     # ---- the ABI budget is a hard ceiling, not a style preference ----------
     def test_module_fits_the_arena_budget(self) -> None:
-        """2 bytes of colour + 4 of depth per pixel has to fit in 8 MiB.
+        """2 bytes of colour + 4 of depth per pixel has to fit the design budget.
 
         The arena is the one number the *build* cannot check: `qeaf build`
         compiles, signs and packages a module the runtime then refuses at load.
-        The budget here is the device's `QEAPP_NATIVE_MAX` (8 MiB). It used to
-        be 2 MiB, which was a simulator-only bound and not a hardware limit --
-        see docs/GAME_3D.md. `test_sim_arena_bound.py` keeps the simulator in
-        step, so the two numbers cannot drift apart again.
+        The loader bound is 256 MiB (see docs/GAME_3D.md); the 8 MiB used here
+        is a conservative self-imposed budget so the demo leaves room for the
+        HUD and future work on any image. `test_sim_arena_bound.py` keeps the
+        simulator in step with the loader.
         """
         source = (DEMO / "src" / "main.c").read_text(encoding="utf-8")
         view_w = view_h = None
@@ -146,13 +172,16 @@ class Game3DDemoTests(unittest.TestCase):
 
         budget = 8 * 1024 * 1024
         picture = view_w * view_h * (2 + 4)      # RGB565 + Q16.16 depth
+        # The FPS scene adds its own 360x780 RGB565 + u16 depth target, the
+        # 2x upscale row and the texture/sector pool.
+        fps = 360 * 780 * (2 + 2) + 720 * 2 * 2 + 32 * 32 * 3 * 2 + 4096
         # Sprites, mesh, HUD scratch and the particle pool are small next to
-        # the two full-frame buffers, but they are not free.
+        # the full-frame buffers, but they are not free.
         overhead = 64 * 1024
         self.assertLessEqual(
-            picture + overhead, budget,
-            f"{view_w}x{view_h} needs {picture + overhead} bytes of .bss, over "
-            f"the {budget} byte module arena")
+            picture + fps + overhead, budget,
+            f"{view_w}x{view_h} + FPS target needs {picture + fps + overhead} "
+            f"bytes of .bss, over the {budget} byte module arena")
 
     # ---- the 3D scene actually draws --------------------------------------
     def test_3d_scene_draws_mesh_ground_and_sprites(self) -> None:
@@ -225,7 +254,8 @@ class Game3DDemoTests(unittest.TestCase):
         main_c.write_text(source, encoding="utf-8")
 
         result = subprocess.run(
-            [sys.executable, str(QEAF), "build", str(project), "--config", "release"],
+            [sys.executable, str(QEAF), "build", str(project), "--config", "release",
+             "--target", "x86_64"],
             capture_output=True, text=True, timeout=300)
         if result.returncode != 0:
             self.fail(f"variant {name} failed to build:\n"
@@ -281,7 +311,7 @@ class Game3DDemoTests(unittest.TestCase):
 
     def test_iso_scene_draws_after_switching_from_3d(self) -> None:
         """And it must still draw when reached by tapping SWITCH."""
-        frame, log = self.render("scene-iso", touches="200,900,1")
+        frame, log = self.render("scene-iso", touches=panel_touch(190, 905))
         self.assert_iso_frame_drawn(frame, "iso after switch")
 
         box = (0, VIEW_Y, W, VIEW_Y + VIEW_H)
@@ -290,6 +320,55 @@ class Game3DDemoTests(unittest.TestCase):
                            + frame.count(0x6B4D, box, tol=3), 100,
                            "iso extruded blocks missing")
         self.assertIn("framebuffer:", log)
+
+    # ---- the FPS scene: 360x780 target, u16 depth, streamed sectors ------
+    def test_fps_scene_upscales_the_360x780_target(self) -> None:
+        frame, log = self.render("fps", touches=panel_touch(*FPS_BUTTON))
+        box = (0, 120, W, 1240)          # between the two HUD bands
+        self.assertGreater(frame.distinct(box), 12,
+                           "FPS frame looks blank (too few distinct colours)")
+        self.assertIn("FPS  360x780", log)
+        # The app renders at 360x780 and presents 2x: every internal pixel is
+        # a 2x2 block on the 720x1560 canvas.
+        for x, y in ((120, 300), (300, 600), (500, 900), (640, 1100)):
+            x, y = x & ~1, y & ~1
+            p = frame.pixel(x, y)
+            self.assertEqual(p, frame.pixel(x + 1, y), (x, y))
+            self.assertEqual(p, frame.pixel(x, y + 1), (x, y))
+            self.assertEqual(p, frame.pixel(x + 1, y + 1), (x, y))
+
+    def test_sector_meshes_stream_and_evict(self) -> None:
+        points = [FPS_BUTTON] + [FORWARD_BUTTON] * 16
+        frame, log = self.render("fps-stream", touches=panel_touches(*points))
+        # Walking +z crosses sector 1 (z >= 8) and sector 2 (z >= 24); the
+        # two-slot pool must evict sector 0 on the way.
+        self.assertIn("stream load 0", log)
+        self.assertIn("stream load 1", log)
+        self.assertIn("stream evict 0", log)
+        self.assertIn("stream load 2", log)
+        frames = int(re.search(r"fps frames (\d+)", log).group(1))
+        self.assertGreaterEqual(frames, 17, log)
+        self.assertIn("fps loads 3", log)
+        self.assertIn("fps evicts 1", log)
+        self.assertGreater(frame.distinct(), 10)
+
+    def test_frame_time_stays_inside_the_frame_budget(self) -> None:
+        """Render 40 FPS frames and report the average frame time.
+
+        The wall clock includes the simulator's present cost, so a baseline
+        run (startup + one FPS frame) is subtracted. The 33 ms assertion is
+        the 30 fps budget: generous for CI, still tight enough to catch a
+        rasteriser that goes quadratic.
+        """
+        frames = 40
+        touches = panel_touches(*([FPS_BUTTON] + [FORWARD_BUTTON] * frames))
+        _, _, baseline = self.run_sim(self.package, "fps-base",
+                                      panel_touch(*FPS_BUTTON))
+        _, _, total = self.run_sim(self.package, "fps-timed", touches)
+        avg_ms = (total - baseline) * 1000.0 / frames
+        print("\nFPS frame: %.2f ms (60 fps budget: 16.7 ms)" % avg_ms)
+        self.assertLess(avg_ms, 33.0,
+                        "FPS frame took %.2f ms, over the 30 fps budget" % avg_ms)
 
     # ---- input drives the simulation --------------------------------------
     def test_tap_fires_a_burst_and_advances_the_tick(self) -> None:
@@ -347,11 +426,12 @@ class Game3DDemoTests(unittest.TestCase):
         manifest = json.loads((DEMO / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["abi_version"], 6)
         self.assertEqual(manifest["runtime"], "native")
-        self.assertEqual(manifest["architecture"], ["x86_64"])
+        self.assertEqual(manifest["architecture"], ["arm64"])
         self.assertIn("ui.display", manifest["permissions"])
         self.assertIn("input.receive", manifest["permissions"])
+        self.assertIn("storage.read", manifest["permissions"])
         # The entry must point at a path the build actually produces.
-        self.assertEqual(manifest["entry"], "native/x86_64/app.qen")
+        self.assertEqual(manifest["entry"], "native/arm64/app.qen")
 
 
 if __name__ == "__main__":

@@ -107,6 +107,9 @@ if (-not (Test-Path -LiteralPath (Join-Path $Stage 'sdk\cli\vqea.py'))) { throw 
 $headers = Join-Path $Root 'framework\application_api'
 if (-not (Test-Path -LiteralPath (Join-Path $headers 'qeaf_api.h'))) { throw "QEAPP headers not found: $headers" }
 Copy-Tree $headers (Join-Path $Stage 'framework\application_api')
+$renderHeaders = Join-Path $Root 'framework\render'
+if (-not (Test-Path -LiteralPath (Join-Path $renderHeaders 'qeaf_render.h'))) { throw "Render backend headers not found: $renderHeaders" }
+Copy-Tree $renderHeaders (Join-Path $Stage 'framework\render')
 
 # VQGraphies is the vendored UI library in libs\vqgraphies. sdk\compiler\vqg.py
 # resolves it from the SDK root (Path(__file__).parents[2]), so the installed
@@ -161,7 +164,7 @@ $stagedSim = Join-Path $Stage 'build\qeapp-simulator\qeaf-sim.exe'
 Copy-Item -LiteralPath $sim -Destination $stagedSim -Force
 
 # The prebuilt simulator refuses a module whose arena exceeds 2 MiB, but the
-# device accepts 8 MiB (QEAPP_NATIVE_MAX). Its sources are no longer in this
+# device accepts far more (QEAPP_NATIVE_MAX). Its sources are no longer in this
 # repo, so the bound cannot be fixed at the origin -- raise it in the shipped
 # binary instead, then read it back so a failed patch stops the build rather
 # than shipping a simulator that rejects modules the phone runs.
@@ -170,7 +173,13 @@ Write-Host '[VQEAFEngine] Raise the simulator module arena bound to the device l
 if ($LASTEXITCODE -ne 0) { throw 'Raising the simulator arena bound failed' }
 $boundLine = (& $Python (Join-Path $Root 'sdk\tools\sim_arena_bound.py') --show $stagedSim) | Select-Object -Last 1
 Write-Host "[VQEAFEngine] $boundLine"
-if (-not ($boundLine -match '8388608')) { throw "Staged simulator still has a 2 MiB arena bound: $boundLine" }
+# The release must cover at least the 8 MiB device floor; this repo's simulator
+# is patched to 256 MiB, so accept any value at or above the floor instead of
+# pinning one number that goes stale whenever the bound is raised.
+$boundBytes = if ($boundLine -match '(\d+) bytes') { [int64]$Matches[1] } else { 0 }
+if ($boundBytes -lt 8388608) {
+    throw "Staged simulator arena bound is $boundBytes bytes, below the 8 MiB device floor: $boundLine"
+}
 
 # Zig is tooling, not source: resolve it through the SDK (env ZIG, a repo
 # toolchain, or the per-user cache that `qeaf toolchain install` fills) and copy

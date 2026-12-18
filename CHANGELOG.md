@@ -3,6 +3,423 @@
 Phiên bản SDK hiện tại: **VQEAF SDK 0.1.0** (`qeaf version`). Nhật ký ghi theo
 phiên bản ABI native và các đợt cập nhật SDK/engine.
 
+## ESP-SDR — bản chuyển `dieron/esp-sdr-lilka` (2026-12-18)
+
+- **`examples/esp-sdr-qeapp-native`** (mới): QEAPP native C freestanding ABI v8
+  (`org.vqeaf.espsdr`, gói `espsdr`, 1.0.0) chuyển từ dieron/esp-sdr-lilka
+  (GPL-3.0). Giữ nguyên DSP + điều khiển của `lilka_app.c`: FFT 1024 Hann tự
+  viết, Welch 15 đoạn, trừ DC, notch DC/LO, nền bậc 25 làm trơn 0,08, thang
+  65 dB, giữ đỉnh, waterfall 544 hàng × 720 cột (trung bình 3 khung, mã mức
+  0..255, LUT theo thang), 27 preset, gain 60-70-80-AGC-10…, REF ±5 dB,
+  span 80/40/16 MHz, dò ±1 MHz lặp 130 ms rồi 5 MHz, ổn định 150 ms / 400 ms.
+  Giao diện dọc 720×1560: thanh tiêu đề (chip `MÔ PHỎNG I/Q`), tần số lớn,
+  phổ + nhãn dB + kênh Wi-Fi, trục tần số, waterfall, 10 nút cảm ứng (chạm
+  phổ/trục để dò thẳng), overlay danh sách preset 12 dòng/trang và bảng trợ
+  giúp; font Roboto 4-bit (caption 18/body 24/title 32/display 52 chữ số) từ
+  Google Fonts.
+- **Nguồn dữ liệu:** thiết bị không có đường ADC-dump của radio Wi-Fi
+  ESP32-S3 (ESPARGOS/esp-sdr) → `src/iqsim.c` tổng hợp snapshot 16 380 mẫu
+  `uint32` đúng định dạng (I[0:9], −Q[10:19], gain[20:27]) từ bảng emitter
+  cố định (13 kênh Wi-Fi, BLE 37/38/39, Zigbee, lò vi sóng, SiriusXM,
+  Globalstar, QO-100, DECT, LTE/5G DL/UL) + nhiễu; mức ở gain 60: nền
+  ≈ −62 dBFS, Wi-Fi mạnh ≈ −22 dBFS; gain 0,5 dB/mã; AGC 49..79. App ghi rõ
+  trên UI và trong bảng Trợ giúp rằng đây là mô hình tín hiệu. `src/mathx.c`
+  thay libm (sincos/log10f/pow10f/sqrtf/ceilf/roundf), `src/main.c` tự viết
+  FFT radix-2.
+- **Log/kiểm thử:** `esp-sdr: …` (`create`, `start`, `tuned`, `gain manual|
+  agc`, `span`, `ref offset N top N`, `peak on|off`, `pause|resume`, `preset`,
+  `menu open|close|page N`, `about open|close`, `tap tune N MHz`, `stats …`,
+  `stop`). `tests/test_project.py` 11 test PASS (~21 s), thêm vào
+  `run_windows.bat test` sau khối stryker. Lưu ý test: zig hằng-hoá các dòng
+  log cố định (`tuned`, `gain manual`, `stats`…) thành immediate → marker
+  trong module chỉ gồm literal còn trong rodata, còn lại kiểm bằng headless.
+- **Gói:** `examples/esp-sdr-qeapp-native/build/releases/espsdr.qeapp`
+  (x86_64 380 474 B, sha256 `f6cf476f…09eb824`) và `espsdr-arm64.qeapp`
+  (arm64 421 910 B, sha256 `4e6f7a82…405088c`), `qeaf validate` OK. Docs:/n  `examples/esp-sdr-qeapp-native/README.md`, `docs/README.md` mục ví dụ.
+
+## Fonts Showcase: chẩn đoán lỗi cài đặt ARCH_UNSUPPORTED trên thiết bị arm64 (2026-12-18)
+
+- **Triệu chứng:** cài `fonts-showcase_gyxoda.qeapp` trên điện thoại báo
+  `Không thể cài đặt` / `Mã lỗi: ARCH_UNSUPPORTED` — "Ứng dụng chỉ hỗ trợ kiến
+  trúc x86_64; thiết bị này cần arm64"; app đã cài trước đó không bị thay đổi.
+- **Nguyên nhân:** `examples/fonts-showcase-qeapp-native/manifest.json` khai báo
+  `"architecture": ["x86_64"]` và entry `native/x86_64/app.qen` (module cho
+  `qeaf-run-host.exe` trên Windows). Điện thoại LinuxViolet/Redmi Note 7 Pro là
+  arm64 (aarch64) nên loader từ chối module x86_64 trước khi cài; không liên
+  quan tới chữ ký, quyền hay nội dung app.
+- **Cách sửa:** build lại với `--target arm64`; `qeaf build` ghi manifest
+  `arm64` + `native/arm64/app.qen` vào trong gói mà không đổi manifest nguồn.
+  Gói `fonts-showcase-arm64.qeapp` build thành công và `qeaf validate` báo
+  `QEAPP package valid`. Gói x86_64 vẫn dùng cho simulator/`qeaf-run-host`.
+- **Tài liệu:** `examples/fonts-showcase-qeapp-native/README.md` (mục cài đặt
+  arm64), `docs/FONTS_LIBRARY.md`, và prompt
+  `ai/prompts/fonts-showcase-arm64-install-prompt.md`.
+
+## FPS Shooter mẫu và thư viện font 15 family (2026-12-18)
+
+- **`examples/fps-shooter-qeapp-native`** (mới): FPS native ABI v8 phát triển đồ
+  hoạ 3D bằng `qeaf_game3d.h` — target 360×780 RGB565 + depth `u16`, upscale 2×
+  lên 720×1560; joystick ảo, nút FIRE/RELOAD/GRENADE/CROUCH; hitscan có
+  line-of-sight, enemy AI theo sector, HUD (máu, đạn, kills, thời gian, minimap);
+  hình học stream từ `assets/map.bin` bằng `read_file_part()` vào pool 3 slot LRU
+  (`tools/gen_map.py` sinh asset). Test 6: index map, upscale 2×, streaming/evict
+  4 sector, bắn giết enemy, và frame time (đo ~0,35 ms/frame).
+- **Thư viện font còn 15 family** (thay vì 17): bỏ thêm Merriweather và
+  JetBrains Mono để chừa chỗ dưới trần **8 MiB mỗi module** khi một app vừa dùng
+  thư viện font vừa có code lớn (bản 17 family chiếm ~7,45 MB module). Bộ cuối:
+  6 family gốc + Montserrat, TikTok Sans, Noto Sans Cuneiform, Be Vietnam Pro,
+  Inter, Open Sans, Noto Sans, Oswald, Playfair Display (45 face logic ↔ 42 data
+  face; blob 4 824 649 byte, base64 6 432 868 ký tự; charset 1669 code point).
+  Ubuntu vẫn là mặc định, Roboto là fallback. FPS Shooter không nhúng thư viện
+  font này (HUD dùng font 8×8 của ABI), nên module của nó chỉ ~22 KB.
+
+## Scene FPS trong demo game3d (2026-12-18)
+
+- `examples/game3d-qeapp-native` có thêm scene **FPS** thứ ba (nút FPS MODE):
+  render nội bộ **360×780** RGB565 + **depth u16** (1/z, lớn = gần) rồi upscale
+  2× lên canvas 720×1560 bằng `blit_pixels` từng hàng (h=2). Tường có texture
+  thủ tục 32×32 (brick/metal/stone), camera yaw Q16.16, chiếu phối cảnh và
+  z-test cho cả tường, sàn, trần.
+- **Streaming mesh:** hình học không nằm trong module. `tools/gen_sectors.py`
+  sinh `assets/sectors/sector_N.msh` (định dạng QMSH nhỏ, little-endian); app
+  đọc sector chứa người chơi bằng `api->read_file()` (quyền `storage.read`),
+  giữ pool 2 slot LRU, log `stream load N` / `stream evict N`. Module không
+  tăng khi level tăng.
+- **Đo thời gian frame:** test chạy 40 frame FPS trong `qeaf-sim`, trừ baseline
+  khởi động và assert trung bình dưới ngân sách 30 fps (đo được ~0,5–1,2 ms/
+  frame trên máy phát triển; in giá trị khi chạy test).
+- Sửa test ISO cũ: `--touches` nhận toạ độ **panel** 1080×2340, không phải
+  canvas 720×1560, nên tap SWITCH phải là `285,1357`.
+- `test_demo.py`: 11 test (thêm upscale 2×, streaming/eviction, frame time).
+
+## Nâng giới hạn module QEN lên 256 MiB (2026-12-18)
+
+- **8 MiB không phải giới hạn phần cứng.** Nó là hằng của package reader/loader
+  phía thiết bị (`QEAPP_NATIVE_MAX`, `QEN_MAX_MODULE`) và của simulator/SDK.
+  LinuxViolet đã bỏ trần ở loader (`tools/qeaf/src/qen_loader.c` chỉ còn
+  `UINT32_MAX`); QEAFIVELS/homo vẫn còn `QEAPP_MAX_FILE` 2 MiB,
+  `QEAPP_NATIVE_MAX` 8 MiB và trần 512 KiB cho entry deflate.
+- Trong repo này: `sdk/simulator/win32/src/qen_loader.c` `QEN_MAX_MODULE`
+  8 MiB → 256 MiB; `sdk/tools/sim_arena_bound.py` `DEVICE_BOUND` 8 MiB →
+  256 MiB; `crates/qeaf-format/src/qen.rs` `MAX_MODULE_SIZE` 8 MiB → 256 MiB;
+  `product/vqeafengine/test_sim_arena_bound.py` và các tài liệu hardcode 8 MiB
+  được cập nhật.
+- Build lại `qeaf-run-host.exe`/`qeaf-sim.exe` từ nguồn và đặt arena bound của
+  `qeaf-sim.exe` thành 268435456 byte (`sim_arena_bound.py --set`). Sửa kèm lỗi
+  giải nén trên Windows khi build lại host: `tar.exe` không còn bị quote ở đầu
+  lệnh `cmd /c` (cmd strip mất dấu ngoặc làm tar trả về 1).
+- Kiểm chứng: `test_sim_arena_bound` (6 test), `test_fonts` (7), fonts-showcase
+  (6), `cargo test -p qeaf-format` (10).
+
+## Ứng dụng mẫu StrykerApp — workbench kiểm thử xâm nhập (2026-12-18)
+
+### Ứng dụng mẫu
+
+- `examples/stryker-qeapp-native` — **StrykerApp** (C freestanding, ABI v8,
+  `org.vqeaf.stryker`, quyền `ui.display` + `input.receive` + `storage.read`):
+  bộ công cụ kiểm thử xâm nhập / đánh giá bảo mật cho thiết bị Debian ARM64
+  (Nmap 7.94, Metasploit 6.4, Nuclei 3.2.7, Hydra 9.5, airodump-ng/wash/nmcli,
+  x11vnc/ssh, mẫu curl/enum4linux-ng/ffuf/msfvenom/testssl.sh) trên giao diện
+  cảm ứng 6 thẻ (Tổng quan, Quét, Wi-Fi, Exploit, Điều khiển, Tùy biến) ở
+  canvas 720×1560, icon vẽ bằng primitive, chữ từ atlas Roboto 4-bit nhúng
+  (Google Fonts, OFL; `tools/make_font.py`).
+- **Trung thực về giới hạn:** ABI v6–v9 không có API chạy tiến trình, nên app
+  sinh đúng dòng lệnh Debian ARM64 và sao chép vào clipboard qua
+  `qeaf_clip_set_text()` (ABI v8, `qeaf_os_services.h`) để dán vào terminal;
+  nút Chạy dùng bộ mô phỏng cục bộ có nhãn `MÔ PHỎNG CỤC BỘ` (`JOB_STEP_MS
+  180`, console 8 dòng, finding tối đa 16, hoạt động 6), không mạng, không
+  tiến trình, thuần xác định để kiểm thử headless.
+- Tính năng: Quét (Nmap 5 preset / Nuclei 3 preset, xem trước lệnh, sao chép,
+  dừng, chặn bận `stryker: busy`); Wi-Fi (5 mạng, 4 chế độ Quét mạng / Kiểm
+  tra / WPS / Bắt tay, nhận xét rủi ro); Exploit Hub (6 module + lọc Tất
+  cả/Exploit/Auxiliary, mô tả, payload, CVE, lệnh `msfconsole`); Điều khiển
+  (bật/tắt + sao chép VNC/SSH, Hydra SSH/FTP/HTTP); Tùy biến (6 mẫu lệnh, bật
+  tắt, thêm mẫu dần); bàn phím ảo sửa mục tiêu (chỉ áp dụng khi Xong, rỗng/huỷ
+  có log riêng).
+- Gói: `stryker.qeapp` (x86_64, 327 428 byte, `app.qen` 306 520 byte) và
+  `stryker-arm64.qeapp` (arm64, 385 424 byte), cả hai qua `qeaf validate`.
+- **Kiểm chứng:** `tests/test_project.py` 13 test qua (manifest/module ABI v8
+  chỉ import `qeaf_app_api_v8`, nguồn sinh lệnh không có
+  `system`/`popen`/`execv`/`fork`/`posix_spawn`, font/icon, gói release/debug,
+  rebuild khi thiếu module, 8 test headless thật qua `qeaf-run-host`: điều
+  hướng, Nmap/Nuclei, Wi-Fi, Exploit + lọc, VNC/SSH/Hydra, mẫu tùy biến, sao
+  chép/bận/huỷ, bàn phím ảo). Ảnh chụp headless kiểm tra không tràn lề và bố
+  cục từng thẻ.
+- Tài liệu: `examples/stryker-qeapp-native/README.md`; `docs/README.md` thêm
+  mục; `run_windows.bat test` chạy thêm bộ test này.
+
+## Mở rộng thư viện Font, mặc định Ubuntu (2026-12-18)
+
+- **Font mặc định khi phát triển ứng dụng chuyển từ Roboto sang Ubuntu**
+  (`QEAF_FONTS_DEFAULT_FAMILY`, `DEFAULT_FONT_ID`, `"default": "ubuntu"` trong
+  `fonts/font_catalog.json`, `KNOWN_FONTS`/`FONT_IDS`, template và fixture
+  manifest). Roboto vẫn là **fallback** mặc định vì Ubuntu thiếu phần lớn glyph
+  tiếng Việt có dấu; các family mới cũng fallback sang Roboto khi thiếu glyph.
+- **17 family × 3 weight** thay vì 6: giữ 6 family gốc (index `0..5`), thêm
+  Montserrat, TikTok Sans, Noto Sans Cuneiform và bộ tuyển chọn tiếng Việt
+  (Be Vietnam Pro, Inter, Open Sans, Noto Sans, Oswald, Playfair Display,
+  Merriweather, JetBrains Mono). Montserrat/TikTok Sans/… là variable font được
+  tạo instance tĩnh 400/600/700; Noto Sans Cuneiform chỉ có Regular nên cả 3
+  weight dùng chung một data face (51 face logic ↔ 48 data face).
+- **Phủ Cuneiform:** bộ ký tự mở rộng lên **1669 code point**
+  (`U+12000..U+1254F`); chỉ Noto Sans Cuneiform có 1234 glyph này. Rasterizer
+  tăng giới hạn cho ký tự lớn: `EDGE_CAP 2048`, `CROSS_CAP 96`, `ROW_CAP 1280`.
+- Dữ liệu nhúng: **5 321 356 byte nhị phân** (base64 **7 095 144 ký tự**) trong
+  cả `qeaf_fonts.h` và `fonts.rs`; khi đó module QEN vẫn dưới giới hạn **8 MiB**
+  của image QEAFIVELS (simulator sau này được nâng lên 256 MiB). Danh mục được
+  tuyển chọn có chủ ý: Google Fonts có 522 family hỗ trợ subset `vietnamese`,
+  nhưng nhúng hết là vượt giới hạn module của image đó.
+- Rasterizer dùng bộ đệm scratch `static` thay cho mảng trên stack: callback QEN
+  có thể chạy trên stack nhỏ, và mảng edge 2048 phần tử từng làm app crash trên
+  host. Hệ quả: rasterizer không tái nhập/không thread-safe (một luồng UI).
+- Cập nhật `libs/fonts/generate.py` (charset Cuneiform, dedup data face),
+  `fonts/font_catalog.json` + mirror trong `app/font_manager.py`,
+  `app/widgets/ui_design_model.py`, `sdk/cli/qeaf.py`,
+  `product/vqeafengine/patch_sdk_font.py`, `sdk/tools/vqe.py`,
+  `docs/FONTS.md`, `docs/FONTS_LIBRARY.md`, `docs/README.md`, skill docs và
+  ứng dụng mẫu `examples/fonts-showcase-qeapp-native` (phân trang 6 thẻ).
+- **Kiểm chứng:** `product/vqeafengine/test_fonts.py` (7 test; probe C/Rust
+  trùng khớp 102 trường hợp vẽ + Cuneiform/fallback/clamp/clip, blob C/Rust
+  giống hệt), `test_ui_design.py` (84 test), test của fonts-showcase, và
+  `test_vqe_packages.py` sau khi pack lại `.vqe`.
+
+## Thư viện UI hệ điều hành NovaLinux `org.novalinux.*` (2026-12-18)
+
+- **Đồng bộ từ LinuxViolet:** `libs/novalinux-osui/vqe/` chứa 5 gói `.vqe`
+  `kind: component` (static archive arm64 + header C + source + docs) dựng từ
+  `LinuxViolet/tools/ui-kit/` bằng `tools/vqe-os/vqe_os.py pack`:
+  `novalinux-clipboard-0.1.0.vqe` (`org.novalinux.clipboard`),
+  `novalinux-gesture-0.1.0.vqe` (`org.novalinux.gesture`),
+  `novalinux-ui-0.1.0.vqe` (`org.novalinux.ui`, phụ thuộc gesture),
+  `novalinux-statusbar-0.1.0.vqe` (`org.novalinux.statusbar`, phụ thuộc ui —
+  status bar + % pin OCV + glyph/màu Material Icons dùng chung),
+  `novalinux-keyboard-0.1.0.vqe` (`org.novalinux.keyboard`, phụ thuộc ui +
+  clipboard), cùng bundle `novalinux-osui-0.1.0.vqe` (`org.novalinux.osui`).
+- **Pack & bundle:** `sdk/tools/vqe.py pack` chép các gói từ
+  `libs/novalinux-osui/vqe/` vào `dist/vqe/`, thêm 5 gói component vào bundle
+  `vqeafengine-libraries-0.1.0.vqe` (30 payload), thêm vào `SHA256SUMS.txt` và
+  verify consumer; xử lý bundle ngoài `org.vqeafengine` bằng probe header trong
+  cây resolve. `libs/novalinux-osui/README.md` ghi quy trình đồng bộ.
+- **Simulator Windows:** đồng bộ `nova-ui.h`, `nova-status.h` (tách khỏi
+  `nova-ui.h`), `nova-kb.h/.c` (giữ `win_compat.h`), `nova-clipboard.h`,
+  `nova-gesture.h`; `nova_stubs.c` bổ sung `nv_batt_glyph_cp`,
+  `nv_batt_color`, `nv_sb_accent`; `qeaf_host.c`/`qeaf-run.c` include
+  `nova-status.h`. Đã biên dịch + link `qeaf-sim.exe` (x86_64-windows-gnu,
+  zig) thành công.
+- **Kiểm chứng:** `vqe.py pack` 32 gói (6 gói NovaLinux + 26 QEAF) thành công;
+  `product/vqeafengine/test_vqe_packages.py` 16/16 test qua (gồm test mới
+  `test_novalinux_osui_packages_ship_components_and_bundle`); `verify`/`resolve`
+  bundle OS trả 5 gói, 5 archive; resolve bundle tổng 30 gói, 10 lib.
+- **Tài liệu:** `docs/VQE.md` cập nhật bảng gói/bundle 32 file, 30 payload;
+  `sdk/simulator/win32/PORTING.md` ghi nguồn sync UI OS.
+
+## Thư viện Font Google Fonts `vqeafengine-fonts` (2026-12-18)
+
+- **Ngoại lệ nhúng font (có chủ ý):** runtime QEAF (LinuxViolet và `qeaf-sim`)
+  chỉ vẽ face 8×8 ASCII, bỏ qua `manifest.font`. Thư viện font chuyên dụng này
+  nhúng dữ liệu glyph trích trực tiếp từ 17 TTF Google Fonts trong `fonts/`
+  (theo `fonts/font_catalog.json`), không dùng bitmap/pixel font tự chế; các thư
+  viện khác vẫn tuân thủ quy tắc không nhúng font.
+- `framework/application_api/qeaf_fonts.h` — C11 header-only: 6 family (Google
+  Sans Flex, Roboto mặc định, Ubuntu, Kanit, Prompt, Bitcount Single) × 3
+  weight (Regular/SemiBold/Bold), 309 code point (ASCII, Latin-1, tiếng Việt
+  dựng sẵn, 22 dấu/tiền tệ bổ sung); style + fallback; thang kích thước đồng bộ
+  theo cap height (`line_height`, `baseline`, `cap_height`, `scaled_size` cho
+  font scale ABI v8); `measure`/`draw_text`; rasterizer outline TrueType
+  quadratic và lưới chấm Bitcount (hợp 4×4 mẫu) bằng số nguyên, blend RGB565
+  theo `style.background` rồi blit qua `api->blit_pixels`.
+- `libs/fonts/rust/fonts.rs` — bản Rust `no_std` song song (`Style`, `measure`,
+  `draw_text`, cùng hằng số/thuật toán, LLVM IR không còn đường panic).
+- `libs/fonts/generate.py --stats` — sinh lại khối dữ liệu base64 trong cả hai
+  bản nguồn từ TTF gốc (18 face × 309 code point = 976 031 byte nhị phân).
+- **Kiểm chứng:** probe C (`zig cc -std=c11 -Wall -Wextra -Werror`) và probe
+  Rust 36 trường hợp vẽ (6 family × 3 weight × size 24/48, chuỗi tiếng Việt +
+  `₫` + em dash) cho `measure`/kết quả blit/bbox/hash canvas **trùng khớp từng
+  dòng**, kèm fallback, kẹp size, clip, UTF-8; bản Rust biên dịch `no_std` cùng
+  SDK thật. Bộ test cố định `product/vqeafengine/fonts_probe/` +
+  `test_fonts.py` (7 test, gồm kiểm blob base64 C/Rust giống hệt nhau) và ứng
+  dụng mẫu `examples/fonts-showcase-qeapp-native` (ABI v8, 6 family cùng
+  logical size, chọn family/weight/size bằng chạm, snapshot headless PPM
+  720×1560, test `test_project.py` 6 test) đều qua và được thêm vào
+  `run_windows.bat test`.
+- Đóng gói `.vqe`: `vqeafengine-fonts-0.1.0.vqe` (`org.vqeafengine.fonts`,
+  `kind: header`, phụ thuộc `qeaf`, kèm `src/fonts.rs`, `docs/FONTS_LIBRARY.md`)
+  và bundle `vqeafengine-libraries-0.1.0.vqe` có 25 payload; cập nhật
+  `sdk/tools/vqe.py`, `docs/VQE.md`, `docs/README.md`, `docs/FONTS.md`,
+  `ai/README.md`, `docs/FONTS_LIBRARY.md`,
+  `product/vqeafengine/test_vqe_packages.py` (26 gói, 25 thành viên bundle).
+
+## Thư viện Volume HUD `vqeafengine-volume` (2026-12-18)
+
+- **LinuxViolet (nguồn tham chiếu, không sửa OS):** port state machine
+  `nv_volume_*` (`tools/ui-kit/nova-ui.c`) và `rootfs-overlay/usr/bin/volume-set`
+  thành thư viện `volume`. LinuxViolet không có parser WebVTT/TTF cho âm lượng
+  (WebVTT chỉ có trong header FFmpeg vendored, TTF do `stb_truetype` xử lý ở UI
+  kit) nên hệ volume của OS là chuẩn; chữ trong HUD đi qua hook renderer — thư
+  viện không nhúng font, app dùng typeface thật từ Google Fonts (VQEAFEngine có
+  sẵn Roboto, OFL), không dùng font pixel.
+- `framework/application_api/qeaf_volume.h` — C11 header-only: 3 luồng
+  media/call/alarm 0..100, 7 khoá `/opt/state` + `call_active`, phím 114/115
+  (±10, giữ 400 ms rồi lặp 80 ms, lặp chỉ ghi nhớ, nhả mới áp dụng),
+  mute/DND với `volume_prev`/`volume_call_prev`, hẹn giờ 1600/4000 ms, hình học
+  HUD (`u = min(w,h)/360`), chạm/kéo/thả, vẽ RGB565 qua `qeaf_vol_renderer_t`;
+  hook host cho lưu trữ, `apply` (volume-set), `call_active` và đồng hồ.
+- `libs/volume/rust/volume.rs` — bản Rust `no_std` tự chứa (`Host`, `Renderer`,
+  `Volume`, hàm hình học tự do), cùng hằng số và hành vi với bản C.
+- `product/vqeafengine/volume_probe/{probe.c,harness.rs}` +
+  `product/vqeafengine/test_volume.py` — cùng kịch bản 147 check trên hai bản;
+  trace C và Rust trùng nhau từng dòng (log `apply` + hash vẽ FNV-1a của 6 cảnh),
+  C ALL PASS / Rust ALL PASS; kiểm tra tĩnh header-only và Rust không panic,
+  không font nhúng.
+- Đóng gói `.vqe`: `vqeafengine-volume-0.1.0.vqe` (`org.vqeafengine.volume`,
+  `kind: header`, phụ thuộc `qeaf`, kèm `src/volume.rs`, `docs/VOLUME.md`) và
+  bundle `vqeafengine-libraries-0.1.0.vqe` có 24 payload; cập nhật
+  `sdk/tools/vqe.py`, `docs/VQE.md`, `docs/README.md`, `docs/VOLUME.md`,
+  `product/vqeafengine/test_vqe_packages.py` (25 gói, 24 thành viên bundle) và
+  `run_windows.bat test` (chạy thêm `test_volume.py`).
+
+## Ứng dụng mẫu Playlist Player dùng `vqeafengine-plyr` (2026-12-18)
+
+### Ứng dụng mẫu
+
+- `examples/plyr-playlist-qeapp-native` — **Playlist Player** (C freestanding, ABI
+  v7, quyền `ui.display` + `input.receive` + `storage.read`): dùng
+  `vqeafengine-plyr-0.1.0.vqe` (`org.vqeafengine.plyr`, `qeaf_plyr.h`) làm máy
+  trạng thái phát duy nhất (initialize/ready/play/pause/seek_to/forward/rewind/
+  set_loop/set_speed_milli/phụ đề `vi`/`en`/quality 360p–720p/fullscreen/fail/
+  next_event/format) và `qeaf_videoplayer.h` làm đầu ra giải mã QVF; `on_tick`
+  (ABI v7) chạy đồng hồ theo `speed_milli`, ánh xạ sang chỉ số khung QVF, đẩy
+  `TIME_UPDATED` mỗi 250 ms và `COMPLETE` tự chuyển clip. UI: thẻ video + badge/
+  pill phụ đề, thanh tiến trình, 5 nút vận chuyển, 4 chip cài đặt, danh sách 3
+  clip có thumbnail, footer chuỗi sự kiện; bố cục toàn màn hình riêng; thẻ lỗi
+  trung thực theo `qeaf_videoplayer_note` → `qeaf_plyr_fail`.
+- Tài nguyên sinh bằng script: `tools/make_clips.py` (3 clip QVF1 240×135 @ 12
+  fps, 8/9/7 s, 96/108/84 khung), `tools/make_subtitles.py` (6 file WebVTT
+  side-car vi/en), `tools/make_icon.py` (icon.rgba 64×64 + icon.png 256×256),
+  `tools/make_font.py` (Roboto 4-bit phủ tiếng Việt). Sửa `make_clips.py`: QVF
+  ghi đúng thứ tự `[entry][khối LZ4]` từng khung mà `qeaf_videoplayer_open()`
+  duyệt (trước đó ghi toàn bộ entry rồi mới tới payload → `BAD FRAME ENTRY`).
+- `src/libc.c` cung cấp `memcpy`/`memset` tối thiểu vì bản sao `qeaf_plyr_event_t`
+  212 byte hạ xuống `memcpy` trong module không libc.
+- Gói: `plyr-playlist.qeapp` (x86_64) và `plyr-playlist-arm64.qeapp` (arm64), cả
+  hai qua `qeaf validate`.
+- **Kiểm chứng:** `tests/test_project.py` 7 test qua (manifest/module, nguồn gọi
+  đủ API `qeaf_plyr_*`, layout QVF, gói release/debug, rebuild khi thiếu module,
+  `.vqe` khớp `framework/application_api/qeaf_plyr.h`, chạy headless thật bằng
+  `qeaf-run-host`: `COMPLETE` tự sang clip2 ở 8 s, pause, phụ đề, fullscreen,
+  loop). Ảnh chụp headless: tốc độ 1.5× sau 40 tick trùng khung với 1× sau 60
+  tick; loop sau 9,5 s trùng khung với 1,5 s; thẻ lỗi hiện đúng khi clip1 hỏng.
+- Tài liệu: `examples/plyr-playlist-qeapp-native/README.md`, mục "Ứng dụng mẫu"
+  trong `docs/PLYR.md`; `run_windows.bat test` chạy thêm bộ test này.
+
+## Xác thực gói trên thiết bị, policy cài đặt kiểu Android (2026-12-17, 19:36 UTC+7)
+
+- **LinuxViolet (OS):** thêm `/usr/bin/qeaf-verify` (C static, `tools/qeaf/src/
+  qeaf-verify.c` + `qeaf_crypto.c`) — kiểm ZIP an toàn, HMAC-SHA256 `SIGNATURE`
+  bắt buộc, Ed25519 `PUBLISHER.SIG` (nếu có), manifest/id/version/entry/icon/
+  arch/ABI/quyền và module `.qen`; `.vqea` kiểm HMAC outer + `package.size/
+  sha256` rồi verify inner `.qeapp`. `qeaf-install` gọi verifier trước khi giải
+  nén, lưu `.qeaf-install` metadata, chặn hạ version (`VERSION_DOWNGRADE`, trừ
+  `--allow-downgrade`) và chặn đổi publisher fingerprint (`SIGNATURE_MISMATCH`);
+  gói x86_64 bị từ chối ngay `ARCH_UNSUPPORTED`. Files/Browser hiện trang
+  xác minh/cài đặt và **màn hình lỗi** (mã lỗi + thông báo + Thử lại/Đóng).
+  Module `.qen` không còn trần 8 MiB; `qeaf-install` không giới hạn size/entry.
+- **VQEAFEngine:** `sdk/compiler/qen.py` bỏ trần `MAX_MODULE_SIZE` 8 MiB
+  (`0xFFFFFFFF` theo field uint32); `sdk/qeapp/device.py` mirror đầy đủ kiểm
+  tra mới (HMAC/Ed25519, ZIP hygiene, manifest, arch arm64, module `.qen`,
+  ABI khớp manifest) để `qeaf validate --device violet` bắt sớm gói sẽ bị máy
+  từ chối. Cập nhật `docs/SIGNING.md`, `docs/OS_ALIGNMENT.md`,
+  `docs/VQEA_FORMAT.md`, `docs/ARM64.md`, `docs/README.md`, `sdk/cli/README.md`,
+  docstring `sdk/qeapp/package.py`/`publisher.py`, prompt và skill
+  `qeafengine-agent`: máy xác thực chữ ký số (HMAC + Ed25519) trước khi cài,
+  không mã hóa payload (giống APK Android).
+- **Kiểm chứng:** verifier host khớp RFC 8032 vector 1; gói arm64 ký
+  HMAC+Ed25519 (pub key Python) verify OK; gói không chữ ký → `SIGNATURE_MISSING`;
+  sửa manifest → `SIGNATURE_INVALID`; gói x86_64 → `ARCH_UNSUPPORTED`; cài lại
+  cùng publisher nâng version OK; khác publisher → `SIGNATURE_MISMATCH`; hạ
+  version → `VERSION_DOWNGRADE`.
+
+## Thư viện thông báo pop-up (2026-12-17)
+
+### Thư viện / gói `.vqe`
+
+- `libs/popup-notify/rust/popup_notify.rs`: thư viện Rust `no_std` (ABI v7) gồm
+  `NoticeCenter` (tối đa 4 thông báo), 4 loại `Kind` (Info/Success/Warning/Error)
+  với bảng màu tonal, vòng đời Entering → Showing (thanh đếm ngược) → Leaving,
+  xếp chồng trên/dưới, word-wrap tham lam tối đa 3 dòng, chạm để đóng, blend
+  RGB565 số nguyên có dấu, chuỗi inline UTF-8 cắt theo biên ký tự; chữ vẽ qua
+  `TextHook` (không nhúng font, không dùng font pixel).
+- `framework/application_api/qeaf_popup_notify.h`: bản C11 header-only song song
+  (`qeaf_pn_*`), biên dịch sạch với `zig cc -Wall -Wextra`.
+- `docs/POPUP_NOTIFY.md`: tài liệu thư viện (bảng màu, API C/Rust, font, giới hạn).
+- `sdk/tools/vqe.py`: đăng ký `spec("popup-notify", ...)` → `pack` sinh
+  `dist/vqe/vqeafengine-popup-notify-0.1.0.vqe` (header + `src/popup_notify.rs` +
+  docs) và thêm vào bundle `org.vqeafengine`.
+
+### Ví dụ
+
+- `examples/popup-notify-qeapp-rust/`: QEAPP Rust ABI v7 dùng thư viện; màn hình
+  demo push 4 loại, sticky, đổi vị trí trên/dưới, show all, chạm thẻ để đóng;
+  Roboto Regular/Bold (Google Fonts, OFL 1.1) nhúng offline bằng
+  `tools/gen_font.py` (4-bit alpha) và nối vào thư viện qua `TextHook`
+  (`src/popup_font.rs`); icon 64×64 BGRA sinh bằng `tools/make_icon.py`; test
+  release/debug/arm64 trong `tests/test_project.py`.
+- `product/vqeafengine/test_vqe_packages.py`, `docs/VQE.md`, `docs/README.md`,
+  `docs/RUST_LIBRARIES.md`: cập nhật số gói/thành viên bundle và liên kết tài liệu.
+
+## Thư viện Rust + đóng gói `.vqe` — tài liệu và prompt (2026-12-17)
+
+### Tài liệu / prompt
+
+- `docs/RUST_LIBRARIES.md`: quy ước cho mọi thư viện mới hoặc cập nhật — code
+  Rust `no_std` tại `libs/<tên>/rust/<tên>.rs`, header C tại
+  `framework/application_api/qeaf_<tên>.h`, docs `docs/<TÊN>.md`, đăng ký một
+  `spec(...)` trong `framework_specs()` của `sdk/tools/vqe.py` (dùng `extra_copy`
+  để gói kèm nguồn Rust), rồi `sdk/tools/vqe.py pack` sinh
+  `dist/vqe/vqeafengine-<tên>-0.1.0.vqe` (`kind: "header"`) và tự thêm vào
+  bundle `org.vqeafengine` y như VQGraphies. Kèm quy tắc Rust không panic, chọn
+  ABI thấp nhất đủ dùng, không nhúng font dạng pixel (text qua hook font Google
+  Fonts), quy trình tạo mới/cập nhật, lệnh kiểm chứng và bảng lỗi thường gặp.
+- `ai/prompts/rust-library-vqe-prompt.md`: prompt dán nguyên văn (điền
+  `<TÊN_THƯ_VIỆN>` và `[TẠO MỚI | CẬP NHẬT]`) giao việc tạo/cập nhật thư viện
+  Rust, bắt buộc đóng gói lại `.vqe` và tự kiểm chứng.
+- `ai/README.md`, `docs/README.md`, `docs/VQE.md`,
+  `ai/skills/qeafengine-agent/SKILL.md` (+ bản mirror `.agents/`): trỏ tới tài
+  liệu và prompt mới.
+- `sdk/tools/vqe.py`: đóng gói `button-effects` (`qeaf_button_effects.h` +
+  `src/effects.rs`), `pack` sinh 16 gói `.vqe` + bundle chứa đủ 15 payload.
+
+## Bỏ giới hạn dung lượng khi build `.qeapp` (2026-12-17)
+
+### SDK / compiler
+
+- `sdk/qeapp/package.py`, `sdk/compiler/qecompile.py`: trần kích thước gói và
+  số entry mặc định đổi từ `512 KiB` / `32` thành `QEAPP_HARD_CEILING` (4 GiB —
+  trần cứng chống zip bomb, thực tế là không giới hạn). Dự án build ra `.qeapp`
+  không còn bị chặn dung lượng/số entry; `VQEAF_QEAPP_MAX_BYTES` /
+  `VQEAF_QEAPP_MAX_ENTRIES` vẫn đặt được ngân sách nhỏ hơn khi cần (`0` = không
+  trần), thông báo lỗi ghi rõ biến và giá trị.
+- `sdk/qeapp/device.py`: `qeaf validate --device` bỏ kiểm tra 32 entry / 512 KiB
+  (LinuxViolet `qeaf-install` chưa từng áp các con số này); vẫn kiểm manifest
+  qua parser `sed`/`strstr`, entry < 128 byte, icon 64×64 BGRA, module arm64 và
+  entry có trong gói. Bỏ hằng `MAX_ENTRIES`/`MAX_BYTES`.
+- `product/vqeafengine/patch_sdk_limits.py`: bản vá SDK cũ (fallback cho
+  checkout cũ) áp cùng mặc định không trần.
+- Test `test_sdk.py`: +2 test — gói >512 KiB và >32 entry vẫn validate/qua
+  device; đặt `VQEAF_QEAPP_MAX_BYTES` vẫn áp trần (68 test).
+
+### Tài liệu / prompt
+
+- `docs/OS_ALIGNMENT.md`, `docs/ARM64.md`, `docs/VQEA_FORMAT.md`,
+  `docs/GAME_3D.md`, `docs/VQGRAPHIES.md`, `README.md`, `sdk/cli/README.md`,
+  `sdk/templates/hello-qeapp/README.md`, `examples/doom-qeapp-native/README.md`:
+  bỏ mô tả trần 512 KiB/32 entry, nêu rõ build phát triển không giới hạn dung
+  lượng; cập nhật `qeaf-sim` ABI v9 / arena 8 MiB trong `docs/GAME_3D.md`.
+- Prompt/skill: `ai/prompts/sdk-os-integration-prompt.md`,
+  `ai/skills/qeafengine-agent/{PROMPT,SKILLS}.md`, `references/troubleshooting.md`
+  và bản sao `.agents/skills/qeafengine-agent/*` — bỏ trần 512 KiB/32 entry,
+  sửa `qeaf-sim.exe` ABI v6 → ABI v2–v9 (nguồn `sdk/simulator/win32`).
+
 ## Định dạng thư viện `.vqe` (2026-12-17)
 
 ### SDK / compiler

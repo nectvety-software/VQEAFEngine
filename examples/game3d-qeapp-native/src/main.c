@@ -1,7 +1,7 @@
-/* VQEAF 2.5D / 3D engine demo — qeaf_game3d.h on ABI v6.
+/* VQEAF 2.5D / 3D / FPS engine demo — qeaf_game3d.h on ABI v6.
  *
- * Two scenes in one app, because they exercise different halves of the header
- * and the contrast is the point:
+ * Three scenes in one app, because they exercise different parts of the
+ * header and the contrast is the point:
  *
  *   ISO  (2.5D) — a diamond floor rendered with qeaf_g3_iso_project, drawn in
  *                 painter order by x+y depth. No camera matrix and no depth
@@ -12,6 +12,12 @@
  *                 column) rasterised with a 1/z depth buffer, and RGB565
  *                 billboards placed in the same world and depth-tested
  *                 against it, so a sprite can pass behind a wall.
+ *
+ *   FPS         — a first-person corridor rendered into a 360x780 target with
+ *                 a u16 depth buffer and upscaled 2x to the 720x1560 canvas.
+ *                 Sector meshes are not linked in: they stream from
+ *                 assets/sectors/ through api->read_file() and are
+ *                 evicted from a two-slot LRU pool as the player walks.
  *
  * Shared SFX layer (visual only — ABI v6 exposes no audio entry):
  *   - particle bursts, with gravity and a bounded pool (96, never allocates)
@@ -66,6 +72,10 @@
 #define BTN_Y   820
 #define BTN_W   300
 #define BTN_H   170
+#define BTN_FPS_X 40
+#define BTN_FPS_Y 1020
+#define BTN_FPS_W 640
+#define BTN_FPS_H 90
 
 /* ---- 2.5D tile geometry -------------------------------------------------
  * qeaf_g3_iso_project takes tile *indices*, not pixels: it computes
@@ -598,11 +608,446 @@ static void draw_3d_scene(void)
     }
 }
 
+/* ---- FPS scene: 360x780, u16 depth, streamed sector meshes ----------------
+ *
+ * The 720x1560 canvas is 4x the pixels of the internal target, so the FPS
+ * renders at 360x780 and upscales 2x in both axes when presenting. Depth is
+ * u16 (1/z scaled to 0..65535, larger = nearer) instead of the 32-bit Q16.16
+ * buffer the qeaf_game3d path uses: 562 KB per buffer, 1.1 MB for the whole 3D
+ * frame including colour.
+ *
+ * Geometry is not linked into the module. Each sector is a QMSH file under
+ * assets/sectors/ read with api->read_file() when the player enters it, and
+ * evicted LRU-style when the two-slot pool is full. The module keeps code and
+ * two sectors; the device storage is the asset budget.
+ */
+#define FPS_W 360
+#define FPS_H 780
+#define FPS_SCALE 2
+#define FPS_HORIZON (FPS_H / 2)
+#define FPS_FOCAL 240
+#define FPS_NEAR QEAF_G_FX(1)
+#define FPS_EYE (QEAF_G_FX(3) / 2)
+#define FPS_WALL_H QEAF_G_FX(3)
+#define FPS_MAX_Z QEAF_G_FX(64)
+#define FPS_TEX 32
+#define FPS_TEX_COUNT 3
+#define FPS_SLOTS 2
+#define FPS_MAX_WALLS 24
+#define FPS_STEP QEAF_G_FX(2)
+#define FPS_TURN 64
+#define FPS_LEVEL_SECTORS 3
+
+typedef struct {
+    qeaf_g_fix x0, z0, x1, z1;
+    int16_t tex;
+} fps_wall_t;
+
+typedef struct {
+    int32_t id;
+    int32_t loaded;
+    uint32_t last_use;
+    int32_t min_z, max_z;
+    int32_t wall_count;
+    uint16_t floor_color, ceil_color;
+    fps_wall_t walls[FPS_MAX_WALLS];
+} fps_sector_t;
+
+static uint16_t g_fps_color[FPS_W * FPS_H];
+static uint16_t g_fps_depth[FPS_W * FPS_H];
+static uint16_t g_fps_row[FPS_SCALE * FPS_W * FPS_SCALE];
+static uint16_t g_tex[FPS_TEX_COUNT][FPS_TEX * FPS_TEX];
+static fps_sector_t g_slots[FPS_SLOTS];
+static const int32_t g_sector_span[FPS_LEVEL_SECTORS][2] = {
+    { -8, 8 }, { 8, 24 }, { 24, 40 },
+};
+static qeaf_g_fix g_px;
+static qeaf_g_fix g_pz;
+static int32_t g_pyaw;
+static int32_t g_frames;
+static int32_t g_sector_loads;
+static int32_t g_sector_evicts;
+static int32_t g_current_sector;
+static uint32_t g_use_clock;
+
+static uint16_t fps_rd16(const uint8_t *p)
+{
+    return (uint16_t)(p[0] | (p[1] << 8));
+}
+
+static int32_t fps_rd32(const uint8_t *p)
+{
+    return (int32_t)((uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+                     ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24));
+}
+
+static void fps_build_textures(void)
+{
+    for(int32_t t = 0; t < FPS_TEX_COUNT; t++) {
+        for(int32_t y = 0; y < FPS_TEX; y++) {
+            for(int32_t x = 0; x < FPS_TEX; x++) {
+                uint16_t c;
+                if(t == 0) {              /* brick */
+                    int32_t row = y / 8;
+                    int32_t bx = (x + (row & 1) * 8) % 16;
+                    if(y % 8 == 0 || bx == 0) c = 0x2104;
+                    else c = (y % 8 == 1) ? 0xB186 : 0xA145;
+                } else if(t == 1) {       /* metal panel */
+                    int32_t seam = (x % 16 == 0 || y % 16 == 0);
+                    if(seam) c = 0x2945;
+                    else if(x % 16 == 1 || y % 16 == 1) c = 0x8C71;
+                    else c = 0x6B6D;
+                } else {                  /* stone */
+                    uint16_t n = (uint16_t)((x * 7 + y * 13) & 3);
+                    c = (uint16_t)(0x632C + n * 0x0421);
+                }
+                g_tex[t][y * FPS_TEX + x] = c;
+            }
+        }
+    }
+}
+
+static fps_sector_t *fps_slot_for(int32_t id)
+{
+    for(int32_t i = 0; i < FPS_SLOTS; i++)
+        if(g_slots[i].loaded && g_slots[i].id == id) return &g_slots[i];
+    return NULL;
+}
+
+static void fps_load_sector(int32_t id)
+{
+    char path[40];
+    char *p = path;
+    void *raw = NULL;
+    size_t size = 0;
+    fps_sector_t *slot = NULL;
+
+    if(g_api == NULL || g_api->read_file == NULL || g_api->free == NULL) return;
+    p = put_str(p, "assets/sectors/sector_");
+    p = put_int(p, id);
+    p = put_str(p, ".msh");
+    *p = '\0';
+    if(g_api->read_file(path, &raw, &size) != 0 || raw == NULL) {
+        log2("stream fail ", id);
+        return;
+    }
+    const uint8_t *b = (const uint8_t *)raw;
+    if(size >= 32u && b[0] == 'Q' && b[1] == 'M' && b[2] == 'S' && b[3] == 'H') {
+        int32_t walls = (int32_t)fps_rd16(b + 8);
+        if(walls >= 0 && walls <= FPS_MAX_WALLS) {
+            for(int32_t i = 0; i < FPS_SLOTS; i++) {
+                if(g_slots[i].loaded && g_slots[i].id == id) { slot = &g_slots[i]; break; }
+                if(!g_slots[i].loaded && slot == NULL) slot = &g_slots[i];
+            }
+            if(slot == NULL) {
+                slot = &g_slots[0];
+                for(int32_t i = 1; i < FPS_SLOTS; i++)
+                    if(g_slots[i].last_use < slot->last_use) slot = &g_slots[i];
+            }
+            if(slot->loaded) {
+                g_sector_evicts++;
+                log2("stream evict ", slot->id);
+            }
+            slot->id = id;
+            slot->loaded = 1;
+            slot->last_use = ++g_use_clock;
+            slot->floor_color = fps_rd16(b + 10);
+            slot->ceil_color = fps_rd16(b + 12);
+            slot->min_z = fps_rd32(b + 24);
+            slot->max_z = fps_rd32(b + 28);
+            slot->wall_count = walls;
+            for(int32_t i = 0; i < walls; i++) {
+                const uint8_t *w = b + 32 + i * 20;
+                slot->walls[i].x0 = fps_rd32(w);
+                slot->walls[i].z0 = fps_rd32(w + 4);
+                slot->walls[i].x1 = fps_rd32(w + 8);
+                slot->walls[i].z1 = fps_rd32(w + 12);
+                slot->walls[i].tex = (int16_t)fps_rd16(w + 18);
+            }
+            g_sector_loads++;
+            log2("stream load ", id);
+        }
+    }
+    g_api->free(raw);
+}
+
+static void fps_stream(void)
+{
+    for(int32_t id = 0; id < FPS_LEVEL_SECTORS; id++) {
+        if(g_pz < QEAF_G_FX(g_sector_span[id][0]) || g_pz >= QEAF_G_FX(g_sector_span[id][1]))
+            continue;
+        g_current_sector = id;
+        fps_sector_t *have = fps_slot_for(id);
+        if(have == NULL) fps_load_sector(id);
+        else have->last_use = ++g_use_clock;
+    }
+}
+
+static int32_t fps_inv_z(int32_t z)
+{
+    if(z < FPS_NEAR) z = FPS_NEAR;
+    if(z > FPS_MAX_Z) z = FPS_MAX_Z;
+    return (int32_t)(((int64_t)1 << 32) / z);
+}
+
+static uint16_t fps_depth16(int32_t inv)
+{
+    uint32_t v = ((uint32_t)inv * 65535u) >> 16;
+    if(v > 65535u) v = 65535u;
+    return (uint16_t)v;
+}
+
+static int32_t fps_project_x(int32_t vx, int32_t vz)
+{
+    int32_t ratio = (int32_t)(((int64_t)vx << 16) / vz);
+    return FPS_W / 2 + (int32_t)(((int64_t)ratio * FPS_FOCAL) >> 16);
+}
+
+static int32_t fps_project_span(int32_t height, int32_t vz)
+{
+    int32_t ratio = (int32_t)(((int64_t)height << 16) / vz);
+    return (int32_t)(((int64_t)ratio * FPS_FOCAL) >> 16);
+}
+
+static void fps_view(qeaf_g_fix wx, qeaf_g_fix wz, int32_t *vx, int32_t *vz)
+{
+    qeaf_g_fix dx = wx - g_px;
+    qeaf_g_fix dz = wz - g_pz;
+    qeaf_g_fix s = qeaf_g3_sin(g_pyaw);
+    qeaf_g_fix c = qeaf_g3_cos(g_pyaw);
+    *vz = (int32_t)(((int64_t)dx * s + (int64_t)dz * c) >> 16);
+    *vx = (int32_t)(((int64_t)dx * c - (int64_t)dz * s) >> 16);
+}
+
+static void fps_draw_wall(const fps_wall_t *wall)
+{
+    int32_t vx0, vz0, vx1, vz1;
+    int32_t u0 = 0;
+    int32_t u1 = FPS_TEX << 16;
+    int32_t tex = wall->tex;
+
+    if(tex < 0 || tex >= FPS_TEX_COUNT) tex = 0;
+    fps_view(wall->x0, wall->z0, &vx0, &vz0);
+    fps_view(wall->x1, wall->z1, &vx1, &vz1);
+    if(vz0 < FPS_NEAR && vz1 < FPS_NEAR) return;
+    if(vz0 < FPS_NEAR) {
+        int32_t t = (int32_t)(((int64_t)(FPS_NEAR - vz0) << 16) / (vz1 - vz0));
+        vx0 += (int32_t)(((int64_t)(vx1 - vx0) * t) >> 16);
+        u0 += (int32_t)(((int64_t)(u1 - u0) * t) >> 16);
+        vz0 = FPS_NEAR;
+    } else if(vz1 < FPS_NEAR) {
+        int32_t t = (int32_t)(((int64_t)(FPS_NEAR - vz0) << 16) / (vz1 - vz0));
+        vx1 = vx0 + (int32_t)(((int64_t)(vx1 - vx0) * t) >> 16);
+        u1 = u0 + (int32_t)(((int64_t)(u1 - u0) * t) >> 16);
+        vz1 = FPS_NEAR;
+    }
+
+    int32_t sx0 = fps_project_x(vx0, vz0);
+    int32_t sx1 = fps_project_x(vx1, vz1);
+    int32_t inv0 = fps_inv_z(vz0);
+    int32_t inv1 = fps_inv_z(vz1);
+    if(sx0 > sx1) {
+        int32_t tmp = sx0; sx0 = sx1; sx1 = tmp;
+        tmp = inv0; inv0 = inv1; inv1 = tmp;
+        tmp = u0; u0 = u1; u1 = tmp;
+    }
+    if(sx1 <= 0 || sx0 >= FPS_W) return;
+    int32_t x_start = sx0 < 0 ? 0 : sx0;
+    int32_t x_end = sx1 >= FPS_W ? FPS_W - 1 : sx1;
+    int32_t span = sx1 - sx0;
+    if(span <= 0) span = 1;
+    int64_t n0 = (int64_t)u0 * inv0;
+    int64_t n1 = (int64_t)u1 * inv1;
+
+    for(int32_t x = x_start; x <= x_end; x++) {
+        int32_t t = (int32_t)(((int64_t)(x - sx0) << 16) / span);
+        int32_t inv = inv0 + (int32_t)(((int64_t)(inv1 - inv0) * t) >> 16);
+        if(inv <= 0) continue;
+        int64_t num = n0 + (((n1 - n0) * t) >> 16);
+        int32_t u = (int32_t)(num / inv);          /* Q16.16 texels */
+        int32_t tex_x = u >> 16;
+        if(tex_x < 0) tex_x = 0;
+        if(tex_x >= FPS_TEX) tex_x = FPS_TEX - 1;
+        int32_t z = (int32_t)(((int64_t)1 << 32) / inv);
+        uint16_t dinv = fps_depth16(inv);
+        int32_t top = FPS_HORIZON - fps_project_span(FPS_WALL_H - FPS_EYE, z);
+        int32_t bot = FPS_HORIZON + fps_project_span(FPS_EYE, z);
+        int32_t vspan = bot - top;
+        if(vspan <= 0) continue;
+        int32_t y0 = top < 0 ? 0 : top;
+        int32_t y1 = bot >= FPS_H ? FPS_H - 1 : bot;
+        int32_t dv = (FPS_TEX << 16) / vspan;
+        int32_t tv = (y0 - top) * dv;
+        for(int32_t y = y0; y <= y1; y++) {
+            int32_t idx = y * FPS_W + x;
+            if(dinv <= g_fps_depth[idx]) { tv += dv; continue; }
+            int32_t tex_y = tv >> 16;
+            if(tex_y < 0) tex_y = 0;
+            if(tex_y >= FPS_TEX) tex_y = FPS_TEX - 1;
+            g_fps_depth[idx] = dinv;
+            g_fps_color[idx] = g_tex[tex][tex_y * FPS_TEX + tex_x];
+            tv += dv;
+        }
+    }
+}
+
+static uint16_t fps_dim(uint16_t c, int32_t num, int32_t den)
+{
+    int32_t r = (c >> 11) & 31;
+    int32_t g = (c >> 5) & 63;
+    int32_t b = c & 31;
+    r = r * num / den;
+    g = g * num / den;
+    b = b * num / den;
+    return (uint16_t)((r << 11) | (g << 5) | b);
+}
+
+static void fps_draw_plane(void)
+{
+    fps_sector_t *cur = fps_slot_for(g_current_sector);
+    uint16_t floor_c = cur != NULL ? cur->floor_color : (uint16_t)0x7BEF;
+    uint16_t ceil_c = cur != NULL ? cur->ceil_color : (uint16_t)0x0841;
+
+    for(int32_t y = 0; y < FPS_H; y++) {
+        int32_t dy = y - FPS_HORIZON;
+        int32_t ady = dy < 0 ? -dy : dy;
+        if(ady == 0) ady = 1;
+        int32_t height = dy > 0 ? FPS_EYE : (FPS_WALL_H - FPS_EYE);
+        int32_t z = (int32_t)(((int64_t)height * FPS_FOCAL) / ady);
+        if(z < FPS_NEAR) z = FPS_NEAR;
+        if(z > FPS_MAX_Z) z = FPS_MAX_Z;
+        int32_t inv = fps_inv_z(z);
+        uint16_t d = fps_depth16(inv);
+        uint16_t base = dy > 0 ? floor_c : ceil_c;
+        int32_t shade;
+        if(z < QEAF_G_FX(4)) shade = 256;
+        else if(z < QEAF_G_FX(8)) shade = 192;
+        else if(z < QEAF_G_FX(16)) shade = 128;
+        else shade = 64;
+        uint16_t c = fps_dim(base, shade, 256);
+        uint16_t *row = &g_fps_color[y * FPS_W];
+        uint16_t *dep = &g_fps_depth[y * FPS_W];
+        for(int32_t x = 0; x < FPS_W; x++) {
+            row[x] = c;
+            dep[x] = d;
+        }
+    }
+}
+
+static int32_t fps_loaded_walls(void)
+{
+    int32_t n = 0;
+    for(int32_t i = 0; i < FPS_SLOTS; i++)
+        if(g_slots[i].loaded) n += g_slots[i].wall_count;
+    return n;
+}
+
+static void fps_crosshair(void)
+{
+    int32_t cx = FPS_W / 2;
+    int32_t cy = FPS_HORIZON;
+    for(int32_t i = -4; i <= 4; i++) {
+        g_fps_color[cy * FPS_W + cx + i] = 0x07E0;
+        g_fps_color[(cy + i) * FPS_W + cx] = 0x07E0;
+    }
+}
+
+static void draw_fps_scene(void)
+{
+    fps_stream();
+    g_frames++;
+    fps_draw_plane();
+    for(int32_t i = 0; i < FPS_SLOTS; i++) {
+        if(!g_slots[i].loaded) continue;
+        for(int32_t w = 0; w < g_slots[i].wall_count; w++)
+            fps_draw_wall(&g_slots[i].walls[w]);
+    }
+    fps_crosshair();
+}
+
+static void fps_present(void)
+{
+    if(g_api == NULL) return;
+    for(int32_t y = 0; y < FPS_H; y++) {
+        const uint16_t *src = &g_fps_color[y * FPS_W];
+        for(int32_t x = 0; x < FPS_W; x++) {
+            uint16_t c = src[x];
+            g_fps_row[x * 2] = c;
+            g_fps_row[x * 2 + 1] = c;
+        }
+        for(int32_t x = 0; x < FPS_W * FPS_SCALE; x++)
+            g_fps_row[FPS_W * FPS_SCALE + x] = g_fps_row[x];
+        (void)g_api->blit_pixels(0, y * FPS_SCALE, FPS_W * FPS_SCALE, FPS_SCALE,
+                                FPS_W * FPS_SCALE, g_fps_row);
+    }
+}
+
+static void fps_move(int32_t distance)
+{
+    qeaf_g_fix s = qeaf_g3_sin(g_pyaw);
+    qeaf_g_fix c = qeaf_g3_cos(g_pyaw);
+    g_px += qeaf_g_fx_mul(s, distance);
+    g_pz += qeaf_g_fx_mul(c, distance);
+    if(g_px < QEAF_G_FX(-3)) g_px = QEAF_G_FX(-3);
+    if(g_px > QEAF_G_FX(3)) g_px = QEAF_G_FX(3);
+    if(g_pz < QEAF_G_FX(-7)) g_pz = QEAF_G_FX(-7);
+    if(g_pz > QEAF_G_FX(39)) g_pz = QEAF_G_FX(39);
+}
+
+static void fps_init(void)
+{
+    g_px = 0;
+    g_pz = 0;
+    g_pyaw = 0;
+    g_frames = 0;
+    g_sector_loads = 0;
+    g_sector_evicts = 0;
+    g_current_sector = 0;
+    g_use_clock = 0;
+    for(int32_t i = 0; i < FPS_SLOTS; i++) g_slots[i].loaded = 0;
+    fps_build_textures();
+    fps_stream();
+}
+
+static void fps_hud(void)
+{
+    char buf[96];
+    char *p;
+    int32_t walls = fps_loaded_walls();
+
+    g_api->fill_rounded_rect(0, 0, CANVAS_W, 96, 0, 0x0841);
+    g_api->draw_text_ex(24, 14, "FPS  360x780  depth u16", 24, 1, 0xF7BE, 0x0841);
+    p = put_str(buf, "sector ");
+    p = put_int(p, g_current_sector);
+    p = put_str(p, "  walls ");
+    p = put_int(p, walls);
+    p = put_str(p, "  frames ");
+    p = put_int(p, g_frames);
+    *p = '\0';
+    g_api->draw_text_ex(24, 54, buf, 20, 0, 0x94B2, 0x0841);
+
+    g_api->fill_rounded_rect(540, 20, 160, 56, 16, 0xB000);
+    g_api->draw_text_ex(576, 36, "EXIT", 24, 1, 0xFFFF, 0xB000);
+
+    g_api->fill_rounded_rect(20, 1320, 200, 180, 24, 0x2965);
+    g_api->fill_rounded_rect(260, 1320, 200, 180, 24, 0x2965);
+    g_api->fill_rounded_rect(500, 1320, 200, 180, 24, 0x2965);
+    g_api->draw_text_ex(56, 1388, "TURN", 28, 1, 0xE71C, 0x2965);
+    g_api->draw_text_ex(70, 1424, "LEFT", 20, 0, 0x94B2, 0x2965);
+    g_api->draw_text_ex(310, 1388, "MOVE", 28, 1, 0xE71C, 0x2965);
+    g_api->draw_text_ex(330, 1424, "FWD", 20, 0, 0x94B2, 0x2965);
+    g_api->draw_text_ex(536, 1388, "TURN", 28, 1, 0xE71C, 0x2965);
+    g_api->draw_text_ex(550, 1424, "RIGHT", 20, 0, 0x94B2, 0x2965);
+    g_api->draw_text_ex(24, 1260, "assets streamed on demand; 2-slot LRU pool",
+                        20, 0, 0x94B2, 0x1082);
+}
+
 /* ---- frame composition -------------------------------------------------- */
 static void draw_scene(void)
 {
     if(g_scene == 0) draw_iso_scene();
-    else draw_3d_scene();
+    else if(g_scene == 1) draw_3d_scene();
+    else draw_fps_scene();
 }
 
 /* Copies the engine view onto the canvas. A shake offset is a *blit* offset:
@@ -611,6 +1056,10 @@ static void draw_scene(void)
 static void present_view(void)
 {
     if(g_api == NULL) return;
+    if(g_scene == 2) {          /* the FPS target is the whole canvas */
+        fps_present();
+        return;
+    }
 
     int32_t dx = 0, dy = 0;
     qeaf_g3_shake(&g_shake_rng, 6, &dx, &dy);
@@ -648,6 +1097,10 @@ static void present_view(void)
 static void draw_chrome(void)
 {
     if(g_api == NULL) return;
+    if(g_scene == 2) {
+        fps_hud();
+        return;
+    }
 
     /* Top bar. */
     g_api->fill_rounded_rect(0, 0, CANVAS_W, VIEW_Y, 0, 0x1082);
@@ -687,11 +1140,15 @@ static void draw_chrome(void)
     g_api->draw_text_ex(BTN_A_X + 48, BTN_Y + 56, "SWITCH", 32, 1, 0xE71C, 0x2965);
     g_api->draw_text_ex(BTN_B_X + 62, BTN_Y + 56, "BURST", 32, 1, 0xE71C, 0x2965);
 
-    g_api->draw_text_ex(40, BTN_Y + 224, "one touch = one 16 ms tick", 20, 0,
+    g_api->fill_rounded_rect(BTN_FPS_X, BTN_FPS_Y, BTN_FPS_W, BTN_FPS_H, 24, 0x5AEB);
+    g_api->draw_text_ex(BTN_FPS_X + 170, BTN_FPS_Y + 28, "FPS MODE  360x780", 28,
+                        1, 0xFFFF, 0x5AEB);
+
+    g_api->draw_text_ex(40, BTN_Y + 304, "one touch = one 16 ms tick", 20, 0,
                         0x94B2, 0x1082);
-    g_api->draw_text_ex(40, BTN_Y + 262, "ABI v6 has no clock and no audio", 20,
+    g_api->draw_text_ex(40, BTN_Y + 342, "ABI v6 has no clock and no audio", 20,
                         0, 0x94B2, 0x1082);
-    g_api->draw_text_ex(40, BTN_Y + 300, "SFX here is visual only", 20, 0,
+    g_api->draw_text_ex(40, BTN_Y + 380, "SFX here is visual only", 20, 0,
                         0x7B40, 0x1082);
 }
 
@@ -764,6 +1221,7 @@ static void setup(void)
     g_live = 0;
     g_flash_ms = 0;
     setup_camera();
+    fps_init();
 }
 
 void *create(const qeaf_app_api_v6 *api)
@@ -801,6 +1259,22 @@ void on_input(void *handle, const qeaf_input_event_t *event)
     const int32_t x = event->x;
     const int32_t y = event->y;
 
+    if(g_scene == 2) {
+        if(event->type != QEAF_INPUT_TOUCH) return;
+        if(y >= 1320 && y < 1500) {
+            if(x < 240) g_pyaw = (g_pyaw - FPS_TURN) & (QEAF_G3_TURN - 1);
+            else if(x < 480) fps_move(FPS_STEP);
+            else g_pyaw = (g_pyaw + FPS_TURN) & (QEAF_G3_TURN - 1);
+            redraw();
+            return;
+        }
+        if(x >= 540 && x < 700 && y >= 20 && y < 76) {
+            g_scene = 1;
+            redraw();
+        }
+        return;
+    }
+
     if(event->type == QEAF_INPUT_TOUCH && y >= BTN_Y && y < BTN_Y + BTN_H) {
         if(x >= BTN_A_X && x < BTN_A_X + BTN_W) {
             g_scene = g_scene ? 0 : 1;
@@ -815,6 +1289,13 @@ void on_input(void *handle, const qeaf_input_event_t *event)
             redraw();
             return;
         }
+    }
+
+    if(event->type == QEAF_INPUT_TOUCH && y >= BTN_FPS_Y &&
+       y < BTN_FPS_Y + BTN_FPS_H) {
+        g_scene = 2;
+        redraw();
+        return;
     }
 
     if(event->type == QEAF_INPUT_TOUCH && x < VIEW_X + VIEW_W &&
@@ -858,6 +1339,9 @@ int stop(void *handle)
         g_api->log_utf8("2.5D/3D engine demo v6: stop");
         log2("final ticks ", g_ticks);
         log2("final bursts ", g_bursts);
+        log2("fps frames ", g_frames);
+        log2("fps loads ", g_sector_loads);
+        log2("fps evicts ", g_sector_evicts);
     }
     return 0;
 }

@@ -1,0 +1,19 @@
+{
+  "format": "VQEAF QEAPP Project",
+  "format_version": 1,
+  "kind": "qeapp",
+  "engine_version": "1.0.0",
+  "name": "VQEAF 2.5D / 3D Demo",
+  "app_name": "vqeaf_2_5d_3d_demo",
+  "app_id": "7178896",
+  "template": "qeapp-native",
+  "package_name": "org.vqeaf.game3d-demo",
+  "created_at": "2026-12-18T06:53:40.684452+00:00",
+  "modified_at": "2026-12-18T06:53:40.684452+00:00",
+  "qeapp": {
+    "id": "org.vqeaf.game3d-demo",
+    "entry": "native/arm64/app.qen",
+    "format_version": 2,
+    "package_basename": "vqeaf-game3d-demo"
+  }
+}

@@ -15,9 +15,10 @@ from widgets import ui_design_model as model
 
 
 class DefaultFontTests(unittest.TestCase):
-    def test_project_default_is_roboto(self) -> None:
-        self.assertEqual(model.default_font_id(), "roboto")
-        self.assertEqual(model.design_font({}), "roboto")
+    def test_project_default_is_ubuntu(self) -> None:
+        self.assertEqual(model.default_font_id(), "ubuntu")
+        self.assertEqual(model.design_font({}), "ubuntu")
+        self.assertIn("ubuntu", model.known_font_ids())
         self.assertIn("roboto", model.known_font_ids())
 
 

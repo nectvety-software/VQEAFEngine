@@ -182,10 +182,11 @@ python sdk/cli/qeaf.py vqe resolve dist/vqe/vqgraphies-amber-0.2.0.vqe build/amb
 ```
 
 `pack` compiles the five VQGraphies layers (engine, vqg, qeaf, amber, vqeabi)
-from `libs/vqgraphies` with zig, wraps the eight header-only framework libraries
-(`org.vqeafengine.*`) from `framework/application_api`, and writes 14 `.vqe`
-files plus `SHA256SUMS.txt` to `dist/vqe/`; the bundle
-`vqeafengine-libraries-0.1.0.vqe` carries all thirteen as `payload/*.vqe`.
+from `libs/vqgraphies` with zig, wraps the twenty-one header-only framework
+libraries (`org.vqeafengine.*`) from `framework/application_api` and
+`framework/render`, and writes 35 `.vqe` files plus `SHA256SUMS.txt` to
+`dist/vqe/`; the bundle `vqeafengine-libraries-0.1.0.vqe` carries all
+thirty-three as `payload/*.vqe`.
 `resolve` writes a merged consumer tree with `vqe-resolve.json` (include dirs,
 libs, link order — dependents first). The format, package table and limits are
 in [docs/VQE.md](../../docs/VQE.md).
@@ -249,18 +250,27 @@ Release packs the compiled entry, assets, manifest, and `SIGNATURE`, not
 packaging metadata, tests, compiler launchers, or build scripts. Sorted
 `.qe` sources under `libs/` are concatenated after the entry. Debug also includes
 `debug/source-map.json` and original sources; it does not enable a debugger.
-ZIP timestamps are deterministic. Limits are 32 entries, 512 KiB per package,
-and 511 bytes of printed text including newlines. A declared runtime icon must
+ZIP timestamps are deterministic. Development builds are not size-limited: the
+package byte and entry ceilings default to the 4 GiB zip-bomb guard, and
+`VQEAF_QEAPP_MAX_BYTES` / `VQEAF_QEAPP_MAX_ENTRIES` can impose a smaller budget
+when a test needs one. Printed text is capped at 511 bytes including newlines.
+A declared runtime icon must
 be `assets/icon.rgba` with exactly 64×64×4 bytes. Native v2 manifests declare
 exactly one architecture; the scaffold's `.qen` stub uses the manifest ABI and
 defaults `min_api` to that ABI. Metadata/runtime ABI stays
 v1. Signing uses a shared development HMAC key, not production trust.
 
-LinuxViolet's `qeaf-install` does not enforce the 32/512/icon numbers; the SDK
-gate is what keeps packages inside that device-safety contract. The installer
-also does not verify the HMAC, and a `.vqea` run directly only checks that
-`SIGNATURE` exists as 64 hex plus the payload SHA-256. See
-[docs/OS_ALIGNMENT.md](../../docs/OS_ALIGNMENT.md).
+LinuxViolet's `qeaf-install` calls `/usr/bin/qeaf-verify` before extraction,
+which validates the ZIP hygiene, the mandatory HMAC-SHA256 `SIGNATURE`, the
+optional Ed25519 `PUBLISHER.SIG`, manifest/id/version/entry/icon/architecture
+(arm64) and the `.qen` module, and applies Android-like update rules (same
+publisher fingerprint, no version downgrade unless `--allow-downgrade`). Package
+size and entry count are not limited by the OS. `qeaf validate --device`
+mirrors those checks on the PC. A `.vqea` run directly still only checks that
+`SIGNATURE` is 64 hex plus the payload SHA-256; installation verifies both the
+outer bundle HMAC and the inner `.qeapp` signature. See
+[docs/OS_ALIGNMENT.md](../../docs/OS_ALIGNMENT.md) and
+[docs/SIGNING.md](../../docs/SIGNING.md).
 
 An optional `"orientation": "landscape"` manifest field is an OS extension:
 LinuxViolet's `qeaf-run` rotates the display and uses a 1560x720 canvas; the
@@ -269,7 +279,7 @@ bundled `qeaf-sim` is fixed to 720x1560. It does not change ABI v6.
 ABI v7 adds `now_ms`, `on_tick` and app-private storage. The bundled
 `qeaf-sim.exe` implements ABI v2..v9: its sources live in `sdk/simulator/win32`
 and `qeaf simulate` rebuilds it with zig whenever the binary is missing or older
-than the sources (arena bound raised to 8 MiB by `sdk/tools/sim_arena_bound.py`).
+than the sources (arena bound raised to 256 MiB by `sdk/tools/sim_arena_bound.py`).
 v7, v8 and v9 packages run headless on the host; see
 [docs/ABI_V7.md](../../docs/ABI_V7.md), [docs/ABI_V8.md](../../docs/ABI_V8.md)
 and [docs/ABI_V9.md](../../docs/ABI_V9.md).

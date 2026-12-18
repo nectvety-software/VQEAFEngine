@@ -7,7 +7,7 @@ host that executes native x86_64 ``.qen`` modules at ABI v6..v9 and renders the
 exact sources with the SDK Zig toolchain.
 
 ``CORE_SOURCES`` lists the translation units of ``qeaf-sim.exe``; the release
-packaging raises its arena bound to the device limit (8 MiB) through
+packaging raises its arena bound to the configured limit (256 MiB) through
 ``sdk/tools/sim_arena_bound.py`` because the embedded check compiles at 2 MiB.
 """
 

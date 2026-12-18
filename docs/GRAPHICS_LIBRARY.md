@@ -54,7 +54,9 @@ chữ, không thêm audio.
 ## Sample
 
 - `examples/game-qeapp-native/` — platformer 720×1560, D-pad cũ.
-- `examples/game3d-qeapp-native/` — 2.5D/3D mesh/billboard.
+- `examples/game3d-qeapp-native/` — 2.5D/3D mesh/billboard + scene FPS 360×780.
+- `examples/fps-shooter-qeapp-native/` — FPS ABI v8: joystick ảo, bắn/nạp/lựu
+  đạn/ngồi, depth u16 và streaming map từ `assets/map.bin`.
 - `examples/gamepad-qeapp-native/` — full-screen 720×1560, joystick analog,
   library particles, không app bar/title.
 - `examples/gamepad-landscape-qeapp-native/` — 1560×720 qua

@@ -86,7 +86,7 @@ def _font_choices() -> tuple[tuple[str, str], ...]:
     try:
         from font_manager import font_catalog, font_labels
     except ImportError:
-        return (("roboto", "Roboto"),)
+        return (("ubuntu", "Ubuntu"),)
     labels = font_labels()
     return tuple((family["id"], labels.get(family["id"], family["label"])) for family in font_catalog())
 

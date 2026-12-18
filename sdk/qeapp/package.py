@@ -5,9 +5,10 @@ HMAC is the existing shared-key development profile: it detects accidental or
 deliberate tampering by someone without that key, but it does not authenticate
 a publisher. Publisher identity is a separate, optional Ed25519 signature in
 `PUBLISHER.SIG` (see `publisher.py`); it is verified here when present, and
-`trusted`/`require_trusted` decide whether that identity is accepted. LinuxViolet
-does not verify the HMAC on install/run; host validation is the source of truth
-for both signatures.
+`trusted`/`require_trusted` decide whether that identity is accepted. LinuxViolet's
+`qeaf-install` → `qeaf-verify` verifies the mandatory HMAC and the optional
+Ed25519 publisher signature on the device before extraction; host validation
+remains the source of truth for SDK/CLI validation and trust policy.
 
 ``QEAPPError.code`` is a stable uppercase identifier for callers that need to
 branch on failures; ``message`` is concise English text for people.
@@ -36,9 +37,12 @@ QEAPP_HARD_CEILING = 4 * 1024 * 1024 * 1024
 def _env_ceiling(name, default, hard=QEAPP_HARD_CEILING):
     """A build ceiling from the environment; 0 means "no ceiling".
 
-    The defaults are the on-device numbers. The desktop builder is not bound by
-    them: a project that carries an image library legitimately exceeds the ceiling,
-    and the package is a file on disk here, not a buffer held in device RAM.
+    Development builds are not size-limited. The package is a file on disk
+    here, not a buffer inside a phone's RAM, so both ceilings default to the
+    4 GiB zip-bomb guard (effectively no ceiling). The old on-device numbers
+    (512 KiB, 32 entries) were SDK policy, not something qeaf-install enforces,
+    and blocked ordinary projects with images or fonts. Set the environment
+    variable when a test or a release gate needs a smaller budget.
     """
     raw = os.environ.get(name, "").strip()
     if not raw:
@@ -52,8 +56,8 @@ def _env_ceiling(name, default, hard=QEAPP_HARD_CEILING):
     return hard if value == 0 else min(value, hard)
 
 
-MAX_PACKAGE_SIZE = _env_ceiling("VQEAF_QEAPP_MAX_BYTES", 512 * 1024)
-MAX_PACKAGE_ENTRIES = _env_ceiling("VQEAF_QEAPP_MAX_ENTRIES", 32)
+MAX_PACKAGE_SIZE = _env_ceiling("VQEAF_QEAPP_MAX_BYTES", QEAPP_HARD_CEILING)
+MAX_PACKAGE_ENTRIES = _env_ceiling("VQEAF_QEAPP_MAX_ENTRIES", QEAPP_HARD_CEILING)
 
 
 def _too_large(what="package"):
@@ -452,8 +456,8 @@ def _inspect_archive(data, package_path, trusted=None, require_trusted=False):
 
     # Publisher identity is optional so existing packages keep validating. When
     # PUBLISHER.SIG is present it must verify: a broken publisher signature is
-    # worse than none, so it is an error, not a warning. Both signatures are
-    # checked by host tools only; LinuxViolet does not verify either one.
+    # worse than none, so it is an error, not a warning. LinuxViolet's
+    # qeaf-verify enforces the same HMAC + Ed25519 checks at install time.
     publisher_info = {"publisher_signed": False, "publisher_key_id": None,
                       "publisher_fingerprint": None, "publisher_name": None,
                       "publisher_trusted": False}

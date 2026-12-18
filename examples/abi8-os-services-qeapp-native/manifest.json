@@ -9,12 +9,19 @@
   "description": "ABI v8 shared clipboard, system IME contract and font-scale acceptance sample",
   "publisher": "Qeafivels Software",
   "author": "VQEAF SDK",
-  "entry": "native/x86_64/app.qen",
+  "entry": "native/arm64/app.qen",
   "icon": "assets/icon.rgba",
   "font": "roboto",
   "min_os": "0.3.0",
-  "architecture": ["x86_64"],
-  "permissions": ["ui.display", "input.receive", "storage.read", "storage.write.app"],
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive",
+    "storage.read",
+    "storage.write.app"
+  ],
   "dependencies": [],
   "signature": null
 }

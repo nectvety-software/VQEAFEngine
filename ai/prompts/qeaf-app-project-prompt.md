@@ -5,7 +5,8 @@ mã, đọc template, luồng build, API runtime và mã hiện có. Giữ đún
 720×1560, đúng ABI v6 và đúng cơ chế Material Design.
 
 Không dùng MRE, `.vxp`, VXPEmu, `coremre`, ARM GCC hay S30+. Định dạng đầu ra là
-`.qeapp`, entry là `.qen` x86_64.
+`.qeapp`, entry là `.qen` đúng kiến trúc đích: **x86_64 cho host simulator**,
+**arm64 cho điện thoại thật** (xem mục chọn kiến trúc bên dưới).
 
 ## Hợp đồng gói
 
@@ -13,7 +14,7 @@ Mọi dự án phải có:
 
 ```text
 manifest.json     format=qeapp, format_version=2, runtime=native, abi_version=6
-entry             native/x86_64/app.qen
+entry             native/<arch>/app.qen  (x86_64 cho host, arm64 cho thiết bị)
 icon              assets/icon.rgba, 64x64 BGRA, 16384 byte
 packaging/        package.json với format=qeapp-packaging, format_version=1
 ```
@@ -28,8 +29,38 @@ packaging/        package.json với format=qeapp-packaging, format_version=1
 | `storage.write` | ghi file |
 | `system.log` | `log_utf8` |
 
-Không khai báo quyền không dùng. Không tuyên bố hỗ trợ arm64 khi chỉ build
-x86_64.
+Không khai báo quyền không dùng.
+
+## Chọn kiến trúc `.qeapp`: x86_64 hay arm64
+
+Kiến trúc phải khớp **nơi chạy**, không phải nơi dev:
+
+| Đích chạy | `architecture` | `entry` | Lệnh build |
+|---|---|---|---|
+| Host Windows: `qeaf-run-host.exe`, `qeaf-sim` | `x86_64` | `native/x86_64/app.qen` | `qeaf.py build <project> --target x86_64` |
+| Điện thoại LinuxViolet (Redmi Note 7 Pro, arm64/aarch64) | `arm64` | `native/arm64/app.qen` | `qeaf.py build <project> --target arm64` |
+
+Quy tắc:
+
+- Dev/test trên máy Windows dùng `x86_64`; muốn cài lên điện thoại phải build
+  `arm64`.
+- `--target` chỉ đổi manifest **bên trong gói**, không sửa `manifest.json` trên
+  đĩa. Khi target khác kiến trúc manifest nguồn, tên file có hậu tố
+  `-arm64`/`-x86_64`; **manifest trong `.qeapp` là nguồn sự thật**, không đoán
+  theo tên file.
+- Không cài gói `x86_64` lên máy `arm64`: loader báo `ARCH_UNSUPPORTED`
+  ("Ứng dụng chỉ hỗ trợ kiến trúc x86_64; thiết bị này cần arm64").
+- Không chạy module `arm64` trên `qeaf-sim`/host `x86_64`.
+- Cần cả hai đích thì build hai lần, `qeaf validate` từng gói, và ghi rõ gói nào
+  dùng cho host, gói nào cho thiết bị.
+- Không tuyên bố hỗ trợ `arm64` khi chỉ build `x86_64` (và ngược lại).
+- Prebuilt `native/<arch>/app.qen` phải đúng kiến trúc; nếu không, xoá để SDK
+  build lại từ `src/`.
+- Kiểm tra nhanh manifest trong gói:
+
+  ```powershell
+  python -c "import zipfile,json; m=json.loads(zipfile.ZipFile(r'app.qeapp').read('manifest.json')); print(m['architecture'], m['entry'])"
+  ```
 
 ## Cấu trúc mã native
 
@@ -119,6 +150,10 @@ cd D:\desktop-webapps\VQEAFEngine
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate "...\app.qeapp" `
     --device violet --screenshot out.png
 ```
+
+`qeaf.py simulate` chạy trên host `x86_64`, nên chỉ dùng gói `x86_64`. Gói
+`arm64` kiểm bằng `qeaf validate` rồi cài trên thiết bị arm64; không chạy nó
+trên simulator `x86_64`.
 
 Điều kiện PASS:
 

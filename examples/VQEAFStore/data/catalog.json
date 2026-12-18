@@ -1,0 +1,69 @@
+{
+  "synced_at": "2026-12-17T12:40:55Z",
+  "source": {
+    "base": "app7L3FDYlhIdzIgh",
+    "tables": [
+      {
+        "id": "tblkUdQ2AM9tKpGkr",
+        "label": "Games"
+      },
+      {
+        "id": "tble5TvMN7pjDQDQD",
+        "label": "Apps"
+      }
+    ]
+  },
+  "apps": [
+    {
+      "id": "recF3iIbE4vpUpvPA",
+      "name": "Code Editor",
+      "summary": "Code editor là trình soạn thảo mã nguồn chuyên dụng giúp viết, chỉnh sửa và quản lý code nhanh chóng hơn so với trình soạn thảo văn bản thông thường",
+      "category": "Apps",
+      "version": "1.0.0",
+      "download_url": "https://res.cloudinary.com/doxuanhop/raw/upload/v1797464538/VQEAFStore/apps/codeeditor-qeapp/codeeditor-qeapp-arm64_qssifg.qeapp",
+      "icon_url": "",
+      "screenshots": [],
+      "created_time": "2026-12-16T23:42:42.000Z"
+    },
+    {
+      "id": "recG0Y6ZKTwNm34WT",
+      "name": "DOOM",
+      "summary": "DOOM là loạt game bắn súng góc nhìn thứ nhất (FPS) huyền thoại do id Software phát triển, nổi tiếng với nhịp độ cực nhanh, hỏa lực nặng và bối cảnh chiến đấu chống quỷ dữ từ Địa ngục.",
+      "category": "Games",
+      "version": "1.0.0",
+      "download_url": "https://res.cloudinary.com/doxuanhop/raw/upload/v1797463821/VQEAFStore/games/doom/vqeaf-doom_i1fvz4.qeapp",
+      "icon_url": "https://res.cloudinary.com/doxuanhop/image/upload/v1797463697/VQEAFStore/games/doom/icon-64_a0jgrx.png",
+      "screenshots": [],
+      "created_time": "2026-12-16T23:34:09.000Z"
+    },
+    {
+      "id": "recjfK4oChfsaN2Wz",
+      "name": "Flappy Bird",
+      "summary": "Flappy Bird là một trò chơi di động màn hình ngang nổi tiếng khó chơi ra mắt năm 2013 do nhà phát triển người Việt Nam Dong Nguyen (dưới tên .GEARS) tạo ra, trong đó bạn chạm vào màn hình để giữ cho một chú chim nhỏ bay lơ lửng giữa các ống màu xanh lá cây.",
+      "category": "Games",
+      "version": "1.0.0",
+      "download_url": "https://res.cloudinary.com/doxuanhop/raw/upload/v1797465987/VQEAFStore/games/flappy-bird-qeapp-native/vqeaf-flappy-bird_ay55lt.qeapp",
+      "icon_url": "https://res.cloudinary.com/doxuanhop/image/upload/v1797466266/VQEAFStore/games/flappy-bird-qeapp-native/icon_ujcibz.png",
+      "screenshots": [
+        "https://res.cloudinary.com/doxuanhop/image/upload/v1797465981/VQEAFStore/games/flappy-bird-qeapp-native/flappy-v6_solypd.png",
+        "https://res.cloudinary.com/doxuanhop/image/upload/v1797465982/VQEAFStore/games/flappy-bird-qeapp-native/flappy-idle_ocv8ro.png",
+        "https://res.cloudinary.com/doxuanhop/image/upload/v1797465982/VQEAFStore/games/flappy-bird-qeapp-native/flappy-over_ygv6oj.png",
+        "https://res.cloudinary.com/doxuanhop/image/upload/v1797465983/VQEAFStore/games/flappy-bird-qeapp-native/flappy-play_obep27.png",
+        "https://res.cloudinary.com/doxuanhop/image/upload/v1797465984/VQEAFStore/games/flappy-bird-qeapp-native/flappy-score_j8lgn8.png",
+        "https://res.cloudinary.com/doxuanhop/image/upload/v1797465985/VQEAFStore/games/flappy-bird-qeapp-native/flappy-start_vcf7xf.png"
+      ],
+      "created_time": "2026-12-17T00:06:43.000Z"
+    },
+    {
+      "id": "recPF1gGALNNWY3fw",
+      "name": "Terminal",
+      "summary": "Terminal thường dùng để chỉ giao diện dòng lệnh điều khiển máy tính bằng văn bản, nhưng tùy ngữ cảnh còn có nhiều nghĩa khác.",
+      "category": "Apps",
+      "version": "1.0.0",
+      "download_url": "https://res.cloudinary.com/doxuanhop/raw/upload/v1797466385/VQEAFStore/apps/terminal-qeapp-native/terminal-qeapp-native-arm64_czh82u.qeapp",
+      "icon_url": "https://res.cloudinary.com/doxuanhop/image/upload/v1797466374/VQEAFStore/apps/terminal-qeapp-native/icon-64_izvoao.png",
+      "screenshots": [],
+      "created_time": "2026-12-17T00:13:16.000Z"
+    }
+  ]
+}

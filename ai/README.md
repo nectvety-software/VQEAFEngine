@@ -29,10 +29,12 @@ trong `sdk/rust`; **không** có engine Rust cũ hay `qeaf-engine.exe`.
 | Cấu trúc dự án và quyền sở hữu file | `skills/qeafengine-agent/references/project-layout.md` |
 | Lỗi build/chạy/ABI/font | `skills/qeafengine-agent/references/troubleshooting.md` |
 | Chọn font cho app (`manifest.font`) | `docs/FONTS.md`, Recipe 7 trong `skills/qeafengine-agent/SKILLS.md` |
+| Font thật trong app (không phụ thuộc `manifest.font`) | `docs/FONTS_LIBRARY.md`, `framework/application_api/qeaf_fonts.h`, `libs/fonts/rust/fonts.rs` |
 | Python SDK / Rust tooling | `sdk/cli/README.md`, `crates/README.md` |
 | **Dựng lại app mẫu Danh sách sản phẩm** | `prompts/productlist-qeapp-prompt.md` |
 | Hợp đồng gói/ABI cho app mới | `prompts/qeaf-app-project-prompt.md` |
 | **Tích hợp SDK/API mới với LinuxViolet (hai chiều)** | `prompts/sdk-os-integration-prompt.md` |
+| **Tạo / cập nhật thư viện Rust + đóng gói `.vqe`** | `docs/RUST_LIBRARIES.md`, `prompts/rust-library-vqe-prompt.md` |
 | Thành phần, khối dựng sẵn, token | `docs/COMPONENTS.md` (sinh tự động) |
 | Công thức triển khai | `skills/qeafengine-agent/SKILLS.md` |
 
@@ -49,7 +51,9 @@ trong `sdk/rust`; **không** có engine Rust cũ hay `qeaf-engine.exe`.
 5. `manifest.font` là metadata cho IDE/designer và SDK validation; **không phải
    font runtime**. Cả `qeaf-sim` và LinuxViolet đều vẽ face 8×8, không đọc
    trường này. Hai nơi phải khớp: `fonts/font_catalog.json` và `KNOWN_FONTS`
-   trong `sdk/cli/qeaf.py`. App muốn TTF phải tự mang font và tự render.
+   trong `sdk/cli/qeaf.py`. App muốn TTF phải tự mang font và tự render; thư
+   viện `org.vqeafengine.fonts` (`qeaf_fonts.h` / `fonts.rs`) làm sẵn việc đó
+   (ngoại lệ nhúng font có chủ ý, xem `docs/FONTS_LIBRARY.md`).
 6. Không tuyên bố PASS nếu chưa chạy gói thật và có log + ảnh panel/raw
    framebuffer + pixel hash tương ứng.
 7. **Không push khi `origin` trỏ `VXPEngine`.** Remote không phải nguồn sự thật

@@ -17,7 +17,7 @@ because a 240×320 pen UI and a 720×1560 touch UI share almost nothing.
 | Storage | 14 × 1280-byte FAT-style documents, read-only | six starter files in rodata, edited in RAM |
 | Highlighting | text-only roles, one draw call per run | same roles, colour runs with per-role palette |
 | Status bar | none | ROM-style bar (clock, signal, Wi-Fi, battery) |
-| Architectures | arm64 primary | x86_64 primary (manifest entry), arm64 built too |
+| Architectures | arm64 primary | arm64 primary (manifest entry); x86_64 for the host simulator |
 
 The old files are in `legacy/` and are not compiled. `tests/test_project.py`
 asserts they never reappear under `src/`, because a stray `qeaf_code_app.c`
@@ -93,16 +93,16 @@ consequences are visible in the source:
 * `.eh_frame` and `.debug_*` are dropped by `qenlink`'s section filter, so
   unwind data is harmless even though it is not position-independent.
 
-The manifest keeps `native/x86_64/app.qen` as its default because this example
-is the host-simulator demo. The arm64 module is produced from the same source
-without editing the manifest:
+The manifest keeps `native/arm64/app.qen` as its default because the package is
+the device app. The host simulator runs x86_64 modules only, so host testing
+overrides the target without editing the manifest:
 
 ```bat
-python sdk\cli\qeaf.py build examples\codeeditor-qeapp --target arm64 --config release
-python sdk\cli\qeaf.py inspect examples\codeeditor-qeapp\build\releases\codeeditor-qeapp-arm64.qeapp
+python sdk\cli\qeaf.py build examples\codeeditor-qeapp --target x86_64 --config release
+python sdk\cli\qeaf.py inspect examples\codeeditor-qeapp\build\releases\codeeditor-qeapp-x86_64.qeapp
 ```
 
-The committed `native/arm64/app.qen` was produced that way.
+The committed `native/arm64/app.qen` is the device module.
 
 ## Verification
 

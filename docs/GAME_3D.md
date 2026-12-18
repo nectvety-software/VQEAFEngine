@@ -123,7 +123,7 @@ camera** — it is the cheaper fix and it is the real cause.
 
 ---
 
-## The module arena is 8 MiB, and `.bss` is not in the package
+## The module arena is bounded (8 MiB on the old image, 256 MiB now), and `.bss` is not in the package
 
 The renderer needs:
 
@@ -137,7 +137,7 @@ That arena is `.bss`: allocated at load, never stored in the file. A 5.6 MB aren
 therefore still ships inside a **40 KB** `.qeapp`, which is why the numbers below
 cost nothing in package size.
 
-| viewport | .bss for the two buffers | fits in 8 MiB |
+| viewport | .bss for the two buffers | fits in 8 MiB budget |
 |---|---|---|
 | 360 × 780 | 1.68 MB | yes |
 | 720 × 460 | 1.94 MB | yes |
@@ -145,7 +145,7 @@ cost nothing in package size.
 | 720 × 1300 | 5.62 MB | yes |
 | 720 × 1560 (full canvas) | 6.74 MB | yes, but nothing left for the HUD |
 
-### The limit has two very different values
+### The limit has several very different values
 
 Historically the **host simulator** refused anything over 2 MiB while the
 **device** accepted 8 MiB, so a module that ran on the phone failed in
@@ -153,9 +153,11 @@ Historically the **host simulator** refused anything over 2 MiB while the
 
 | side | constant | value |
 |---|---|---|
-| device package reader | `QEAPP_NATIVE_MAX` (`homo/framework/qeapp_check.h`) | 8 MiB |
-| device loader | `QEN_MAX_MODULE` (`tools/qeaf/src/qen_loader.c`) | 8 MiB |
-| host simulator (before) | hard-coded compare in `qeaf-sim.exe` | **2 MiB** |
+| device package reader (QEAFIVELS/Homo) | `QEAPP_NATIVE_MAX` (`homo/framework/qeapp_check.h`) | 8 MiB (cần nâng nếu dùng image này) |
+| device package file (QEAFIVELS/Homo) | `QEAPP_MAX_FILE` | 2 MiB |
+| device loader (LinuxViolet) | `QEN_MAX_MODULE` (`tools/qeaf/src/qen_loader.c`) | đã bỏ, tới `UINT32_MAX` |
+| host simulator | `QEN_MAX_MODULE` + arena bound | **256 MiB** |
+| Rust format crate | `MAX_MODULE_SIZE` (`crates/qeaf-format/src/qen.rs`) | **256 MiB** |
 
 The simulator's sources are no longer in this repository, so the bound could not
 be fixed at the origin. `sdk/tools/sim_arena_bound.py --raise` now patches it in
@@ -166,9 +168,12 @@ proves the raised binary loads it.
 
 Two consequences worth remembering:
 
-* **`.qeapp` files stay under 2 MiB regardless**, because the *package* cap is a
-  separate limit (`QEAPP_MAX_FILE`, 2 MiB, and `QEAPP_STORE_MAX_PACKAGE`,
-  512 KiB for the on-device store). The arena is not part of either.
+* **The SDK build of `.qeapp` has no package size cap**: the old 512 KiB /
+  32-entry limits were SDK policy, not something `qeaf-install` enforces, and
+  they are gone (only the 4 GiB zip-bomb guard remains). The OS headers still
+  define their own constants (`QEAPP_MAX_FILE`, `QEAPP_STORE_MAX_PACKAGE`), but
+  the arena is not part of them; the simulator and the Rust format crate now
+  accept modules up to 256 MiB.
 * If you build against an old `qeaf-sim.exe` from elsewhere, you get the old
   2 MiB bound and `qeaf_g3_begin` will fail exactly as before. Run
   `python sdk/tools/sim_arena_bound.py --show build/qeapp-simulator/qeaf-sim.exe`
@@ -341,7 +346,7 @@ blue sky reads as beige. `test_demo.py` reads `--fb` and decodes `(i+2, i+1, i)`
 
 ## Reference demo
 
-`examples/game3d-qeapp-native` — two scenes, one app:
+`examples/game3d-qeapp-native` — three scenes, one app:
 
 * **3D**: sky gradient, fogged ground plane with a depth-tested grid, an
   8-vertex / 12-triangle column rotating about Y, six depth-sorted billboards at
@@ -349,10 +354,30 @@ blue sky reads as beige. `test_demo.py` reads `--fb` and decodes `(i+2, i+1, i)`
 * **2.5D**: an 8×8 diamond checkerboard drawn in painter order by `x + y`, five
   extruded blocks at four heights, a highlighted lane, and a tap that
   unprojects to a continuous world point.
-* two real buttons (SWITCH / BURST) instead of a hidden gesture zone, because a
-  tap region the user has to guess is not a feature.
-* 720 × 460 viewport, chosen by the arena budget and the horizontal field, not
-  by taste.
+* **FPS**: a first-person corridor rendered at 360×780 with a u16 depth buffer,
+  upscaled 2× to the 720×1560 canvas, with sector meshes streamed from
+  `assets/sectors/*.msh` through `api->read_file()` and evicted from a two-slot
+  LRU pool.
+* two real buttons (SWITCH / BURST) plus an FPS entry button instead of a hidden
+  gesture zone, because a tap region the user has to guess is not a feature.
+* 720 × 460 viewport for the engine scenes, chosen by the arena budget and the
+  horizontal field, not by taste.
+
+### FPS scene
+
+The FPS target is deliberately smaller than the canvas: 360×780 RGB565 plus a
+u16 depth buffer is 1.1 MB, and presenting duplicates each pixel into a 2×2
+block (one `blit_pixels` per internal row, height 2). Depth stores scaled 1/z,
+so larger is nearer and a single compare resolves walls, floor and ceiling.
+
+Geometry lives on disk, not in the module. `tools/gen_sectors.py` writes the
+QMSH files; the app reads the sector containing the player, keeps two in a
+LRU pool and logs `stream load N` / `stream evict N`. The module therefore does
+not grow when a level grows, which is the whole point of the split.
+
+The frame-time test runs 40 FPS frames in `qeaf-sim.exe`, subtracts a baseline
+run and asserts the average is inside the 30 fps budget (it measures ~1–2 ms
+per frame on a desktop CPU).
 
 ---
 
@@ -361,9 +386,11 @@ blue sky reads as beige. `test_demo.py` reads `--fb` and decodes `(i+2, i+1, i)`
 * **No audio.** No entry exists in ABI v6 or v7. This is not an engine gap.
 * **No GPU.** Software rasterising only; cost scales with pixel count, which is
   why the arena budget above forces a modest viewport.
-* **No textures.** Flat shading and `qeaf_g3_shade` per face. A textured triangle
-  needs a per-pixel UV walk and a sampler; the ABI has no `blit_scaled` either,
-  so billboards are scaled by the CPU in `qeaf_g3_draw_billboard`.
+* **No textures in `qeaf_game3d`.** Flat shading and `qeaf_g3_shade` per face.
+  A textured triangle needs a per-pixel UV walk and a sampler; the ABI has no
+  `blit_scaled` either, so billboards are scaled by the CPU in
+  `qeaf_g3_draw_billboard`. The FPS scene uses its own small textured-column
+  rasteriser instead.
 * **No shadows, no lighting model beyond one directional vector plus ambient.**
 * **No general 3D clipper for lines.** `qeaf_g3_clip_near` handles triangles;
   the demo's ground grid walks segments in world space and drops samples behind

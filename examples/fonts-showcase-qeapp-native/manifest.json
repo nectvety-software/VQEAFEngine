@@ -1,0 +1,25 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 8,
+  "runtime": "native",
+  "id": "org.vqeaf.fonts-showcase",
+  "name": "Fonts Showcase",
+  "version": "1.0.0",
+  "description": "Fifteen Google Fonts families (the original six plus Montserrat, TikTok Sans, Noto Sans Cuneiform and curated Vietnamese families) at one cap-height-normalized size, with paged family cards, selectable family/weight/size and ABI v8 font scale via qeaf_fonts.h.",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "ubuntu",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive"
+  ],
+  "dependencies": [],
+  "signature": null
+}

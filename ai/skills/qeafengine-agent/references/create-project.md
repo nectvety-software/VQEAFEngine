@@ -32,7 +32,7 @@ Hoặc copy `template_qeapp_native/` rồi sửa ba file dưới.
   "author": "you",
   "entry": "native/x86_64/app.qen",
   "icon": "assets/icon.rgba",
-  "font": "roboto",
+  "font": "ubuntu",
   "min_os": "0.2.0",
   "architecture": ["x86_64"],
   "permissions": ["ui.display"],

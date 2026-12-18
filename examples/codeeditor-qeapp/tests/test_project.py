@@ -123,8 +123,8 @@ class CodeEditorProjectTests(unittest.TestCase):
         self.assertEqual(manifest["abi_version"], 8)
         self.assertEqual(manifest["runtime"], "native")
         self.assertEqual(manifest["id"], "org.vqeaf.codeeditor")
-        self.assertEqual(manifest["entry"], "native/x86_64/app.qen")
-        self.assertEqual(manifest["architecture"], ["x86_64"])
+        self.assertEqual(manifest["entry"], "native/arm64/app.qen")
+        self.assertEqual(manifest["architecture"], ["arm64"])
         # v8 gives the editor the shared OS clipboard, the system keyboard and
         # app-private project files (v7 disk storage).
         self.assertEqual(set(manifest["permissions"]),
@@ -152,7 +152,7 @@ class CodeEditorProjectTests(unittest.TestCase):
         manifest = self.manifest()
         module = (self.project / manifest["entry"]).read_bytes()
         self.assertGreater(len(module), 4096)
-        self.assertEqual(self.qen.validate_module(module, "x86_64"), [])
+        self.assertEqual(self.qen.validate_module(module, "arm64"), [])
 
         imports, exports = self.qen.read_tables(module)
         # A v8 module imports exactly one table. `qeaf_app_api_v6` here would
@@ -169,10 +169,11 @@ class CodeEditorProjectTests(unittest.TestCase):
         self.assertTrue(b"PASTE" in module)
         self.assertTrue(b"Tap code for OS keyboard" in module)
 
-        # The ROM status bar, pinned at the binary level: the retired iOS bar
-        # drew "9:41" and "5G".
-        self.assertIn(b"05:00", strings)
-        self.assertIn(b"78%", strings)
+        # The ROM-style status bar (fake clock, signal, Wi-Fi, battery) was
+        # removed from the layout, so none of its strings may ship - nor the
+        # retired iOS ones ("9:41", "5G") it replaced.
+        self.assertNotIn(b"05:00", strings)
+        self.assertNotIn(b"78%", strings)
         self.assertNotIn(b"9:41", strings)
         self.assertNotIn(b"5G", strings)
         self.assertIn(b"Code Editor", strings)

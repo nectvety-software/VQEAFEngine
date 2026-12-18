@@ -15,12 +15,21 @@ import pathlib
 import sys
 
 DECLARATION = '''KNOWN_FONTS = (
-    "roboto",
     "google-sans-flex",
+    "roboto",
     "ubuntu",
     "kanit",
     "prompt",
     "bitcount-single",
+    "montserrat",
+    "tiktok-sans",
+    "noto-sans-cuneiform",
+    "be-vietnam-pro",
+    "inter",
+    "open-sans",
+    "noto-sans",
+    "oswald",
+    "playfair-display",
 )
 
 '''

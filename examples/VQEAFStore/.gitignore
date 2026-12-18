@@ -1,0 +1,13 @@
+# Airtable credentials - never commit
+connect.txt
+connect.enc
+
+# Build output
+build/
+native/
+downloads/
+
+# Python
+__pycache__/
+*.pyc
+.venv/

@@ -1,0 +1,26 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 9,
+  "runtime": "native",
+  "id": "org.vqeaf.vpnx95",
+  "name": "VPN X-95",
+  "version": "1.0.0",
+  "description": "SSTP / VPN Gate client front-end for QEAF OS",
+  "publisher": "Qeafivels Software",
+  "author": "VPN X-95",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "roboto",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive",
+    "net.internet"
+  ],
+  "dependencies": [],
+  "signature": null
+}

@@ -12,7 +12,7 @@
   "modified_at": "2026-12-09T08:26:53.747682+00:00",
   "qeapp": {
     "id": "org.vqeaf.productlist",
-    "entry": "native/x86_64/app.qen",
+    "entry": "native/arm64/app.qen",
     "format_version": 2,
     "package_basename": "productlist-qeapp"
   }

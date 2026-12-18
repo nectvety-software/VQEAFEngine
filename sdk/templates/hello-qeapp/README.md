@@ -119,6 +119,7 @@ Release includes the compiled entry, assets, manifest, and `SIGNATURE`.
 Packaging metadata, tests, compiler launchers, and build scripts are not
 included. Debug adds `debug/source-map.json` and original sources; there is
 no debugger support. Packages use ZIP_STORED, deterministic ZIP timestamps,
-and development-only HMAC signatures, with limits of 32 entries and 512 KiB.
+and development-only HMAC signatures. There is no package size or entry-count
+limit for development builds (only the 4 GiB zip-bomb guard).
 Metadata/runtime ABI remains v1. These host-side instructions do not claim
 hardware support and do not flash or install anything on a device.

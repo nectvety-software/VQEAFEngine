@@ -59,8 +59,17 @@ FONT_IDS = (
     "kanit",
     "prompt",
     "bitcount-single",
+    "montserrat",
+    "tiktok-sans",
+    "noto-sans-cuneiform",
+    "be-vietnam-pro",
+    "inter",
+    "open-sans",
+    "noto-sans",
+    "oswald",
+    "playfair-display",
 )
-DEFAULT_FONT_ID = "roboto"
+DEFAULT_FONT_ID = "ubuntu"
 
 
 def known_font_ids() -> tuple[str, ...]:

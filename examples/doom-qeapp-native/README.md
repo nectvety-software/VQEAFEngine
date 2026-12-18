@@ -15,11 +15,10 @@ centred).
 
 ## Build
 
-The package contains a 4.2 MiB WAD, so it intentionally exceeds the SDK's
-default 512 KiB package ceiling:
+The package contains a 4.2 MiB WAD. Development builds have no package size
+ceiling, so no environment override is needed:
 
 ```sh
-set VQEAF_QEAPP_MAX_BYTES=8388608
 python sdk/cli/qeaf.py build examples/doom-qeapp-native --config release
 ```
 
@@ -92,7 +91,9 @@ LinuxViolet's `qen_loader.c` maps modules at `0x40000000`. A stock older
 
 - Fixed-base QEN modules are a runtime contract: the loader must map at
   0x40000000. Two modules cannot share that address in one process.
-- Package is >512 KiB; installers that enforce the old ceiling will reject it.
+- The package is >512 KiB (4.2 MiB WAD). The SDK build no longer caps package
+  size; only an older SDK or an installer that still enforces the retired
+  512 KiB ceiling would reject it.
 - Doom software-renders 320×200 and the host blits 600 rows/frame; 1080p is not
   involved, but long demos still cost CPU.
 - No audio, no save-game writes (stdio writes are stubbed), no network.

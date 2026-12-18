@@ -8,11 +8,17 @@ is hard-coded in the binary:
     module arena %zu bytes exceeds bound %u
 
 The bound is 2 MiB. That number is not a hardware limit and it is not what the
-device enforces: the device-side package reader uses `QEAPP_NATIVE_MAX`
-(`8u * 1024u * 1024u`, 8 MiB) in `homo/framework/qeapp_check.h`, and the device
-loader in `tools/qeaf/src/qen_loader.c` maps `code + rodata + data + bss` with
-`QEN_MAX_MODULE` (also 8 MiB). So the simulator was rejecting modules the phone
-accepts -- a 4x mismatch that only ever blocked development.
+device enforces: LinuxViolet's loader
+(`tools/qeaf/src/qen_loader.c`) maps `code + rodata + data + bss` with no fixed
+cap beyond the 32-bit module size, and the Homo/QEAFIVELS package reader uses
+`QEAPP_NATIVE_MAX` in `homo/framework/qeapp_check.h`. So the simulator was
+rejecting modules the phone accepts -- a mismatch that only ever blocked
+development.
+
+This tool now raises the simulator to 256 MiB, sized for the 6 GB Redmi Note 7
+Pro target and large native modules (the Google Fonts library alone is ~7.5 MB
+and grows with every embedded family). Use `--set` to pick a smaller bound when
+targeting an image that still enforces one.
 
 The arena is `.bss`: it is allocated at load and is never stored in the file, so
 a 5 MiB arena still ships inside a 40 KB `.qeapp`. That is why raising the bound
@@ -42,8 +48,8 @@ reported as unsupported instead of being corrupted.
 Usage
 -----
     python sdk/tools/sim_arena_bound.py --show build/qeapp-simulator/qeaf-sim.exe
-    python sdk/tools/sim_arena_bound.py --set 8388608 <exe>
-    python sdk/tools/sim_arena_bound.py --raise <exe>      # idempotent, 8 MiB
+    python sdk/tools/sim_arena_bound.py --set 268435456 <exe>
+    python sdk/tools/sim_arena_bound.py --raise <exe>      # idempotent, 256 MiB
 
 `build_release.ps1` runs `--raise` after staging the simulator, so every shipped
 build carries the device's bound rather than the simulator's old one.
@@ -60,7 +66,7 @@ from pathlib import Path
 
 # What the device accepts. Keep this in step with QEAPP_NATIVE_MAX in
 # homo/framework/qeapp_check.h and QEN_MAX_MODULE in tools/qeaf/src/qen_loader.c.
-DEVICE_BOUND = 8 * 1024 * 1024
+DEVICE_BOUND = 256 * 1024 * 1024
 
 ARENA_FORMAT = b"module arena %zu bytes exceeds bound %u"
 

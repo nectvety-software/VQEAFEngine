@@ -108,7 +108,8 @@ Lưu ý:
   ```
 
   Kích thước quan sát (x86_64): module ~400 KB (code ~154 KB, rodata ~245 KB
-  gồm TTF 243 KB, bss ~7,35 MiB < trần 8 MiB), gói ~417 KB (< trần 512 KiB).
+  gồm TTF 243 KB, bss ~7,35 MiB < trần 256 MiB), gói ~417 KB (SDK không đóng
+  trần dung lượng/số entry).
 - Chạy: `qeaf simulate` dùng `qeaf-sim.exe` **ABI v9** (dựng từ
   `sdk/simulator/win32`) cho gói x86_64; gói arm64 chạy bằng LinuxViolet
   `qeaf-run-host`/`qeaf-run`:

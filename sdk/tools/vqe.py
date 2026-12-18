@@ -52,6 +52,11 @@ ROOT = Path(__file__).resolve().parents[2]
 LIBS_DIR = ROOT / "libs" / "vqgraphies"
 DIST_DIR = ROOT / "dist" / "vqe"
 BUILD_DIR = ROOT / "build" / "vqe"
+# Prebuilt NovaLinux OS UI component packages (synced from LinuxViolet
+# tools/ui-kit by tools/vqe-os/vqe_os.py pack); copied into dist/vqe and
+# bundled with the QEAF libraries so developers consume the exact same
+# status bar / keyboard / clipboard / gesture / UI components.
+EXTERNAL_OSUI_DIR = ROOT / "libs" / "novalinux-osui" / "vqe"
 MANIFEST_NAME = "manifest.vqe.json"
 CHECKSUMS_NAME = "checksums.sha256"
 LOCK_NAME = "vqe-resolve.json"
@@ -403,7 +408,8 @@ def vqg_layers(version):
 
 
 def framework_specs(version):
-    """Header-only QEAF libraries shipped in framework/application_api.
+    """Header-only QEAF libraries shipped in framework/application_api and
+    framework/render.
 
     Each package copies its header(s) into include/ and declares the
     dependencies whose headers it includes. Kind ``header`` has no prebuilt
@@ -412,7 +418,8 @@ def framework_specs(version):
     src_headers = ROOT / "framework" / "application_api"
 
     def spec(key, name, description, headers, components, deps=(),
-             docs=()):
+             docs=(), src_dir=None, doc_sources=None, extra_copy=()):
+        source = Path(src_dir) if src_dir is not None else src_headers
         return {
             "key": key,
             "id": "org.vqeafengine." + key,
@@ -421,10 +428,12 @@ def framework_specs(version):
             "kind": "header",
             "description": description,
             "headers": ["include/" + h for h in headers],
-            "copy": [("include/" + h, src_headers / h) for h in headers],
+            "copy": [("include/" + h, source / h) for h in headers]
+                    + list(extra_copy),
             "components": components,
             "deps": list(deps),
             "docs": list(docs),
+            "doc_sources": dict(doc_sources or {}),
         }
 
     specs = [
@@ -459,6 +468,207 @@ def framework_specs(version):
                 ("scrollbar", "qeaf_md_scrollbar", "include/qeaf_material.h", "Scrollbar"),
             ],
             deps=("org.vqeafengine.qeaf",),
+        ),
+        spec(
+            "button-effects",
+            "QEAF button effects",
+            "Material 3 button effects: state layers (hover/press/toggle), "
+            "water-drop ripple, splash, elevation response and press inset, "
+            "with the Rust reference implementation.",
+            ["qeaf_button_effects.h"],
+            [
+                ("effects", "qeaf_bx_button_tick", "include/qeaf_button_effects.h",
+                 "State layers, water drops and animation"),
+                ("button", "qeaf_bx_draw_button", "include/qeaf_button_effects.h",
+                 "Material button drawing with water effects"),
+                ("blend", "qeaf_bx_blend", "include/qeaf_button_effects.h",
+                 "RGB565 integer blending"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/BUTTON_EFFECTS.md",),
+            extra_copy=[
+                ("src/effects.rs", ROOT / "libs" / "button-effects" / "rust" / "effects.rs"),
+            ],
+        ),
+        spec(
+            "box-shadow",
+            "QEAF box shadows",
+            "Port of the getcssscan CSS box-shadow collection: 96 presets as "
+            "RGB565 layers with integer-blend drawing helpers, plus the Rust "
+            "reference implementation.",
+            ["qeaf_box_shadow.h"],
+            [
+                ("presets", "qeaf_sh_preset", "include/qeaf_box_shadow.h",
+                 "96 box-shadow presets"),
+                ("draw", "qeaf_sh_draw", "include/qeaf_box_shadow.h",
+                 "Outer shadow drawing"),
+                ("inset", "qeaf_sh_draw_inset", "include/qeaf_box_shadow.h",
+                 "Inset shadow drawing"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/BOX_SHADOW.md",),
+            extra_copy=[
+                ("src/box_shadow.rs", ROOT / "libs" / "box-shadow" / "rust" / "box_shadow.rs"),
+            ],
+        ),
+        spec(
+            "popup-notify",
+            "QEAF pop-up notifications",
+            "Material-style pop-up notifications: four tonal kinds (info, "
+            "success, warning, error), a fixed-capacity stacked slide / hold / "
+            "exit lifecycle with countdown bar, tap-to-dismiss, word wrap and "
+            "RGB565 blending, plus the Rust reference implementation.",
+            ["qeaf_popup_notify.h"],
+            [
+                ("center", "qeaf_pn_push", "include/qeaf_popup_notify.h",
+                 "Notice stack: push, tick, dismiss"),
+                ("layout", "qeaf_pn_measure_card", "include/qeaf_popup_notify.h",
+                 "Card measure, word wrap and placement"),
+                ("draw", "qeaf_pn_draw", "include/qeaf_popup_notify.h",
+                 "Card painting, icons and countdown bar"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/POPUP_NOTIFY.md",),
+            extra_copy=[
+                ("src/popup_notify.rs", ROOT / "libs" / "popup-notify" / "rust" / "popup_notify.rs"),
+            ],
+        ),
+        spec(
+            "http",
+            "QEAF HTTP clients",
+            "HTTP/1.1 and HTTP/2 (h2c) client state machines over a transport "
+            "vtable: request building, chunked and close-delimited bodies, "
+            "HPACK with Huffman decode, flow control, plus Rust ports.",
+            ["qeaf_http.h", "qeaf_http2.h"],
+            [
+                ("http1", "qeaf_http_poll", "include/qeaf_http.h",
+                 "HTTP/1.1 client state machine"),
+                ("http2", "qeaf_h2_poll", "include/qeaf_http2.h",
+                 "HTTP/2 h2c client with HPACK and flow control"),
+                ("hpack", "qeaf_h2_hpack_decode", "include/qeaf_http2.h",
+                 "HPACK encode/decode (static, dynamic, Huffman)"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/HTTP.md",),
+            extra_copy=[
+                ("src/http.rs", ROOT / "libs" / "http" / "rust" / "http.rs"),
+                ("src/http2.rs", ROOT / "libs" / "http" / "rust" / "http2.rs"),
+            ],
+        ),
+        spec(
+            "dynamic-components",
+            "QEAF dynamic components",
+            "Runtime component registry ported from DynamicComponents-AI2: "
+            "ID lifecycle, properties by name, metadata tables, ordering, "
+            "and JSON schema templates, with the Rust reference port.",
+            ["qeaf_dynamic_components.h"],
+            [
+                ("registry", "qeaf_dyn_create", "include/qeaf_dynamic_components.h",
+                 "Component slots, IDs and lifecycle"),
+                ("properties", "qeaf_dyn_set_property",
+                 "include/qeaf_dynamic_components.h",
+                 "Property get/set/invoke by name"),
+                ("schema", "qeaf_dyn_schema", "include/qeaf_dynamic_components.h",
+                 "JSON schema templates with parameters"),
+                ("layout", "qeaf_dyn_layout", "include/qeaf_dynamic_components.h",
+                 "Widget layout and renderer-driven drawing"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/DYNAMIC_COMPONENTS.md",),
+            extra_copy=[
+                ("src/dynamic_components.rs",
+                 ROOT / "libs" / "dynamic-components" / "rust" / "dynamic_components.rs"),
+            ],
+        ),
+        spec(
+            "radio",
+            "QEAF radio styles",
+            "33 CSS radio styles from getcssscan as compact visual descriptors "
+            "with a renderer vtable, plus the Rust reference implementation.",
+            ["qeaf_radio.h"],
+            [
+                ("styles", "qeaf_radio_style", "include/qeaf_radio.h",
+                 "33 radio style presets"),
+                ("draw", "qeaf_radio_draw", "include/qeaf_radio.h",
+                 "Radio and label drawing"),
+                ("blend", "qeaf_radio_blend", "include/qeaf_radio.h",
+                 "RGB565 integer blending"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/RADIO.md",),
+            extra_copy=[
+                ("src/radio.rs", ROOT / "libs" / "radio" / "rust" / "radio.rs"),
+            ],
+        ),
+        spec(
+            "floating-view",
+            "QEAF floating views",
+            "Floating layer model ported from FloatingViewAIX: permission-gated "
+            "show/dismiss/restore, draggable position with the original 5 px "
+            "threshold, click, focus, and 9-gravity overlap placement, plus the "
+            "Rust reference port.",
+            ["qeaf_floating_view.h"],
+            [
+                ("lifecycle", "qeaf_fv_show", "include/qeaf_floating_view.h",
+                 "Setup, show, dismiss and restore"),
+                ("touch", "qeaf_fv_touch", "include/qeaf_floating_view.h",
+                 "Drag threshold, click and position events"),
+                ("position", "qeaf_fv_set_position", "include/qeaf_floating_view.h",
+                 "Position get/set and focus"),
+                ("overlap", "qeaf_fv_overlap", "include/qeaf_floating_view.h",
+                 "9-gravity overlap placement with margins"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/FLOATING_VIEW.md",),
+            extra_copy=[
+                ("src/floating_view.rs",
+                 ROOT / "libs" / "floating-view" / "rust" / "floating_view.rs"),
+            ],
+        ),
+        spec(
+            "plyr",
+            "QEAF media player model",
+            "Media player model ported from Plyrio: media types, 12 UI "
+            "controls, subtitle tracks, quality selection, transport, speed, "
+            "loop, visibility toggles, events and hh:mm:ss formatting, plus "
+            "the Rust reference port.",
+            ["qeaf_plyr.h"],
+            [
+                ("initialize", "qeaf_plyr_initialize", "include/qeaf_plyr.h",
+                 "Media type, controls and source setup"),
+                ("transport", "qeaf_plyr_play", "include/qeaf_plyr.h",
+                 "Play, pause, stop, seek, forward, rewind"),
+                ("tracks", "qeaf_plyr_add_subtitle", "include/qeaf_plyr.h",
+                 "Subtitle tracks and quality selection"),
+                ("events", "qeaf_plyr_next_event", "include/qeaf_plyr.h",
+                 "Event queue (ready, play, pause, complete, metadata, ...)"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/PLYR.md",),
+            extra_copy=[
+                ("src/plyr.rs", ROOT / "libs" / "plyr" / "rust" / "plyr.rs"),
+            ],
+        ),
+        spec(
+            "flubber",
+            "QEAF animation presets",
+            "Android-style animation engine ported from Flubber: 41 presets, "
+            "31 curves (cubic bezier, spring, linear), a body builder and an "
+            "animator with events, plus the Rust reference port.",
+            ["qeaf_flubber.h"],
+            [
+                ("curves", "qeaf_fl_ease", "include/qeaf_flubber.h",
+                 "31 curves: bezier, spring, linear"),
+                ("presets", "qeaf_fl_sample", "include/qeaf_flubber.h",
+                 "41 animation presets sampled as a transform"),
+                ("animator", "qeaf_fl_advance", "include/qeaf_flubber.h",
+                 "Timeline, repeat modes and events"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/FLUBBER.md",),
+            extra_copy=[
+                ("src/flubber.rs", ROOT / "libs" / "flubber" / "rust" / "flubber.rs"),
+            ],
         ),
         spec(
             "game2d",
@@ -504,6 +714,25 @@ def framework_specs(version):
             ],
             deps=("org.vqeafengine.game2d",),
             docs=("docs/GRAPHICS_LIBRARY.md", "docs/GAME_3D.md"),
+        ),
+        spec(
+            "render",
+            "QEAF render backend interface",
+            "Backend-agnostic render interface: the software RGB565 backend "
+            "that wraps qeaf_game3d, and a GPU adapter stub that fails cleanly "
+            "on images without qeaf_gpu_api.",
+            ["qeaf_render.h", "backend_soft.h", "backend_gpu.h"],
+            [
+                ("interface", "qeaf_render_backend", "include/qeaf_render.h",
+                 "Backend vtable, camera, target, mesh/texture/material"),
+                ("soft", "qeaf_soft_backend_make", "include/backend_soft.h",
+                 "Software RGB565 backend over qeaf_game3d"),
+                ("gpu", "qeaf_gpu_backend_make", "include/backend_gpu.h",
+                 "GPU adapter stub: clean unsupported without qeaf_gpu_api"),
+            ],
+            deps=("org.vqeafengine.qeaf", "org.vqeafengine.game3d"),
+            src_dir=ROOT / "framework" / "render",
+            docs=("docs/RENDER_BACKEND.md",),
         ),
         spec(
             "gamepad-ui",
@@ -574,6 +803,84 @@ def framework_specs(version):
             deps=("org.vqeafengine.qeaf",),
             docs=("docs/OS_SERVICES.md", "docs/KEYBOARD.md",
                   "docs/ABI_V7.md", "docs/ABI_V8.md"),
+        ),
+        spec(
+            "json",
+            "QEAF JSON",
+            "Header-only JSON parser and writer helpers: a DOM parsed into a "
+            "caller-provided node pool (no malloc, no float), span strings "
+            "with \\u decoding, and a bounded writer.",
+            ["qeaf_json.h"],
+            [
+                ("parse", "qeaf_json_parse", "include/qeaf_json.h",
+                 "DOM parser into a caller-provided node pool"),
+                ("read", "qeaf_json_*", "include/qeaf_json.h",
+                 "Lookup, iteration and string/number decoding"),
+                ("write", "qeaf_json_write_*", "include/qeaf_json.h",
+                 "Escaping and bounded writer helpers"),
+            ],
+            src_dir=ROOT / "libs" / "qeafjson" / "include",
+            docs=("docs/JSON.md",),
+            doc_sources={"docs/JSON.md": "libs/qeafjson/docs/JSON.md"},
+        ),
+        spec(
+            "volume",
+            "QEAF volume HUD",
+            "System volume model and on-canvas HUD ported from LinuxViolet "
+            "(nova-ui nv_volume_* and volume-set): media/call/alarm streams, "
+            "volume keys, mute and do-not-disturb, persisted /opt/state keys, "
+            "with host and renderer hooks and the Rust reference "
+            "implementation.",
+            ["qeaf_volume.h"],
+            [
+                ("state", "qeaf_vol_init", "include/qeaf_volume.h",
+                 "Init with host hooks, persisted state and clock"),
+                ("levels", "qeaf_vol_level", "include/qeaf_volume.h",
+                 "Stream levels, step, mute and do-not-disturb"),
+                ("keys", "qeaf_vol_key", "include/qeaf_volume.h",
+                 "Volume keys 114/115 with 400 ms/80 ms hold repeat"),
+                ("touch", "qeaf_vol_tap", "include/qeaf_volume.h",
+                 "Tap, drag and drop on the collapsed/expanded HUD"),
+                ("draw", "qeaf_vol_draw", "include/qeaf_volume.h",
+                 "RGB565 HUD painting through the renderer vtable"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/VOLUME.md",),
+            extra_copy=[
+                ("src/volume.rs",
+                 ROOT / "libs" / "volume" / "rust" / "volume.rs"),
+            ],
+        ),
+        spec(
+            "fonts",
+            "QEAF Google Fonts",
+            "Fifteen Google Fonts families (the original Google Sans Flex, "
+            "Roboto, Ubuntu, Kanit, Prompt and Bitcount Single; Montserrat, "
+            "TikTok Sans, Noto Sans Cuneiform; and curated Vietnamese families "
+            "Be Vietnam Pro, Inter, Open Sans, Noto Sans, Oswald, "
+            "Playfair Display) in "
+            "Regular/SemiBold/Bold with one "
+            "cap-height-synchronized size scale (Ubuntu default, Roboto "
+            "fallback), a built-in outline/dot-grid rasterizer over RGB565 "
+            "blit_pixels, Cuneiform coverage and the Rust no_std "
+            "implementation.",
+            ["qeaf_fonts.h"],
+            [
+                ("families", "qeaf_fonts_family_count", "include/qeaf_fonts.h",
+                 "Family catalog: count, id, label, lookup, weight names"),
+                ("style", "qeaf_fonts_style", "include/qeaf_fonts.h",
+                 "Style, cap-height normalized scale and font-scale helper"),
+                ("measure", "qeaf_fonts_measure", "include/qeaf_fonts.h",
+                 "Advance width, line metrics, glyph advance and coverage"),
+                ("draw", "qeaf_fonts_draw_text", "include/qeaf_fonts.h",
+                 "Anti-aliased text drawing over blit_pixels"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/FONTS_LIBRARY.md",),
+            extra_copy=[
+                ("src/fonts.rs",
+                 ROOT / "libs" / "fonts" / "rust" / "fonts.rs"),
+            ],
         ),
     ]
     return specs
@@ -679,14 +986,15 @@ def header_entries(spec, version):
             fail("package %s: missing %s" % (spec["key"], src))
         entries[dst] = read_bytes(src)
     for doc in spec["docs"]:
-        full = ROOT / doc
+        source = spec.get("doc_sources", {}).get(doc, doc)
+        full = ROOT / source
         if not full.is_file():
-            fail("package %s: missing doc %s" % (spec["key"], doc))
+            fail("package %s: missing doc %s" % (spec["key"], source))
         entries[doc] = read_bytes(full)
     return finalize_entries(entries, header_manifest(spec, version))
 
 
-def bundle_entries(vqg_ver, layers, specs, sdk_version):
+def bundle_entries(vqg_ver, layers, specs, sdk_version, external=()):
     entries = {}
     entries["README.md"] = read_bytes(ROOT / "README.md")
     docs = ["docs/VQE.md", "docs/VQGRAPHIES.md"]
@@ -698,6 +1006,9 @@ def bundle_entries(vqg_ver, layers, specs, sdk_version):
     deps = []
     all_pkgs = [(layer["file"], layer["id"], vqg_ver) for layer in layers]
     all_pkgs += [(spec["file"], spec["id"], sdk_version) for spec in specs]
+    for pkg_path, manifest in external:
+        if manifest["kind"] != "bundle":
+            all_pkgs.append((pkg_path.name, manifest["id"], manifest["version"]))
     for filename, pid, version in all_pkgs:
         path = "payload/" + filename
         entries[path] = read_bytes(DIST_DIR / filename)
@@ -1183,25 +1494,33 @@ def verify_consumers(zig):
             probe = Path(temp) / "probe.c"
             lines = ["/* generated .vqe consumer probe */"]
             if manifest["kind"] == "bundle":
-                lines += [
-                    '#include "vqe.h"',
-                    '#include "vqg/vqg.h"',
-                    '#include "qeaf/qeaf.h"',
-                    '#include "amber/amber.h"',
-                    '#include "vqeabi/vqeabi.h"',
-                    '#include "qeaf_api.h"',
-                    '#include "qeaf_material.h"',
-                    '#include "qeaf_game.h"',
-                    '#include "qeaf_game3d.h"',
-                    '#include "qeaf_gamepad_ui.h"',
-                    '#include "qeaf_videoplayer.h"',
-                    '#include "qeaf_musicplayer.h"',
-                    '#include "qeaf_net.h"',
-                    '#include "qeaf_os_services.h"',
-                    '#include "qeaf_storage.h"',
-                    '#include "qeaf_time.h"',
-                    "int vqe_probe(void) { return 0; }",
-                ]
+                if manifest["id"] == "org.vqeafengine":
+                    lines += [
+                        '#include "vqe.h"',
+                        '#include "vqg/vqg.h"',
+                        '#include "qeaf/qeaf.h"',
+                        '#include "amber/amber.h"',
+                        '#include "vqeabi/vqeabi.h"',
+                        '#include "qeaf_api.h"',
+                        '#include "qeaf_material.h"',
+                        '#include "qeaf_game.h"',
+                        '#include "qeaf_game3d.h"',
+                        '#include "qeaf_gamepad_ui.h"',
+                        '#include "qeaf_videoplayer.h"',
+                        '#include "qeaf_musicplayer.h"',
+                        '#include "qeaf_net.h"',
+                        '#include "qeaf_os_services.h"',
+                        '#include "qeaf_storage.h"',
+                        '#include "qeaf_time.h"',
+                        '#include "qeaf_volume.h"',
+                        '#include "qeaf_fonts.h"',
+                    ]
+                else:
+                    inc = tree / "include"
+                    for header in sorted(inc.rglob("*.h")):
+                        lines.append('#include "%s"' %
+                                     header.relative_to(inc).as_posix())
+                lines.append("int vqe_probe(void) { return 0; }")
             else:
                 for header in _probe_headers(manifest):
                     lines.append('#include "%s"' % header)
@@ -1248,8 +1567,16 @@ def cmd_pack(args):
         write_vqe(path, entries)
         verify_file(path)
         written.append(path)
+    external = []
+    if EXTERNAL_OSUI_DIR.is_dir():
+        for src in sorted(EXTERNAL_OSUI_DIR.glob("*.vqe")):
+            dst = DIST_DIR / src.name
+            dst.write_bytes(read_bytes(src))
+            _, manifest = verify_file(dst)
+            external.append((dst, manifest))
+            written.append(dst)
     bundle = DIST_DIR / ("vqeafengine-libraries-%s.vqe" % SDK_VERSION)
-    entries = bundle_entries(vqg_ver, layers, specs, SDK_VERSION)
+    entries = bundle_entries(vqg_ver, layers, specs, SDK_VERSION, external)
     write_vqe(bundle, entries)
     verify_file(bundle)
     written.append(bundle)

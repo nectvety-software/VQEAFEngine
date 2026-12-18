@@ -11,7 +11,7 @@
   "author": "VQEAF SDK",
   "entry": "native/arm64/app.qen",
   "icon": "assets/icon.rgba",
-  "font": "roboto",
+  "font": "ubuntu",
   "min_os": "0.2.0",
   "architecture": ["arm64"],
   "permissions": ["ui.display"],

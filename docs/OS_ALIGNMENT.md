@@ -4,10 +4,16 @@ Tài liệu này ghi lại **hành vi thật của hệ điều hành**, không 
 mong muốn hay mô tả của Android/APK. Nguồn sự thật là mã nguồn LinuxViolet hiện
 tại:
 
-- `rootfs-overlay/usr/bin/qeaf-install` — cài `.qeapp` / `.vqea`;
-- `tools/qeaf/src/qeaf-run.c` — chạy app, giải nén `.vqea` trực tiếp, tick v7, chọn bảng v8/v7/v6;
-- `tools/qeaf/src/qen_loader.c` và `qen_loader.h` — kiểm header/module;
-- `tools/qeaf/src/qeaf_host.c` — bảng API v6–v8, quyền, storage, vẽ chữ, clipboard và overlay bàn phím;
+- `rootfs-overlay/usr/bin/qeaf-install` — cài `.qeapp` / `.vqea` (gọi
+  `qeaf-verify` trước khi giải nén, policy cập nhật kiểu Android, metadata
+  `.qeaf-install`);
+- `tools/qeaf/src/qeaf-verify.c` + `qeaf_crypto.c` — xác minh ZIP an toàn,
+  HMAC-SHA256, Ed25519 `PUBLISHER.SIG`, manifest/ABI/arch/icon và module `.qen`;
+- `tools/qeaf/src/qeaf-run.c` — chạy app, giải nén `.vqea` trực tiếp, tick v7, chọn bảng v6–v9;
+- `tools/qeaf/src/qen_loader.c` và `qen_loader.h` — kiểm header/module (không
+  còn trần 8 MiB);
+- `tools/qeaf/src/qeaf_host.c` — bảng API v6–v9, quyền, storage, vẽ chữ,
+  clipboard, overlay bàn phím và socket TCP/UDP (v9);
 - `tools/launcher/launcher.c` — đọc `/opt/apps/<id>/app.conf`;
 - `docs/qeaf.md` — mô tả runtime của OS.
 
@@ -24,55 +30,60 @@ trang này là để các tài liệu khác không hứa những gì máy không
 
 ### `.qeapp`
 
-`qeaf-install` chỉ kiểm:
+`qeaf-install` gọi `/usr/bin/qeaf-verify` **trước khi giải nén** (nếu có bất kỳ
+lỗi nào, trả `ERROR <CODE> <message>`, exit khác 0 và không động vào app cũ):
 
-1. có `manifest.json`;
-2. `id` đọc được bằng `sed` và không chứa `/`, `..`, hoặc bắt đầu bằng `.`;
-3. có `entry`; nếu không, thử `native/arm64/app.qen`.
+1. ZIP hợp lệ: từ chối đường dẫn tuyệt đối/`..`/`\`/ký tự điều khiển, thư mục
+   thô, symbolic link, entry trùng tên, entry ZIP mã hóa và ZIP64;
+2. `SIGNATURE` bắt buộc: HMAC-SHA256 trên mọi entry (trừ `SIGNATURE`) khớp
+   khoá phát triển trong SDK (`SIGNATURE_MISSING`/`SIGNATURE_INVALID`);
+3. `PUBLISHER.SIG` nếu có: JSON `ed25519`, fingerprint/key_id khớp khoá công
+   khai, chữ ký Ed25519 hợp lệ (`PUBLISHER_SIGNATURE_INVALID`);
+4. `manifest.json`: `format=qeapp`, `format_version=2`, `id` an toàn, `name`
+   không rỗng/không ký tự điều khiển, `version` dạng X.Y.Z, `entry` là đường
+   dẫn `.qen` tương đối <128 byte, `abi_version` 2–9, `architecture` đúng một
+   phần tử `arm64`/`aarch64` (gói `x86_64` bị từ chối ngay `ARCH_UNSUPPORTED`),
+   `permissions` chỉ dùng quyền đã biết;
+5. `assets/icon.rgba` tồn tại đúng 16384 byte (64×64 BGRA);
+6. module `.qen` tại `entry`: magic, header, ABI khớp manifest, arch arm64,
+   FNV-1a32 payload, import đúng `qeaf_app_api_vN`, export đủ
+   `create/start/stop/destroy` (không còn trần 8 MiB).
 
-Sau đó nó `rm -rf /opt/apps/<id>` và `cp -a` toàn bộ payload. Nó **không**
-kiểm:
-
-- kích thước gói hay số entry;
-- độ dài đường dẫn `entry`;
-- kích thước `assets/icon.rgba`;
-- `SIGNATURE` hay HMAC;
-- `architecture` trong manifest.
-
-`qeaf-run` sau đó mới kiểm module `.qen` (magic, ABI, kiến trúc, hash, kích
-thước section). Vì vậy một gói sai có thể **cài thành công** rồi mới chết ở
-`qeaf-run`.
+Sau khi xác minh: giải nén vào staging ext4, ghi `run.sh`/`app.conf` và file
+ẩn `.qeaf-install` (id, version, publisher fingerprint, chữ ký, quyền, ABI,
+hash gói, thời điểm cài), rồi swap rename vào `/opt/apps/<id>` (giữ `data/`).
+Cập nhật phải cùng publisher fingerprint nếu bản cũ đã ký, và không được hạ
+version nếu không có `--allow-downgrade`. Kích thước gói/số entry vẫn không bị
+giới hạn; SDK có trần cứng chống zip-bomb 4 GiB.
 
 ### `.vqea`
 
-`qeaf-install` coi `.vqea` là một ZIP chứa một `.qeapp`:
+`qeaf-install` coi `.vqea` là một ZIP phân phối chứa một `.qeapp`; cả hai lớp
+đều được xác minh:
 
 ```text
-manifest.vqea.json       # installer KHÔNG đọc
-payload/<ten>.qeapp      # được unzip và cài
+manifest.vqea.json       # qeaf-verify kiểm format/entry/package path/size/sha256
+payload/<ten>.qeapp      # verify inner .qeapp đầy đủ rồi mới cài
 fonts/                   # được chép vào /opt/apps/<id>/fonts
 advanced/                # được chép vào /opt/apps/<id>/advanced
 assets/                  # KHÔNG được chép
-SIGNATURE                # installer KHÔNG kiểm
+SIGNATURE                # HMAC-SHA256 outer được kiểm bởi qeaf-verify
 ```
 
-Điểm quan trọng:
-
-- `assets/` ngoài payload **không đi vào** `/opt/apps/<id>`. Vì `qeaf_host.c`
-  sandbox `read_file` trong thư mục app, app không thấy các tệp này sau khi cài.
-- `fonts/` và `advanced/` **có** được chép; app có thể đọc chúng bằng
-  `read_file` nếu có quyền `storage.read`.
-- `qeaf-install` không kiểm `manifest.vqea.json`, không kiểm SHA-256, không
-  kiểm chữ ký. Nó chỉ tìm payload.
+- Outer ZIP: kiểm vệ sinh ZIP + HMAC-SHA256 (`VQEAF-VQEA-V1` header,
+  `VQEA_SIGNATURE_MISSING`/`VQEA_SIGNATURE_INVALID`) + `package.size`/
+  `package.sha256` khớp payload (`PAYLOAD_SIZE_MISMATCH`/
+  `PAYLOAD_HASH_INVALID`).
+- Inner `.qeapp`: chạy đầy đủ các bước xác minh `.qeapp` ở trên trước khi giải
+  nén payload.
+- `assets/` ngoài payload **không đi vào** `/opt/apps/<id>`; `fonts/` và
+  `advanced/` có được chép; app đọc chúng qua `read_file` nếu có `storage.read`.
 - `qeaf-run <file.vqea>` (chạy trực tiếp, không cài) kiểm `manifest.vqea.json`:
-  `format = "vqea"`, `format_version = 1`, `entry` khớp đường dẫn payload,
-  `package.size`/`package.sha256` khớp payload, và có `SIGNATURE` là 64 ký tự
-  hex. Nó **không** kiểm giá trị HMAC; và nó không chép
-  `fonts/`/`advanced/`/`assets/` vào thư mục chạy tạm.
-- Parser đọc trực tiếp object `package`; `asset_library.size` và `fonts[].size`
-  không còn bị nhầm với payload. Source đã sửa trong `qeaf-run.c`; rootfs/boot
-  image mới đã build nhưng **chưa flash**. Binary `qeaf-run` cũ trên máy vẫn cần
-  thay bằng image mới; bản build thử arm64 đã chạy đúng trên violet.
+  `format = "vqea"`, `format_version = 1`, `entry` khớp payload,
+  `package.size`/`package.sha256` khớp payload, và có `SIGNATURE` 64 hex; nó
+  không kiểm HMAC/Ed25519 và không chép `fonts/`/`advanced/`/`assets/`.
+- Parser đọc trực tiếp object `package`; `asset_library.size`/`fonts[].size`
+  không còn bị nhầm với payload.
 
 ## 2. Runtime
 
@@ -198,34 +209,52 @@ khi code launcher hiện tại không làm vậy.
 
 | Giới hạn | Ai kiểm |
 |---|---|
-| 32 entry ZIP, 512 KiB gói, entry < 128 byte, icon 64×64 | **SDK** (`qeapp/device.py`, `qeapp/package.py`) — `qeaf-install` không kiểm |
-| Module `.qen` ≤ 8 MiB, header/hash/ABI/arch/section | **`qen_loader.c` trên máy** |
+| entry < 128 byte, icon 64×64 | **SDK** (`qeapp/device.py`) **và** `qeaf-verify` trên máy |
+| Kích thước gói / số entry | **Không ai chặn** khi phát triển — SDK mặc định không trần (chỉ trần cứng zip bomb 4 GiB); `VQEAF_QEAPP_MAX_BYTES` / `VQEAF_QEAPP_MAX_ENTRIES` chỉ dùng khi muốn tự đặt ngân sách |
+| Module `.qen` (uint32 ≈4 GiB), header/hash/ABI/arch/section, export lifecycle | **`qeaf-verify` khi cài + `qen_loader.c` khi chạy** (không còn trần 8 MiB) |
 | Export ≤ 256 | **`qen_loader.h`** |
-| `.vqea` 16 MiB / 96 entry / 16 MiB một entry | **SDK/`vqea.py`**; `qeaf-install` không kiểm |
-| `SIGNATURE` / HMAC / `PUBLISHER.SIG` | **SDK/IDE**; máy không xác thực HMAC, `.vqea` chỉ kiểm hex tồn tại |
+| `.vqea` 16 MiB / 96 entry / 16 MiB một entry | **SDK/`vqea.py`**; `qeaf-install` không kiểm trần này |
+| `SIGNATURE` / HMAC / `PUBLISHER.SIG` | **`qeaf-verify` trên máy khi cài** (HMAC bắt buộc, Ed25519 nếu có) + SDK/IDE |
 
-Các con số 32/512/128/icon vẫn nên giữ: chúng là hợp đồng an toàn để gói vừa
-RAM và vừa giới hạn thiết kế, nhưng không được mô tả là "installer sẽ từ chối".
-Nếu cần một gói lớn hơn cho thiết bị, phải sửa cả SDK **và** kiểm lại
-`qeaf-install`/`qeaf-run`; hiện tại `qeaf-install` sẽ vẫn cài.
+Trần 512 KiB / 32 entry từng là **chính sách của SDK**, không phải `qeaf-install`
+đang áp, và đã được bỏ khỏi đường build phát triển: `.qeapp` biên dịch ra không
+bị giới hạn dung lượng (chỉ còn trần cứng chống zip bomb 4 GiB trong
+`qeapp/package.py`/`qecompile.py`). Các kiểm tra còn lại — entry < 128 byte, icon
+64×64, module arm64, entry có trong gói — vẫn giữ trong `qeaf validate --device`.
+Muốn kiểm một ngân sách nhỏ hơn (test/thiết bị hạn chế), đặt
+`VQEAF_QEAPP_MAX_BYTES` / `VQEAF_QEAPP_MAX_ENTRIES`; `0` = không trần.
 
-## 4. Chữ ký: đừng hứa quá mức
+## 4. Chữ ký trên máy
 
-- `.qeapp`: `qeaf-install` và `qeaf-run` **không kiểm** `SIGNATURE`; SDK/IDE
-  kiểm HMAC và `PUBLISHER.SIG`.
-- `.vqea`: `qeaf-run` trực tiếp kiểm `SIGNATURE` là 64 hex và payload SHA-256,
-  nhưng **không kiểm HMAC**; `qeaf-install` không kiểm gì.
-- HMAC dùng khoá phát triển công khai, chỉ bắt sửa đổi/hỏng gói; không xác thực
-  danh tính nhà phát hành.
-- Ed25519 `PUBLISHER.SIG` chỉ được kiểm bởi SDK/IDE/công cụ host; máy chưa có
-  mã Ed25519.
+- `.qeapp`: `qeaf-install` → `qeaf-verify` **kiểm HMAC-SHA256 bắt buộc**; nếu
+  có `PUBLISHER.SIG` thì **kiểm Ed25519 trên máy** (thuần C, không cần
+  OpenSSL) và ghi fingerprint vào `.qeaf-install`. Thiếu/sửa chữ ký bị từ chối
+  trước khi giải nén; UI Files/Browser hiện màn hình lỗi kèm mã lỗi.
+- `.vqea`: `qeaf-install` kiểm HMAC outer, `package.sha256`/size và HMAC/
+  Ed25519 của inner `.qeapp`. `qeaf-run` chạy trực tiếp `.vqea` vẫn chỉ kiểm
+  hex + SHA-256 payload.
+- HMAC dùng khoá phát triển công khai nên chỉ bảo đảm toàn vẹn/chống sửa tay;
+  Ed25519 (`VQEAF_PUBLISHER_KEY`) xác thực danh tính nhà phát hành. Máy không
+  mã hóa toàn bộ nội dung `.qeapp` — cơ chế giống Android APK (ký số và xác
+  thực trước khi cài, không mã hóa payload).
+- Cập nhật app đã cài: `qeaf-install` từ chối nếu publisher fingerprint khác
+  (`SIGNATURE_MISMATCH`) hoặc hạ version (`VERSION_DOWNGRADE`, trừ
+  `--allow-downgrade`). Bản cũ chưa có metadata `.qeaf-install` được phép cập
+  nhật lần đầu.
+- Danh sách tin cậy trên máy (tuỳ chọn, hiển thị trạng thái):
+  `/opt/state/qeaf/trusted_publishers` mỗi dòng `<fingerprint> <tên>`.
 
 ## 5. Kiểm chứng nhanh trên máy
 
 ```bat
-:: cài và chạy
+:: xác minh trước / cài và chạy
+ssh-exec.py run "/usr/bin/qeaf-verify /tmp/app.qeapp"
 ssh-exec.py run "/usr/bin/qeaf-install /tmp/app.qeapp"
 ssh-exec.py run "QEAF_HEADLESS=1 /usr/bin/qeaf-run /opt/apps/<id>"
+
+:: gói sai kiến trúc / chữ ký (ví dụ Store x86_64):
+:: ERROR ARCH_UNSUPPORTED Ứng dụng chỉ hỗ trợ kiến trúc x86_64; thiết bị này cần arm64
+:: ERROR SIGNATURE_INVALID Chữ ký số không hợp lệ hoặc gói đã bị sửa đổi
 
 :: chạy trực tiếp .vqea (kiểm manifest + SHA-256 payload)
 ssh-exec.py run "QEAF_HEADLESS=1 /usr/bin/qeaf-run /tmp/app.vqea"
@@ -248,7 +277,8 @@ qeaf-run: start() = 0
 - Build mặc định arm64; simulator chỉ là target `x86_64`.
 - Không đóng `icon.png`/`icon-64.png` preview vào `.qeapp`; runtime không dùng.
 - Muốn asset lớn đi cùng app: đặt trong `advanced/` của `.vqea` (được chép)
-  hoặc trong `assets/` của payload `.qeapp` (bị giới hạn 512 KiB), **không**
+  hoặc trong `assets/` của payload `.qeapp` (SDK build không đóng trần dung
+  lượng), **không**
   dựa vào `assets/` ngoài payload.
 - Không dựa vào `manifest.font` để đổi font trên máy; app phải tự render.
 - Không dựa vào `pause`/`resume` để chạy nền; runtime hiện tại không gọi.

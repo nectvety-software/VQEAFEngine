@@ -20,11 +20,14 @@ and from a frozen host that has a hand-maintained module list; a new third-party
 import is exactly the kind of thing that breaks only in the installed IDE. The
 implementation is checked against the RFC 8032 test vector in `test_sdk.py`.
 
-Limitation, stated plainly: LinuxViolet's `qeaf-install`/`qeaf-run` do not run
-Ed25519, and they do not verify the HMAC either. A `.vqea` run directly only
-checks that `SIGNATURE` is 64 hex characters and that the payload SHA-256
-matches. Both signatures are enforced by the SDK and by anything that calls
-`preview_package` with a trust list. Do not describe them as device-verified.
+On-device reality: LinuxViolet's `qeaf-install` calls `qeaf-verify`, a pure-C
+verifier that checks the mandatory HMAC-SHA256 `SIGNATURE` and, when present,
+the Ed25519 `PUBLISHER.SIG` before extracting anything. A `.vqea` run directly
+only checks that `SIGNATURE` is 64 hex characters and that the payload SHA-256
+matches. The SDK's `preview_package`/trust list remains the host-side gate for
+`--require-trusted` and `trust` management; the device verifies cryptographic
+validity and records the publisher fingerprint, but does not ship a trust list
+by default (see `/opt/state/qeaf/trusted_publishers`).
 """
 
 from __future__ import annotations

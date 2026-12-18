@@ -208,7 +208,7 @@ không liên quan đến `.vxp`. Gói chứa:
 
 > LinuxViolet chỉ chép payload + `fonts/` + `advanced/` vào `/opt/apps/<id>`.
 > `assets/` ngoài payload bị bỏ; asset runtime phải nằm trong `advanced/` hoặc
-> trong `assets/` của chính `.qeapp` (trần 512 KiB). `qeaf-run` đọc trực tiếp
+> trong `assets/` của chính `.qeapp` (SDK không đóng trần dung lượng). `qeaf-run` đọc trực tiếp
 > `package.size`/`package.sha256`, nên `asset_library`/`fonts` không còn gây
 > nhầm; bản `qeaf-run` cũ trước bản sửa có thể báo
 > `payload size does not match manifest`. Xem
@@ -228,7 +228,9 @@ giới hạn `qeaf-install` đang áp. `qeaf-install` chỉ unzip và chép payl
 chạy trực tiếp. Bật `--unlimited` để nới mọi trần (cờ `--max-bundle` /
 `--max-entry` / `--max-entries`, hoặc biến `VQEAF_VQEA_MAX_*` và
 `VQEAF_QEAPP_MAX_*`, cho phép chỉnh từng cái). Trần cứng chống zip bomb
-(4 GiB gói / 2 GiB entry) **không bao giờ** bị nới.
+(4 GiB gói / 2 GiB entry) **không bao giờ** bị nới. Riêng bản thân `.qeapp` khi
+build không có trần kích thước/số entry mặc định — xem
+[docs/OS_ALIGNMENT.md](docs/OS_ALIGNMENT.md).
 
 Nút **Build .vqea** trong IDE đã đặt sẵn `--unlimited` và tự gắn thư viện ảnh của
 VQEAFOS (`VQEAFOS\assets\imported`) khi tìm thấy — nhưng thư viện đó chỉ là
@@ -280,7 +282,8 @@ examples/abi8-os-services-qeapp-native/  ABI v8 clipboard/IME/font-scale probe
 examples/codeeditor-qeapp/   CodeEditor ABI v8: OS keyboard, shared clipboard, long-press handles
 examples/notifications-qeapp-native/ notification manager + badges, filter, mark/clear
 examples/furry-guardian-qeapp-native/ native 3D vertical slice port (qeaf_game3d)
-examples/game3d-qeapp-native/ game mẫu 2.5D/3D dùng qeaf_game3d.h
+examples/game3d-qeapp-native/ game mẫu 2.5D/3D/FPS dùng qeaf_game3d.h
+examples/fps-shooter-qeapp-native/ FPS ABI v8: joystick, bắn, map streaming 360x780
 examples/terminal-qeapp-native/ terminal mẫu: nhập lệnh, bàn phím ảo, lệnh nội bộ
 product/vqeafengine/         overlay, build MSI, vqea.py, verify
 product/vqeafengine/api/     qeaf_game*.h (nguồn gốc; copy sang framework khi build)

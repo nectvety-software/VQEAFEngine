@@ -1,0 +1,19 @@
+{
+  "format": "VQEAF QEAPP Project",
+  "format_version": 1,
+  "kind": "qeapp",
+  "engine_version": "1.0.0",
+  "name": "ESP-SDR",
+  "app_name": "esp_sdr",
+  "app_id": "2181662",
+  "template": "qeapp-native",
+  "package_name": "org.vqeaf.espsdr",
+  "created_at": "2026-12-18T10:09:35.144642+00:00",
+  "modified_at": "2026-12-18T10:09:35.144642+00:00",
+  "qeapp": {
+    "id": "org.vqeaf.espsdr",
+    "entry": "native/arm64/app.qen",
+    "format_version": 2,
+    "package_basename": "espsdr"
+  }
+}

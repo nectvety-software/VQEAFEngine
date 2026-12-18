@@ -5,8 +5,9 @@
  * cost five times the bss for a demo that has no storage to save to, so the
  * undo history belongs to the session, not to the file.
  *
- * All positions are byte offsets into the ASCII source. The runtime's raster
- * is an 8x8 ASCII face, so a byte is a cell and no UTF-8 bookkeeping is needed.
+ * All positions are byte offsets into the ASCII source. The app's faces cover
+ * ASCII 32..126 and one byte is one glyph cell, so no UTF-8 bookkeeping is
+ * needed.
  */
 #ifndef QEAF_EDITOR_H
 #define QEAF_EDITOR_H
@@ -46,8 +47,12 @@ typedef struct {
 
 void ed_init(qeaf_editor_t *e);
 /* Resize the code grid for a scaled glyph cell (8, 16, 24, 32, ...) and its
- * line-number gutter. Keeps scroll and caret valid. */
+ * line-number gutter, with the old 8 px-cell leading (cell_w + 8). Keeps
+ * scroll and caret valid. */
 void ed_set_layout(qeaf_editor_t *e, int cell_w, int gutter_w);
+/* Same, with an explicit line pitch: the embedded code face has a 12 px
+ * advance but a 27 px line, so leading does not follow the cell width. */
+void ed_set_metrics(qeaf_editor_t *e, int cell_w, int line_h, int gutter_w);
 
 /* Copies the live buffer back into files[active]. Called before serialising a
  * project, because the buffer is the truth while a tab is open. */

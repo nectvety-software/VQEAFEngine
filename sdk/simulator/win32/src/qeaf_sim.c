@@ -45,7 +45,7 @@
  *   lea r8, [rip+fmt]      4C 8D 05 disp32
  *   call snprintf
  * `sdk/tools/sim_arena_bound.py --raise` patches the two immediates to the
- * device bound (8 MiB); a fresh build carries the 2 MiB development bound.
+ * configured bound (256 MiB by default); a fresh build carries the 2 MiB development bound.
  */
 extern int qeaf_arena_exceeds(char *err, size_t errlen, uint32_t arena);
 

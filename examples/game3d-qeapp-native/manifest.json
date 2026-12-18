@@ -6,19 +6,20 @@
   "id": "org.vqeaf.game3d-demo",
   "name": "VQEAF 2.5D / 3D Demo",
   "version": "1.0.0",
-  "description": "2.5D isometric and 3D perspective scenes with particles, shake and flash on the qeaf_game3d.h engine layer (ABI v6)",
+  "description": "2.5D isometric, 3D perspective and a streamed FPS scene (360x780, u16 depth, sector meshes from assets) on the qeaf_game3d.h engine layer (ABI v6)",
   "publisher": "Qeafivels Software",
   "author": "VQEAF SDK",
-  "entry": "native/x86_64/app.qen",
+  "entry": "native/arm64/app.qen",
   "icon": "assets/icon.rgba",
   "font": "roboto",
   "min_os": "0.2.0",
   "architecture": [
-    "x86_64"
+    "arm64"
   ],
   "permissions": [
     "ui.display",
-    "input.receive"
+    "input.receive",
+    "storage.read"
   ],
   "dependencies": [],
   "signature": null

@@ -1,0 +1,19 @@
+{
+  "format": "VQEAF QEAPP Project",
+  "format_version": 1,
+  "kind": "qeapp",
+  "engine_version": "1.0.0",
+  "name": "VQEAF Store",
+  "app_name": "vqeaf_store",
+  "app_id": "7159946",
+  "template": "qeapp-native",
+  "package_name": "org.vqeaf.store",
+  "created_at": "2026-12-17T01:52:40.820628+00:00",
+  "modified_at": "2026-12-17T01:52:40.820628+00:00",
+  "qeapp": {
+    "id": "org.vqeaf.store",
+    "entry": "native/arm64/app.qen",
+    "format_version": 2,
+    "package_basename": "vqeaf-store"
+  }
+}

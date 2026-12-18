@@ -29,9 +29,10 @@ for VQEAFEngine-specific behaviour.
    ARM GCC or S30+ tools.
 3. Validate a package with `qeaf.py validate` before executing it.
 4. The package HMAC is a development key, not publisher authentication.
-   LinuxViolet's `qeaf-install`/`qeaf-run` do not verify HMAC or Ed25519; the
-   SDK/IDE is the signature gate. A directly-run `.vqea` only checks that
-   `SIGNATURE` is 64 hex and the payload SHA-256 matches.
+   LinuxViolet's `qeaf-install` calls `qeaf-verify`, which enforces the mandatory
+   HMAC and verifies Ed25519 `PUBLISHER.SIG` when present before extraction; the
+   SDK/IDE is still the host-side validation/trust gate. A directly-run `.vqea`
+   only checks that `SIGNATURE` is 64 hex and the payload SHA-256 matches.
 5. The host runtime is the prebuilt Windows x86_64 `qeaf-sim.exe`; do not claim
    arm64 execution on the host. The phone runtime is aarch64 only.
 6. `qeaf-sim --touches` takes **panel** coordinates (1080×2340); app
@@ -90,6 +91,10 @@ for VQEAFEngine-specific behaviour.
 - `docs/GAME_3D.md` — `qeaf_game3d.h` 2.5D/3D layer.
 - `docs/VQGRAPHIES.md` — bundled VQGraphies/VQEABI, `libraries: ["vqgraphies"]`, ABI v9 net helpers.
 - `docs/VQEA_FORMAT.md` — `.vqea` distribution container.
+- `docs/RUST_LIBRARIES.md` — writing/updating a Rust library under
+  `libs/<name>/rust/` and auto-packaging it as `.vqe` (VQGraphies mechanism,
+  `sdk/tools/vqe.py pack`, `spec(...)` + `extra_copy`); prompt:
+  `ai/prompts/rust-library-vqe-prompt.md`.
 - `docs/OS_ALIGNMENT.md` — what LinuxViolet's `qeaf-install`/`qeaf-run` actually
   do (payload install, `fonts/`+`advanced/` copy, no `assets/`, no signature
   verification, 8×8 text).
