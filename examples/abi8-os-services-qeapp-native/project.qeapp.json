@@ -1,0 +1,19 @@
+{
+  "format": "VQEAF QEAPP Project",
+  "format_version": 1,
+  "kind": "qeapp",
+  "engine_version": "1.0.0",
+  "name": "VQEAF ABI v8 Probe",
+  "app_name": "vqeaf_abi_v8_probe",
+  "app_id": "8435321",
+  "template": "qeapp-native",
+  "package_name": "org.vqeaf.abi8-probe",
+  "created_at": "2026-12-18T12:28:27.840416+00:00",
+  "modified_at": "2026-12-18T12:28:27.840416+00:00",
+  "qeapp": {
+    "id": "org.vqeaf.abi8-probe",
+    "entry": "native/arm64/app.qen",
+    "format_version": 2,
+    "package_basename": "abi8-os-services"
+  }
+}
