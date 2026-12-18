@@ -31,6 +31,7 @@
 #include "backend_gpu.h"
 #include "qeaf_permissions.h"
 #include "qeaf_audiofy.h"
+#include "qeaf_cellular.h"
 #include "qeaf_gamepad_ui.h"
 #include "qeaf_videoplayer.h"
 #include "qeaf_musicplayer.h"
@@ -202,6 +203,20 @@ static int check_framework(void)
     if(qeaf_afy_advance(&afy, 250) != 250) return 0;
     qeaf_afy_set_speed(&afy, 200);
     if(qeaf_afy_advance(&afy, 250) != 750) return 0;
+
+    /* cellular: reserved test PLMN, ePDG FQDN and a home registration */
+    qeaf_cell_plmn_t lab = qeaf_cell_plmn(1, 1, 2);
+    if(!qeaf_cell_plmn_is_test(lab)) return 0;
+    char fqdn[QEAF_CELL_FQDN];
+    qeaf_cell_epdg_fqdn(lab, fqdn, sizeof(fqdn));
+    if(strstr(fqdn, "mnc001.mcc001") == NULL) return 0;
+    qeaf_cell_modem_t cell;
+    qeaf_cell_init(&cell, 1, 1, 2);
+    if(qeaf_cell_insert_sim(&cell, 0) != 0) return 0;
+    if(qeaf_cell_scan(&cell) != 0) return 0;
+    if(qeaf_cell_register(&cell, lab, QEAF_CELL_RAT_LTE) != QEAF_CELL_REG_HOME) return 0;
+    if(qeaf_cell_attach_data(&cell, qeaf_cell_add_apn(&cell, "net", "internet", 1, 0)) != 0)
+        return 0;
 
     /* gamepad UI: an initialised pad is centred with no buttons down */
     qeaf_gamepad_t gp;

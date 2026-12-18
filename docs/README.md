@@ -169,6 +169,9 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
 - [Audiofy media model](AUDIOFY.md) — `qeaf_audiofy.h`: port model của
   Audiofy (Apache-2.0): queue, transport, repeat/shuffle/speed, track, resize,
   EQ, audio focus và catalog format; ABI v9 chưa có audio sink.
+- [Mạng di động](CELLULAR.md) — `qeaf_cellular.h`: PLMN/ePDG FQDN, SIM/eSIM,
+  đăng ký mạng, RAT, signal, APN/data, IMS Wi-Fi Calling, call/SMS, handover;
+  mô hình theo hướng dẫn 3gpp.cyyself.name.
 - [Font giao diện](FONTS.md) — sáu family, đăng ký Qt, menu và đóng gói.
 - [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6–v8.
 - [Engine game 2.5D / 3D](GAME_3D.md) — `qeaf_game3d.h`: camera, depth buffer, billboards, iso, SFX.

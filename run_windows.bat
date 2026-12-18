@@ -151,6 +151,9 @@ if errorlevel 1 goto :failed
 echo [TEST] test_audiofy.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_audiofy.py"
 if errorlevel 1 goto :failed
+echo [TEST] test_cellular.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_cellular.py"
+if errorlevel 1 goto :failed
 echo [TEST] test_sim_arena_bound.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_sim_arena_bound.py"
 if errorlevel 1 goto :failed
@@ -206,6 +209,9 @@ echo [TEST] examples/fonts-showcase-qeapp-native
 if errorlevel 1 goto :failed
 echo [TEST] examples/audiofy-qeapp-native
 "%VENV_PY%" "%ROOT_DIR%examples\audiofy-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/cellular-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\cellular-qeapp-native\tests\test_project.py"
 if errorlevel 1 goto :failed
 echo [TEST] template_qeapp_native
 "%VENV_PY%" "%ROOT_DIR%template_qeapp_native\tests\test_project.py"

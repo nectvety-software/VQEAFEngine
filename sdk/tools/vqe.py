@@ -854,6 +854,34 @@ def framework_specs(version):
             docs=("docs/AUDIOFY.md",),
         ),
         spec(
+            "cellular",
+            "QEAF cellular network model",
+            "Mobile-network model from the 3GPP carrier-lab concepts: PLMN and "
+            "ePDG FQDN, SIM/eSIM state, registration, RAT catalogue, signal "
+            "bars, APN/packet data, IMS Wi-Fi Calling, calls, SMS, handover and "
+            "airplane mode, with the Rust no_std reference implementation.",
+            ["qeaf_cellular.h"],
+            [
+                ("plmn", "qeaf_cell_plmn_parse", "include/qeaf_cellular.h",
+                 "PLMN text/digits and the ePDG FQDN"),
+                ("sim", "qeaf_cell_insert_sim", "include/qeaf_cellular.h",
+                 "SIM/eSIM state and profiles"),
+                ("network", "qeaf_cell_register", "include/qeaf_cellular.h",
+                 "Scan, register, RAT and signal bars"),
+                ("data", "qeaf_cell_attach_data", "include/qeaf_cellular.h",
+                 "APN list and packet data"),
+                ("ims", "qeaf_cell_ims_register", "include/qeaf_cellular.h",
+                 "IMS, Wi-Fi Calling, calls and SMS"),
+                ("state", "qeaf_cell_airplane", "include/qeaf_cellular.h",
+                 "Airplane mode, handover and counters"),
+            ],
+            extra_copy=[
+                ("src/cellular.rs",
+                 ROOT / "libs" / "cellular" / "rust" / "cellular.rs"),
+            ],
+            docs=("docs/CELLULAR.md",),
+        ),
+        spec(
             "json",
             "QEAF JSON",
             "Header-only JSON parser and writer helpers: a DOM parsed into a "
