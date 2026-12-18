@@ -1,7 +1,7 @@
 """Contract tests for the SDK, its ABI headers and the native compiler.
 
 These exist because the SDK used to live in a separate OS checkout
-(`D:\\QEAFIVELS-Os`) that no longer exists. Every build path then fell back to a
+that no longer exists. Every build path then fell back to a
 staged snapshot under `tmp/`, which meant a fresh clone could not build anything
 and a green test run could be measuring a tree from weeks ago. The assertions
 below pin the properties that make the repo self-contained:
@@ -281,14 +281,11 @@ class SimulatorAvailabilityTests(unittest.TestCase):
 class NoDeadAbsolutePathsTests(unittest.TestCase):
     """A hard-coded developer path must not be the only way to find a build input."""
 
-    FORBIDDEN_PREFIXES = ("D:/QEAFIVELS-Os", "D:\\QEAFIVELS-Os",
-                          "D:/QeafivelsOfficial", "D:\\QeafivelsOfficial")
+    FORBIDDEN_PREFIXES = ("D:/QeafivelsOfficial", "D:\\QeafivelsOfficial")
 
-    # Kept on purpose, one line, for a reason that is not path resolution:
-    # prepare_app.py's overlay patch anchors on this exact assignment, and the
-    # lookup that uses it is guarded by .is_file(). Anything beyond this line is
-    # a regression.
-    ALLOWED_LINES = {"qeapp_sdk.py:17"}
+    # Kept on purpose: these are the retired developer paths. Nothing may
+    # resolve a build input from them again.
+    ALLOWED_LINES: set[str] = set()
 
     def test_build_entry_points_do_not_default_to_a_dead_directory(self) -> None:
         offenders: list[str] = []

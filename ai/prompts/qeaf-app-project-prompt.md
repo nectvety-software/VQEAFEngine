@@ -8,6 +8,9 @@ Không dùng MRE, `.vxp`, VXPEmu, `coremre`, ARM GCC hay S30+. Định dạng đ
 `.qeapp`, entry là `.qen` đúng kiến trúc đích: **x86_64 cho host simulator**,
 **arm64 cho điện thoại thật** (xem mục chọn kiến trúc bên dưới).
 
+OS đích duy nhất là **LinuxViolet** (`D:\os-system\LinuxViolet` hoặc
+`$env:VQEAF_OS_ROOT`). Không dùng image OS cũ hay đường dẫn tuyệt đối của nó.
+
 ## Hợp đồng gói
 
 Mọi dự án phải có:

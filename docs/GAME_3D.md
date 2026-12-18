@@ -148,13 +148,11 @@ cost nothing in package size.
 ### The limit has several very different values
 
 Historically the **host simulator** refused anything over 2 MiB while the
-**device** accepted 8 MiB, so a module that ran on the phone failed in
+**device** accepted more, so a module that ran on the phone failed in
 `qeaf-sim`:
 
 | side | constant | value |
 |---|---|---|
-| device package reader (QEAFIVELS/Homo) | `QEAPP_NATIVE_MAX` (`homo/framework/qeapp_check.h`) | 8 MiB (cần nâng nếu dùng image này) |
-| device package file (QEAFIVELS/Homo) | `QEAPP_MAX_FILE` | 2 MiB |
 | device loader (LinuxViolet) | `QEN_MAX_MODULE` (`tools/qeaf/src/qen_loader.c`) | đã bỏ, tới `UINT32_MAX` |
 | host simulator | `QEN_MAX_MODULE` + arena bound | **256 MiB** |
 | Rust format crate | `MAX_MODULE_SIZE` (`crates/qeaf-format/src/qen.rs`) | **256 MiB** |

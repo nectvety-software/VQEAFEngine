@@ -221,8 +221,8 @@ có std, có crate ecosystem. Hai thế giới khác nhau, đừng trộn.
 | Manifest | `format_version: 2`, `runtime: "native"`, `abi_version: 6` |
 | Entry | `native/<arch>/app.qen` |
 | Ký | entry `SIGNATURE` 64 byte, header `VQEAF-QEAPP-V1`, key `VQEAF-QEAPP-DEV-KEY-2026` |
-| Trần **file** | `QEAPP_MAX_FILE` = **2 MiB** (`homo/framework/qeapp_check.h`) |
-| Trần **module** | `QEAPP_NATIVE_MAX` = **8 MiB** (QEAFIVELS; LinuxViolet loader bỏ trần, simulator repo này 256 MiB) |
+| Trần **file** | image cũ: `QEAPP_MAX_FILE` = **2 MiB**; LinuxViolet không còn trần |
+| Trần **module** | image cũ: `QEAPP_NATIVE_MAX` = **8 MiB**; LinuxViolet loader bỏ trần, simulator repo này 256 MiB |
 | Trần store trên máy | `QEAPP_STORE_MAX_PACKAGE` = **512 KiB** |
 
 `ZIP_STORED` nghĩa là `ENTRY_MAX_UNCOMPRESSED` 512 KiB **không áp dụng** cho native module

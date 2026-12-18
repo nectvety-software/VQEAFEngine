@@ -23,7 +23,7 @@ import ffmpeg_tool
 from .custom_dialog import FilePickerDialog
 from .icons import icon
 
-# The QEAFIVELS-Os canvas is 720x1560. Show the device at the compact size in
+# The LinuxViolet canvas is 720x1560. Show the device at the compact size in
 # the user's reference: roughly 80% of the desktop height, parked on the right,
 # while the pixmap is rasterised at the monitor's real pixel density so the
 # smaller window stays sharp.
@@ -61,7 +61,7 @@ DEVICE_ID = "violet"
 
 
 def os_asset(name: str) -> Path:
-    """Resolve a QEAFIVELS-Os asset from source or the frozen one-file layout."""
+    """Resolve a LinuxViolet asset from source or the frozen one-file layout."""
     frozen = Path(getattr(sys, "_MEIPASS", ""))
     here = Path(__file__).resolve().parent.parent  # widgets/ -> overlay root
     for candidate in (frozen / "os_assets" / name, here / "os_assets" / name):

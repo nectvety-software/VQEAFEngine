@@ -1,6 +1,6 @@
 /**
  * @file qeaf.h
- * @brief QEAFIVELS UI component library.
+ * @brief LinuxViolet QEAF UI component library.
  *
  * QEAF sits on the VQE engine. It gives one small, named API per component,
  * a light and a dark theme, three sizes, five states, and entry animation for

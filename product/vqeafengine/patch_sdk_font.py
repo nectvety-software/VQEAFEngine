@@ -1,6 +1,6 @@
 """Mirror the Rust manifest.font check into a staged Python ``qeaf.py``.
 
-The SDK wheel that ships inside QEAFIVELS-Os predates the per-app font selector.
+The SDK wheel that ships with the older OS checkout predates the per-app font selector.
 Without this step the Python build accepts any ``manifest.font`` value, ships the
 package, and the Rust engine later rejects it with MANIFEST_INVALID at run time.
 Keeping the two validators in agreement means a green build is a runnable app.

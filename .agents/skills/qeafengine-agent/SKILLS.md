@@ -650,14 +650,15 @@ Quy tắc đã trả giá:
 - Mỗi lần build tạo work root mới `tmp\vqeafengine-release-<timestamp>`.
 - `light.exe` hết đĩa (`LGHT0001`) → link lại từ `.wixobj` đã stage bằng
   `tmp\link_vqeaf_msi.ps1`, không build lại từ đầu.
-- `D:\QEAFIVELS-Os` có thể đã bị xoá. Khi đó đặt `$env:VQEAF_OS_ROOT` trỏ vào
+- Cây OS (`D:\os-system\LinuxViolet`) có thể không có SDK CLI. Khi đó đặt
+  `$env:VQEAF_OS_ROOT` trỏ vào
   `tmp\vqeafengine-release-*\stage` khớp bản đang cài, nếu không script dừng ở
   `VQEAF SDK not found`. Script tự dò cây OS mới nhất trong `tmp\` có đủ
   `sdk\cli\qeaf.py`, `framework\application_api\qeaf_api.h` và
   `build\qeapp-simulator\qeaf-sim.exe`, nên biến môi trường chỉ cần khi muốn ghim
   đúng một bản. Muốn cây OS dùng được thì **phải có `qeaf-sim.exe`** — stage của
   lần build bị lỗi giữa chừng thường thiếu.
-- SDK trong QEAFIVELS-Os **cũ hơn** engine. `build_release.ps1` tự gọi
+- SDK đi kèm cây OS có thể **cũ hơn** engine. `build_release.ps1` tự gọi
   `product\vqeafengine\patch_sdk_font.py` để dạy bản Python kiểm tra
   `manifest.font`. Thiếu bước này bản Python cũ cho qua font sai (build xanh);
   đừng dựa vào `qeaf-sim` để phát hiện vì host hiện bỏ qua font.

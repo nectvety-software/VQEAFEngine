@@ -85,9 +85,9 @@ Copy-Tree $gameExample (Join-Path $Stage 'examples\game-qeapp-native') @('/XD', 
 Copy-Tree (Join-Path $Root 'docs') (Join-Path $Stage 'docs') @('/XD', '__pycache__')
 
 # The SDK, the ABI headers and the simulator are first-party parts of this repo.
-# Older builds copied them out of a companion OS checkout (D:\QEAFIVELS-Os);
-# that tree is gone, so the repo is now the source of truth and $VQEAF_OS_ROOT
-# only has to supply the prebuilt simulator if sdk/ lacks one.
+# Older builds copied them out of a companion OS checkout; that tree is gone, so
+# the repo is now the source of truth and $VQEAF_OS_ROOT only has to supply the
+# prebuilt simulator if sdk/ lacks one.
 $qeafOs = $env:VQEAF_OS_ROOT
 if ($qeafOs) {
     Write-Host "[VQEAFEngine] Using external OS root for the simulator: $qeafOs"
@@ -193,10 +193,11 @@ $zigSource = Split-Path -Parent ($zigExe.Trim())
 Write-Host "[VQEAFEngine] Zig: $zigExe"
 Copy-Tree $zigSource (Join-Path $Stage 'sdk\toolchain\zig') @('/XD', 'doc')
 
-# The SDK wheel inside QEAFIVELS-Os predates the per-app font selector. Without
-# this step the Python build accepts any manifest.font value, ships the package,
-# and the Rust engine then rejects it with MANIFEST_INVALID at run time. Keep the
-# Python and Rust validators in agreement so a green build means a runnable app.
+# The SDK wheel from the older OS checkout predates the per-app font selector.
+# Without this step the Python build accepts any manifest.font value, ships the
+# package, and the Rust engine then rejects it with MANIFEST_INVALID at run
+# time. Keep the Python and Rust validators in agreement so a green build means
+# a runnable app.
 Write-Host '[VQEAFEngine] Teach staged SDK to validate manifest.font'
 & $Python (Join-Path $Product 'patch_sdk_font.py') (Join-Path $Stage 'sdk\cli\qeaf.py')
 if ($LASTEXITCODE -ne 0) { throw 'Patching the staged SDK for manifest.font failed' }

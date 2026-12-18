@@ -207,8 +207,8 @@ def main() -> int:
 
     runner = DST / "qeapp_sdk.py"
     patch(runner,
-          'DEFAULT_SDK_CLI = Path("D:/QEAFIVELS-Os/sdk/cli/qeaf.py")',
-          'DEFAULT_SDK_CLI = Path("D:/QEAFIVELS-Os/sdk/cli/qeaf.py")\n'
+          'ENGINE_ROOT = Path(__file__).resolve().parent.parent',
+          'ENGINE_ROOT = Path(__file__).resolve().parent.parent\n'
           'DEFAULT_DEVICE_PROFILE = "violet"  # Redmi Note 7 Pro')
 
     runner_ui = DST / "qeapp_runner.py"

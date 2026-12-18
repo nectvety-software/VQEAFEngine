@@ -2,9 +2,8 @@
 
 `qecompile.py`, `qesim.py` and `vqea.py` all need the same `zig.exe`: it is the
 only C compiler in the pipeline, and `qenlink.py` consumes the ELF objects it
-emits. Each of those modules used to carry its own hard-coded
-`D:\\QeafivelsOfficial\\QeafdropOs\\...` path, which made a fresh clone
-unbuildable once that directory was gone.
+emits. Each of those modules used to carry its own hard-coded developer path,
+which made a fresh clone unbuildable once that directory was gone.
 
 Resolution order, first hit wins:
 

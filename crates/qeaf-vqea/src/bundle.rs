@@ -850,15 +850,6 @@ pub fn default_library_dir(engine_root: &Path) -> Option<PathBuf> {
         search.push(root.join("os_assets").join("library"));
         search.push(root.join("VQEAFOS").join("assets").join("imported"));
     }
-    if let Some(parent) = engine_root.parent() {
-        search.push(
-            parent
-                .join("QeafivelsOfficial")
-                .join("VQEAFOS")
-                .join("assets")
-                .join("imported"),
-        );
-    }
     let mut fallback = None;
     for candidate in search {
         if !candidate.is_dir() {

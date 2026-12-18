@@ -34,9 +34,9 @@ này:
 `LocationManager`, `ConnectivityManager`, `ContentProvider` — dưới dạng API
 **cho app gọi**.
 
-Bảng ABI nằm trong `qeaf-sim.exe` mà IDE dùng; **source của binary này không còn**
-(đi cùng `D:\QEAFIVELS-Os`), nên hiện tại không thể thêm hàm vào ABI cho đường
-simulator. Xem [ABI_V9.md](ABI_V9.md) để biết broker mạng đã mở lại ở ABI v9.
+Bảng ABI nằm trong `qeaf-sim.exe` mà IDE dùng; **source của binary này không còn
+trong repo**, nên hiện tại không thể thêm hàm vào ABI cho đường simulator. Xem
+[ABI_V9.md](ABI_V9.md) để biết broker mạng đã mở lại ở ABI v9.
 
 ## Hạ tầng phát triển ứng dụng — `sdk/net/`
 

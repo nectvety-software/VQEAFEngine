@@ -30,7 +30,7 @@ The app-local compiler is only a launcher for the shared
 
 ## Build from the repository root
 
-Run from `D:/QEAFIVELS-Os`:
+Run from `<repo-root>`:
 
 ```text
 python sdk/cli/qeaf.py build examples/hello-qeapp --config all
@@ -57,7 +57,7 @@ Both options are optional; defaults derive from the directory basename.
 
 ## Build and test from the app root
 
-Run from `D:/QEAFIVELS-Os/examples/hello-qeapp`:
+Run from `<repo-root>/examples/hello-qeapp`:
 
 ```text
 python build.py --config all
@@ -97,7 +97,7 @@ paths, extensions, and leading/trailing or repeated separators are invalid.
 If this app is copied to `D:\Apps\hello-qeapp`, select the SDK explicitly:
 
 ```powershell
-$env:VQEAF_SDK = "D:\QEAFIVELS-Os\sdk\cli\qeaf.py"
+$env:VQEAF_SDK = "<repo-root>\sdk\cli\qeaf.py"
 Set-Location "D:\Apps\hello-qeapp"
 python .\build.py --config all
 python -m unittest discover -s tests -v
@@ -106,7 +106,7 @@ python -m unittest discover -s tests -v
 For builds only, the alternative from that app root is:
 
 ```powershell
-python .\build.py --config all --sdk "D:\QEAFIVELS-Os\sdk\cli\qeaf.py"
+python .\build.py --config all --sdk "<repo-root>\sdk\cli\qeaf.py"
 ```
 
 External tests use `VQEAF_SDK`. Otherwise the launcher searches ancestor

@@ -189,7 +189,7 @@ tooling `crates/` và test host của `sdk/rust`.
 - `sdk/` và một số tài liệu có thể đang untracked; không xoá hay ghi đè như thể
   chúng đã nằm trong git.
 - `app/vxp_runner.py` là di sản của vỏ IDE dùng chung; không "dọn" khỏi `app/`.
-- Khi `D:\QEAFIVELS-Os` không tồn tại, dùng staged SDK trong
+- Khi `D:\os-system\LinuxViolet` không cung cấp SDK CLI, dùng staged SDK trong
   `tmp\vqeafengine-release-*\stage` và ghi rõ đây là nguồn thay thế.
 
 ## 7. Xử lý lỗi

@@ -9,11 +9,10 @@ Background
 That number lived only in the prebuilt binary: the simulator's C sources are no
 longer in this repository, so the check could be neither read nor edited at its
 origin. Meanwhile the device side is not limited to 2 MiB: LinuxViolet's loader
-maps up to the 32-bit module size and the Homo/QEAFIVELS package reader has its
-own `QEAPP_NATIVE_MAX`. The simulator was therefore rejecting modules the phone
-runs -- a mismatch that only cost development time. It is now raised to 256 MiB
-so large native modules (the Google Fonts library and similar) fit comfortably
-on the 6 GB Redmi Note 7 Pro target.
+maps up to the 32-bit module size. The simulator was therefore rejecting
+modules the phone runs -- a mismatch that only cost development time. It is now
+raised to 256 MiB so large native modules (the Google Fonts library and similar)
+fit comfortably on the 6 GB Redmi Note 7 Pro target.
 
 `sdk/tools/sim_arena_bound.py` raises the bound in the shipped binary. This file
 is what stops the limit creeping back, because a regression here is invisible:

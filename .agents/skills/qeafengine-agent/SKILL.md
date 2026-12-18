@@ -26,7 +26,9 @@ for VQEAFEngine-specific behaviour.
 
 1. Target the QEAPP canvas **720×1560**, format version 2. Default to **ABI v6**; use **ABI v7** only when the app needs `now_ms`, `on_tick` or app-private storage, and **ABI v8** when it needs the system keyboard (`qeaf_ime_*`), shared clipboard (`qeaf_clip_*`) system font scale (`qeaf_font_scale_percent`), and **ABI v9** when it needs internet connectivity (`qeaf_net_*` in `qeaf_net.h`, permission `net.internet`, docs/ABI_V9.md). v7/v8/v9 modules must run on LinuxViolet `qeaf-run` / `qeaf-run-host`, not the v6-only prebuilt qeaf-sim.
 2. There is no MRE/VXP layer. Do not mention or invoke `.vxp`, VXPEmu, `coremre`,
-   ARM GCC or S30+ tools.
+   ARM GCC or S30+ tools. LinuxViolet is the only OS target: use
+   `D:\os-system\LinuxViolet` or `$env:VQEAF_OS_ROOT`, never a retired OS image
+   or its absolute developer paths.
 3. Validate a package with `qeaf.py validate` before executing it.
 4. The package HMAC is a development key, not publisher authentication.
    LinuxViolet's `qeaf-install` calls `qeaf-verify`, which enforces the mandatory

@@ -61,7 +61,7 @@ vqg_skin_wear("ember");   /* the live tree repaints, nothing is rebuilt */
   is data, so a skin can be dense or airy without a call site changing. Touch
   targets reach 48 dp through a hit margin, so the picture stays tight and the
   tap still lands — see [`docs/LAYOUT.md`](docs/LAYOUT.md).
-- **QEAFIVELS component library**: 18 reusable components with a light and a
+- **LinuxViolet QEAF component library**: 18 reusable components with a light and a
   dark theme, three sizes, five states and overlay motion. See
   [`docs/QEAF.md`](docs/QEAF.md).
 - **AMBER component library**: 14 instrument-style components for charcoal and
@@ -95,7 +95,7 @@ vqg_skin_wear("ember");   /* the live tree repaints, nothing is rebuilt */
 | [`docs/ENGINE.md`](docs/ENGINE.md) | The VQE engine: nodes, layout, draw, fonts, widgets, input |
 | [`docs/MATERIAL3.md`](docs/MATERIAL3.md) | Material 3: the tonal model, token mapping, prompt |
 | [`docs/DESIGN-FILEAPP.md`](docs/DESIGN-FILEAPP.md) | A file manager screen as a Figma spec: frame, variables, components, auto-layout, redlines |
-| [`docs/QEAF.md`](docs/QEAF.md) | QEAFIVELS: 18 components, themes, sizes, states, usage |
+| [`docs/QEAF.md`](docs/QEAF.md) | LinuxViolet QEAF: 18 components, themes, sizes, states, usage |
 | [`docs/AMBER.md`](docs/AMBER.md) | AMBER: 14 instrument components, themes, geometry, icons |
 | [`docs/VQEABI.md`](docs/VQEABI.md) | VQEABI: QEAF native ABI bridge, lifecycle, runtime, `.qeapp` build |
 | [`docs/VQE.md`](docs/VQE.md) | `.vqe` component packages: manifest, layout, resolver, limits |
@@ -105,7 +105,7 @@ vqg_skin_wear("ember");   /* the live tree repaints, nothing is rebuilt */
 
 ```
 include/vqg/     public headers (types, skin, paint, node, kit, view)
-include/qeaf/    QEAFIVELS component + Rust ABI headers
+include/qeaf/    LinuxViolet QEAF component + Rust ABI headers
 include/amber/   AMBER component header
 include/vqeabi/  QEAF native ABI bridge, runtime, vendored QEAF ABI headers
 rust/qeaf/       safe Rust wrapper crate and example

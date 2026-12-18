@@ -10,8 +10,8 @@ is hard-coded in the binary:
 The bound is 2 MiB. That number is not a hardware limit and it is not what the
 device enforces: LinuxViolet's loader
 (`tools/qeaf/src/qen_loader.c`) maps `code + rodata + data + bss` with no fixed
-cap beyond the 32-bit module size, and the Homo/QEAFIVELS package reader uses
-`QEAPP_NATIVE_MAX` in `homo/framework/qeapp_check.h`. So the simulator was
+cap beyond the 32-bit module size. Older images capped packages with
+`QEAPP_NATIVE_MAX`, but this repo targets LinuxViolet. So the simulator was
 rejecting modules the phone accepts -- a mismatch that only ever blocked
 development.
 

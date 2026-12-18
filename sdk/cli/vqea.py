@@ -641,12 +641,8 @@ def default_library_dir() -> Path | None:
             root / "os_assets" / "library",
             root / "VQEAFOS" / "assets" / "imported",
         ])
-        # Development checkout: the OS lives beside the engine, not inside it.
-        if root.parent.name:
-            search.append(root.parent / "QeafivelsOfficial" / "VQEAFOS" / "assets" / "imported")
-    # An optional OS image library sitting beside this tree. The old absolute
-    # developer paths are gone with D:\QEAFIVELS-Os; discovery is relative now,
-    # and VQEAF_ASSET_LIBRARY covers any layout that is not found this way.
+    # An optional OS image library sitting beside this tree. Discovery is
+    # relative; VQEAF_ASSET_LIBRARY covers any layout that is not found this way.
     seen: set[Path] = set()
     fallback: Path | None = None
     for candidate in search:

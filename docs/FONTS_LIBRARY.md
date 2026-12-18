@@ -293,12 +293,12 @@ data face qua `face_data` để không nhân đôi blob.
 - Noto Sans Cuneiform chỉ có weight Regular nên SemiBold/Bold hiển thị giống
   Regular; font này không có tiếng Việt.
 - Giới hạn phạm vi: Google Fonts hiện có 522 family hỗ trợ subset `vietnamese`,
-  nhưng thư viện chỉ nhúng 15 family tuyển chọn. Lý do cứng là giới hạn module
-  QEN trên image QEAFIVELS (**8 MiB**, `QEAPP_NATIVE_MAX`/`QEN_MAX_MODULE`);
-  LinuxViolet đã bỏ trần ở loader, còn simulator trong repo này đã nâng lên
-  256 MiB. Nhúng đủ 522 family vẫn bất khả thi trên image 8 MiB. Thêm/đổi family
-  bằng cách sửa `fonts/`, `fonts/font_catalog.json` rồi chạy lại `generate.py`;
-  kiểm lại module vẫn dưới giới hạn của image đích.
+  nhưng thư viện chỉ nhúng 15 family tuyển chọn. Lý do ban đầu là giới hạn module
+  QEN 8 MiB của image cũ (`QEAPP_NATIVE_MAX`/`QEN_MAX_MODULE`); LinuxViolet đã bỏ
+  trần ở loader, còn simulator trong repo này là 256 MiB. Nhúng đủ 522 family
+  vẫn bất khả thi về kích thước. Thêm/đổi family bằng cách sửa `fonts/`,
+  `fonts/font_catalog.json` rồi chạy lại `generate.py`; kiểm lại module vẫn dưới
+  giới hạn của image đích.
 - Font scale ABI v8 không được đọc tự động trong `draw_text`; app phải gọi
   `scaled_size` (hoặc truyền size đã nhân) để tránh phụ thuộc `qeaf_os_services.h`.
 - Bitcount Single là font chấm điểm trang trí; ở cỡ nhỏ (< 20 px) rất khó đọc,

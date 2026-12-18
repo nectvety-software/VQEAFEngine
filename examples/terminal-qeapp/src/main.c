@@ -199,12 +199,12 @@ int start(void *handle)
     if(g_api == NULL) return -1;
     g_row = 0;
 
-    row_text("QEAFIVELS OS - Terminal 1.0");
+    row_text("LinuxViolet OS - Terminal 1.0");
     row_text("vqeaf@violet - native QEAPP arm64 - ABI v2 - 720x1560");
     row_rule();
     row_text("BOOT REPORT (measured by the app, not typed by you)");
     row_blank();
-    row_text("QEAFIVELS OS 0.3.0 (violet) - native QEAPP ABI v2");
+    row_text("LinuxViolet OS 0.3.0 (violet) - native QEAPP ABI v2");
     row_text("Terminal 1.0 - draw_text only, 720x1560 canvas");
     row_blank();
     row_kv("api table size", g_api->size);

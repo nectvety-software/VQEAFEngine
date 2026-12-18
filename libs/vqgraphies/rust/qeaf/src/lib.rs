@@ -1,4 +1,4 @@
-//! Safe Rust wrapper for the QEAFIVELS library and the VQE engine.
+//! Safe Rust wrapper for the LinuxViolet QEAF library and the VQE engine.
 //!
 //! The C library owns layout and drawing. This crate owns the framebuffer,
 //! keeps the page alive, and gives typed handles for the 18 components.

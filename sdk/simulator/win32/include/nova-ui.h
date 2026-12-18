@@ -7,10 +7,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* QEAFIVELS Fluent Minimal design tokens.
+/* LinuxViolet Fluent Minimal design tokens.
  *
  * Palette roles resolve at runtime so every screen renders in both the
- * charcoal (dark) and neutral (light) themes; accent is the QEAFIVELS teal.
+ * charcoal (dark) and neutral (light) themes; accent is the LinuxViolet teal.
  * Per-app icon hues stay fixed, only surfaces/text/accent are themed. */
 struct nv_theme_t {
 	uint32_t bg;          /* app background                  */
@@ -22,7 +22,7 @@ struct nv_theme_t {
 	uint32_t text;
 	uint32_t text2;       /* secondary text                  */
 	uint32_t text3;       /* tertiary text / disabled        */
-	uint32_t accent;      /* QEAFIVELS teal                  */
+	uint32_t accent;      /* LinuxViolet teal               */
 	uint32_t accent_hi;
 	uint32_t accent_soft; /* tinted accent surface           */
 	uint32_t on_accent;

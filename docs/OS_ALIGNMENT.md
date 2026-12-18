@@ -1,5 +1,8 @@
 # Đối chiếu QEAFEngine với LinuxViolet
 
+LinuxViolet là **OS đích duy nhất** của SDK/runtime trong kho này; tài liệu này
+chỉ đối chiếu với cây LinuxViolet hiện tại.
+
 Tài liệu này ghi lại **hành vi thật của hệ điều hành**, không phải hành vi
 mong muốn hay mô tả của Android/APK. Nguồn sự thật là mã nguồn LinuxViolet hiện
 tại:

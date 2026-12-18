@@ -1,7 +1,7 @@
 # Hello QEAPP project
 
 This is the generated app scaffold, not an older flat runtime example.
-From the repository root (`D:/QEAFIVELS-Os`), create a new project:
+From the repository root (`<repo-root>`), create a new project:
 
 ```text
 python sdk/cli/qeaf.py create my-app --id org.example.hello --package-name hello-qeapp
@@ -64,7 +64,7 @@ paths, extensions, and leading/trailing or repeated separators are invalid.
 ## Build and test from the app root
 
 Run in your generated project directory (for the command above,
-`D:/QEAFIVELS-Os/my-app`):
+`<repo-root>/my-app`):
 
 ```text
 python build.py --config all
@@ -98,7 +98,7 @@ CLI `build` and `package` are the same signed pipeline and default to
 For a project already created at `D:\Apps\my-app`:
 
 ```powershell
-$env:VQEAF_SDK = "D:\QEAFIVELS-Os\sdk\cli\qeaf.py"
+$env:VQEAF_SDK = "<repo-root>\sdk\cli\qeaf.py"
 Set-Location "D:\Apps\my-app"
 python .\build.py --config all
 python -m unittest discover -s tests -v
@@ -107,7 +107,7 @@ python -m unittest discover -s tests -v
 A build can instead specify the SDK explicitly from the app root:
 
 ```powershell
-python .\build.py --config all --sdk "D:\QEAFIVELS-Os\sdk\cli\qeaf.py"
+python .\build.py --config all --sdk "<repo-root>\sdk\cli\qeaf.py"
 ```
 
 External tests use `VQEAF_SDK`. Without an explicit path or this variable,

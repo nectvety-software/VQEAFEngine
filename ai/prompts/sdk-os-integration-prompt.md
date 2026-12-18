@@ -12,6 +12,10 @@ theo cả hai chiều:
 
 Không được “đoán” là hai bên khớp. Phải đối chiếu mã nguồn, build và chạy thật.
 
+OS đích duy nhất là **LinuxViolet** (`D:\os-system\LinuxViolet`); dùng cây này
+(hoặc `$env:VQEAF_OS_ROOT`) làm nguồn sự thật, không dùng image hay đường dẫn OS
+cũ.
+
 ## 1. Workspace và nguồn sự thật
 
 | Thành phần | Đường dẫn |

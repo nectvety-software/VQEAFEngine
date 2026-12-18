@@ -2,7 +2,7 @@
 
 **VQGraphies** (`D:\os-system\LibraryS\VQGraphies`, bản 0.2.0) là thư viện vẽ
 của LinuxViolet: cây node giữ trạng thái trên engine **VQE**, bộ thành phần
-**QEAF** (QEAFIVELS), **AMBER** và cầu nối **VQEABI** chạy trang VQGraphies
+**QEAF** (LinuxViolet), **AMBER** và cầu nối **VQEABI** chạy trang VQGraphies
 bên trong mô-đun native QEAF (`.qen`). VQEAFEngine mang một bản sao đã kiểm
 chứng tại `libs/vqgraphies/` và SDK tự biên dịch nó khi dự án bật thư viện.
 
@@ -11,7 +11,7 @@ chứng tại `libs/vqgraphies/` và SDK tự biên dịch nó khi dự án bậ
 ```
 libs/vqgraphies/
   include/vqg/      API VQGraphies (sheet, node, role, tone, skin, view)
-  include/qeaf/     thành phần QEAFIVELS (qeaf.h, qeaf_rs.h)
+  include/qeaf/     thành phần QEAF của LinuxViolet (qeaf.h, qeaf_rs.h)
   include/amber/    thành phần AMBER
   include/vqeabi/   cầu nối VQEABI + bản sao header QEAF ABI v1..v9
   src/              vqg*.c, qeaf*.c, amber*.c, vqeabi*.c

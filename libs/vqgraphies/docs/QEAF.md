@@ -1,4 +1,4 @@
-# QEAFIVELS UI Component Library
+# LinuxViolet QEAF UI Component Library
 
 QEAF is a reusable component layer on the VQE engine. One header gives 18
 named components, a light and a dark theme, three sizes, five states, and

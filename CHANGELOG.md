@@ -97,7 +97,7 @@ phiên bản ABI native và các đợt cập nhật SDK/engine.
 - **8 MiB không phải giới hạn phần cứng.** Nó là hằng của package reader/loader
   phía thiết bị (`QEAPP_NATIVE_MAX`, `QEN_MAX_MODULE`) và của simulator/SDK.
   LinuxViolet đã bỏ trần ở loader (`tools/qeaf/src/qen_loader.c` chỉ còn
-  `UINT32_MAX`); QEAFIVELS/homo vẫn còn `QEAPP_MAX_FILE` 2 MiB,
+  `UINT32_MAX`); image cũ vẫn còn `QEAPP_MAX_FILE` 2 MiB,
   `QEAPP_NATIVE_MAX` 8 MiB và trần 512 KiB cho entry deflate.
 - Trong repo này: `sdk/simulator/win32/src/qen_loader.c` `QEN_MAX_MODULE`
   8 MiB → 256 MiB; `sdk/tools/sim_arena_bound.py` `DEVICE_BOUND` 8 MiB →
@@ -166,7 +166,7 @@ phiên bản ABI native và các đợt cập nhật SDK/engine.
   tăng giới hạn cho ký tự lớn: `EDGE_CAP 2048`, `CROSS_CAP 96`, `ROW_CAP 1280`.
 - Dữ liệu nhúng: **5 321 356 byte nhị phân** (base64 **7 095 144 ký tự**) trong
   cả `qeaf_fonts.h` và `fonts.rs`; khi đó module QEN vẫn dưới giới hạn **8 MiB**
-  của image QEAFIVELS (simulator sau này được nâng lên 256 MiB). Danh mục được
+  của image cũ (simulator sau này được nâng lên 256 MiB). Danh mục được
   tuyển chọn có chủ ý: Google Fonts có 522 family hỗ trợ subset `vietnamese`,
   nhưng nhúng hết là vượt giới hạn module của image đó.
 - Rasterizer dùng bộ đệm scratch `static` thay cho mảng trên stack: callback QEN

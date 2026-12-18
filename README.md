@@ -12,13 +12,16 @@ thay đổi theo ABI/SDK: [CHANGELOG.md](CHANGELOG.md).
 > template VXP, các gói core và tài liệu VXP đã được **loại bỏ khỏi kho mã này**;
 > khi làm việc với QEAPP, hãy dùng `qeaf.py`, `.qeapp`, `.qen` và QEAF OS.
 
+OS đích duy nhất của SDK/runtime trong kho này là **LinuxViolet**
+(`D:\os-system\LinuxViolet`, hoặc `$env:VQEAF_OS_ROOT` khi cần ghim cây khác).
+
 ## Thành phần
 
 - **IDE**: trình soạn thảo, quản lý dự án, build/run, Máy ảo VQEAF, công cụ
   thiết kế UI và kiểm tra gói.
 - **QEAPP native**: `manifest.json` format version 2, `runtime = "native"`,
   module `.qen` kiến trúc `x86_64` hoặc `arm64`. Template và `qeaf create` mặc
-  định **arm64** cho điện thoại NovaLinux violet; `x86_64` chỉ dùng cho
+  định **arm64** cho điện thoại LinuxViolet; `x86_64` chỉ dùng cho
   `qeaf-sim` trên host. `architecture` + `entry` phải khớp nhau; thiết bị thật
   là `aarch64`. Manifest có thể đặt `"orientation": "landscape"` để runtime OS
   cấp canvas 1560×720 và xoay display; `qeaf-sim` vẫn chỉ chạy portrait.
@@ -99,7 +102,7 @@ Lệnh SDK tương đương:
 IDE tìm SDK theo thứ tự: biến `VQEAF_SDK`, `sdk/cli/qeaf.py` trong cây dự án,
 rồi `sdk/cli/qeaf.py` của chính kho mã này. **SDK, header ABI và engine game là
 thành phần hạng nhất của kho mã** (`sdk/`, `framework/application_api/`), không
-còn phụ thuộc checkout `D:\QEAFIVELS-Os` đã bị xoá. Bản cài đặt dùng
+phụ thuộc checkout OS bên ngoài. Bản cài đặt dùng
 `C:\Program Files\VQEAFEngine\sdk\cli\qeaf.py`.
 
 ## Toolchain Zig

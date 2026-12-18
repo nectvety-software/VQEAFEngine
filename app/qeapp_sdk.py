@@ -2,8 +2,7 @@
 
 The SDK is a first-party part of this repository (`sdk/cli/qeaf.py`). Lookup
 order: the `VQEAF_SDK` env var, an `sdk/cli/qeaf.py` in an ancestor of the
-project, the repo/install tree this engine belongs to, then a legacy OS
-checkout that older machines may still have.
+project, then the repo/install tree this engine belongs to.
 """
 from __future__ import annotations
 
@@ -13,8 +12,6 @@ import re
 import sys
 from pathlib import Path
 
-# Kept as a literal so prepare_app.py's overlay patch keeps a stable anchor.
-DEFAULT_SDK_CLI = Path("D:/QEAFIVELS-Os/sdk/cli/qeaf.py")
 ENGINE_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -74,10 +71,6 @@ def resolve_sdk_cli(project_path: str | Path | None = None) -> Path | None:
             candidate = parent / "sdk" / "cli" / "qeaf.py"
             if candidate.is_file():
                 return candidate.resolve()
-    # Installed layout: <stage>/app next to <stage>/sdk (covered above), plus
-    # older machines that still carry the standalone OS checkout.
-    if DEFAULT_SDK_CLI.is_file():
-        return DEFAULT_SDK_CLI.resolve()
     return None
 
 
@@ -123,8 +116,6 @@ def default_asset_library() -> Path | None:
             root / "assets" / "imported",
             root / "assets" / "library",
             root / "VQEAFOS" / "assets" / "imported",
-            # Development checkout: the OS may sit beside the engine.
-            root.parent / "QeafivelsOfficial" / "VQEAFOS" / "assets" / "imported",
         ))
     seen: set[Path] = set()
     for candidate in candidates:
