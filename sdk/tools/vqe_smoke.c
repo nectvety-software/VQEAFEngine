@@ -30,6 +30,7 @@
 #include "backend_soft.h"
 #include "backend_gpu.h"
 #include "qeaf_permissions.h"
+#include "qeaf_audiofy.h"
 #include "qeaf_gamepad_ui.h"
 #include "qeaf_videoplayer.h"
 #include "qeaf_musicplayer.h"
@@ -186,6 +187,21 @@ static int check_framework(void)
     if(qeaf_perm_shows_indicator("record_audio") != 1) return 0;
     if(qeaf_perm_should_auto_reset(QEAF_PERM_AUTO_RESET_DAYS - 1) != 0) return 0;
     if(qeaf_perm_should_auto_reset(QEAF_PERM_AUTO_RESET_DAYS) != 1) return 0;
+
+    /* audiofy: format catalogue and a bounded transport step */
+    if(QEAF_AFY_HAS_AUDIO != 0) return 0;
+    if(qeaf_afy_format_from_path("clip.mp3") != QEAF_AFY_FMT_MP3) return 0;
+    if(qeaf_afy_kind_for_format(QEAF_AFY_FMT_VTT) != QEAF_AFY_KIND_SUBTITLE) return 0;
+    if(qeaf_afy_content_type("live.m3u8") != QEAF_AFY_CONTENT_HLS) return 0;
+    qeaf_afy_player_t afy;
+    qeaf_afy_init(&afy);
+    qeaf_afy_item_t clip;
+    qeaf_afy_item_init(&clip, 1, "clip", "artist", "clip.mp3", 5000);
+    if(qeaf_afy_enqueue(&afy, &clip) != 0) return 0;
+    if(qeaf_afy_play(&afy) != 0) return 0;
+    if(qeaf_afy_advance(&afy, 250) != 250) return 0;
+    qeaf_afy_set_speed(&afy, 200);
+    if(qeaf_afy_advance(&afy, 250) != 750) return 0;
 
     /* gamepad UI: an initialised pad is centred with no buttons down */
     qeaf_gamepad_t gp;

@@ -182,11 +182,11 @@ python sdk/cli/qeaf.py vqe resolve dist/vqe/vqgraphies-amber-0.2.0.vqe build/amb
 ```
 
 `pack` compiles the five VQGraphies layers (engine, vqg, qeaf, amber, vqeabi)
-from `libs/vqgraphies` with zig, wraps the twenty-two header-only framework
+from `libs/vqgraphies` with zig, wraps the twenty-three header-only framework
 libraries (`org.vqeafengine.*`) from `framework/application_api` and
-`framework/render`, and writes 37 `.vqe` files plus `SHA256SUMS.txt` to
+`framework/render`, and writes 38 `.vqe` files plus `SHA256SUMS.txt` to
 `dist/vqe/`; the bundle `vqeafengine-libraries-0.1.0.vqe` carries all
-thirty-five as `payload/*.vqe`.
+thirty-six as `payload/*.vqe`.
 `resolve` writes a merged consumer tree with `vqe-resolve.json` (include dirs,
 libs, link order — dependents first). The format, package table and limits are
 in [docs/VQE.md](../../docs/VQE.md).

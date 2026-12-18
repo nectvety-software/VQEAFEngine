@@ -831,6 +831,29 @@ def framework_specs(version):
             docs=("docs/PERMISSIONS.md",),
         ),
         spec(
+            "audiofy",
+            "QEAF Audiofy media model",
+            "Portable Audiofy media-player model: fixed queue, transport state "
+            "machine, repeat/shuffle/speed, post-playback actions, track "
+            "selection, resize/touch lock/equalizer/audio focus and the audio/"
+            "video/subtitle/streaming format catalogue. ABI v9 has no audio "
+            "sink, so it models playback without making sound.",
+            ["qeaf_audiofy.h"],
+            [
+                ("formats", "qeaf_afy_format_from_path", "include/qeaf_audiofy.h",
+                 "Format catalogue and ExoPlayer content type"),
+                ("queue", "qeaf_afy_enqueue", "include/qeaf_audiofy.h",
+                 "Fixed-capacity queue, remove and move"),
+                ("transport", "qeaf_afy_advance", "include/qeaf_audiofy.h",
+                 "Play/pause/stop, seek, repeat, shuffle and completion"),
+                ("tracks", "qeaf_afy_select_track", "include/qeaf_audiofy.h",
+                 "Audio/video/subtitle selection"),
+                ("settings", "qeaf_afy_set_focus", "include/qeaf_audiofy.h",
+                 "Speed, resize, touch lock, EQ and audio focus"),
+            ],
+            docs=("docs/AUDIOFY.md",),
+        ),
+        spec(
             "json",
             "QEAF JSON",
             "Header-only JSON parser and writer helpers: a DOM parsed into a "

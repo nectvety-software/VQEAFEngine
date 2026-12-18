@@ -5,17 +5,18 @@ modelled on VQGraphies (`D:\\os-system\\LibraryS\\VQGraphies\\docs\\VQE.md`):
 
   * the five VQGraphies layers (engine, vqg, qeaf, amber, vqeabi) rebuilt from
     `libs/vqgraphies` with zig, keeping the upstream ids, file names and layout;
-  * twenty-two header-only QEAF framework packages (`org.vqeafengine.*`, kind
+  * twenty-three header-only QEAF framework packages (`org.vqeafengine.*`, kind
     `header`) copied from `framework/application_api` and `framework/render`,
     plus the JSON library from `libs/qeafjson`;
-  * the suite bundle `org.vqeafengine` carrying all twenty-seven as
+  * the suite bundle `org.vqeafengine` carrying all twenty-eight as
     `payload/*.vqe`.
 
 What is covered:
-  * `pack` writes 37 verified packages plus `SHA256SUMS.txt`: the 28 QEAF
-    packages plus the eight NovaLinux OS UI/audio component packages synced
-    from LinuxViolet `tools/ui-kit` (clipboard, gesture, volume, media-volume,
-    alert, ui, statusbar, keyboard) and their `org.novalinux.osui` bundle;
+  * `pack` writes 39 verified packages plus `SHA256SUMS.txt`: the 29 QEAF
+    packages plus the nine NovaLinux OS UI/audio/scrolling component packages
+    synced from LinuxViolet `tools/ui-kit` (clipboard, gesture, volume,
+    media-volume, alert, ui, statusbar, keyboard, scrolling) and their
+    `org.novalinux.osui` bundle;
   * layer identity/version against the vendored VQGraphies, header packages and
     the bundle manifest;
   * `verify` rejects a changed byte, an uncovered entry, an unsafe name and a
@@ -67,6 +68,7 @@ HEADER_IDS = [
     "org.vqeafengine.render",
     "org.vqeafengine.gamepad-ui",
     "org.vqeafengine.media",
+    "org.vqeafengine.audiofy",
     "org.vqeafengine.net",
     "org.vqeafengine.os-services",
     "org.vqeafengine.permissions",
@@ -83,13 +85,15 @@ OS_IDS = [
     "org.novalinux.ui",
     "org.novalinux.statusbar",
     "org.novalinux.keyboard",
+    "org.novalinux.scrolling",
 ]
 OS_BUNDLE_ID = "org.novalinux.osui"
 OS_BUNDLE_FILE = "novalinux-osui-0.1.0.vqe"
-OS_LIBS = ["lib/libnova-status.a", "lib/libnova-media-volume.a",
-           "lib/libnova-keyboard.a", "lib/libnova-ui.a",
-           "lib/libnova-gesture.a", "lib/libnova-clipboard.a",
-           "lib/libnova-alert.a", "lib/libnova-volume.a"]
+OS_LIBS = ["lib/libnova-status.a", "lib/libnova-scroll.a",
+           "lib/libnova-media-volume.a", "lib/libnova-keyboard.a",
+           "lib/libnova-ui.a", "lib/libnova-gesture.a",
+           "lib/libnova-clipboard.a", "lib/libnova-alert.a",
+           "lib/libnova-volume.a"]
 BUNDLE_ID = "org.vqeafengine"
 BUNDLE_FILE = "vqeafengine-libraries-0.1.0.vqe"
 LIB_ORDER = ["lib/libvqeabi.a", "lib/libamber.a", "lib/libqeaf.a",
@@ -146,13 +150,13 @@ class VqePackTests(unittest.TestCase):
 
     def test_pack_succeeds_and_reports_every_package(self):
         self.assertEqual(self.pack_rc, 0, self.pack_output)
-        self.assertIn("vqe: packed 37 packages into", self.pack_output)
+        self.assertIn("vqe: packed 39 packages into", self.pack_output)
         for pid in LAYER_IDS + HEADER_IDS + OS_IDS + [OS_BUNDLE_ID, BUNDLE_ID]:
             self.assertIn(pid, self.pack_output)
 
-    def test_pack_writes_thirty_seven_packages_and_sha256sums(self):
+    def test_pack_writes_thirty_nine_packages_and_sha256sums(self):
         files = self._packages()
-        self.assertEqual(len(files), 37)
+        self.assertEqual(len(files), 39)
         expected = {
             "vqgraphies-engine-0.2.0.vqe", "vqgraphies-vqg-0.2.0.vqe",
             "vqgraphies-qeaf-0.2.0.vqe", "vqgraphies-amber-0.2.0.vqe",
@@ -170,6 +174,7 @@ class VqePackTests(unittest.TestCase):
             "vqeafengine-game2d-0.1.0.vqe", "vqeafengine-game3d-0.1.0.vqe",
             "vqeafengine-render-0.1.0.vqe",
             "vqeafengine-gamepad-ui-0.1.0.vqe", "vqeafengine-media-0.1.0.vqe",
+            "vqeafengine-audiofy-0.1.0.vqe",
             "vqeafengine-net-0.1.0.vqe", "vqeafengine-os-services-0.1.0.vqe",
             "vqeafengine-permissions-0.1.0.vqe",
             "vqeafengine-json-0.1.0.vqe",
@@ -184,6 +189,7 @@ class VqePackTests(unittest.TestCase):
             "novalinux-ui-0.1.0.vqe",
             "novalinux-statusbar-0.1.0.vqe",
             "novalinux-keyboard-0.1.0.vqe",
+            "novalinux-scrolling-0.1.0.vqe",
             OS_BUNDLE_FILE,
             BUNDLE_FILE,
         }
@@ -314,6 +320,16 @@ class VqePackTests(unittest.TestCase):
             (REPO / "framework" / "application_api" / "qeaf_permissions.h").read_bytes())
         self.assertIn("docs/PERMISSIONS.md", entries)
 
+    def test_audiofy_package_ships_the_media_model_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-audiofy-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.audiofy")
+        self.assertEqual(manifest["headers"], ["include/qeaf_audiofy.h"])
+        self.assertEqual(
+            entries["include/qeaf_audiofy.h"],
+            (REPO / "framework" / "application_api" / "qeaf_audiofy.h").read_bytes())
+        self.assertIn("docs/AUDIOFY.md", entries)
+
     def test_engine_assets_install_to_the_default_font_directory(self):
         _, manifest = vqe.verify_file(self.dist / "vqgraphies-engine-0.2.0.vqe")
         install = {a["path"]: a["install"] for a in manifest["assets"]}
@@ -342,13 +358,15 @@ class VqePackTests(unittest.TestCase):
         self.assertEqual(direct["org.vqeafengine.fonts"], ["org.vqeafengine.qeaf"])
         self.assertEqual(direct["org.vqeafengine.qeaf"], [])
         self.assertEqual(direct["org.vqeafengine.json"], [])  # self-contained
+        self.assertEqual(direct["org.vqeafengine.audiofy"], [])  # model only
         self.assertEqual(direct["org.vqeafengine.game3d"], ["org.vqeafengine.game2d"])
         self.assertEqual(direct["org.vqeafengine.render"],
                          ["org.vqeafengine.qeaf", "org.vqeafengine.game3d"])
         self.assertEqual(direct["org.vqeafengine.permissions"],
                          ["org.vqeafengine.qeaf"])
         for pid in HEADER_IDS:
-            if pid in ("org.vqeafengine.qeaf", "org.vqeafengine.json"):
+            if pid in ("org.vqeafengine.qeaf", "org.vqeafengine.json",
+                       "org.vqeafengine.audiofy"):
                 continue
             seen, stack = set(), list(direct[pid])
             while stack:
@@ -367,7 +385,7 @@ class VqePackTests(unittest.TestCase):
         members = {m["id"]: m for m in manifest["members"]}
         self.assertEqual(sorted(members),
                          sorted(LAYER_IDS + HEADER_IDS + OS_IDS))
-        self.assertEqual(len(members), 35)
+        self.assertEqual(len(members), 37)
         for pid, mem in members.items():
             self.assertTrue(mem["path"].startswith("payload/"), mem["path"])
             self.assertIn(mem["path"], entries)
@@ -512,12 +530,12 @@ class VqePackTests(unittest.TestCase):
         with contextlib.redirect_stdout(captured):
             rc = vqe.main(["resolve", str(self.dist / BUNDLE_FILE), str(out)])
         self.assertEqual(rc, 0, captured.getvalue())
-        self.assertIn("resolved 35 package(s)", captured.getvalue())
+        self.assertIn("resolved 37 package(s)", captured.getvalue())
 
         lock = json.loads((out / "vqe-resolve.json").read_text(encoding="utf-8"))
         self.assertEqual(lock["root"]["id"], BUNDLE_ID)
         self.assertEqual(lock["root"]["kind"], "bundle")
-        self.assertEqual(len(lock["packages"]), 35)
+        self.assertEqual(len(lock["packages"]), 37)
         self.assertEqual(lock["libs"], OS_LIBS + LIB_ORDER)
         self.assertEqual(lock["system_libs"], ["-lm"])
 
@@ -597,9 +615,11 @@ class VqePackTests(unittest.TestCase):
                     "include/nova-clipboard.h", "include/nova-ui.h",
                     "include/nova-gesture.h", "include/nova-volume.h",
                     "include/nova-alert.h", "include/nova-media-volume.h",
+                    "include/nova-scroll.h",
                     "lib/libnova-status.a", "lib/libnova-keyboard.a",
                     "lib/libnova-clipboard.a", "lib/libnova-volume.a",
-                    "lib/libnova-alert.a", "lib/libnova-media-volume.a"):
+                    "lib/libnova-alert.a", "lib/libnova-media-volume.a",
+                    "lib/libnova-scroll.a"):
             self.assertTrue((out / rel).is_file(), rel)
 
     def test_cli_list_and_extract_commands(self):
