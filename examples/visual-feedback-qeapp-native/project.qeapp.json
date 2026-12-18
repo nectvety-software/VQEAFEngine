@@ -1,0 +1,19 @@
+{
+  "format": "VQEAF QEAPP Project",
+  "format_version": 1,
+  "kind": "qeapp",
+  "engine_version": "1.0.0",
+  "name": "Feedback Lab",
+  "app_name": "feedback_lab",
+  "app_id": "1130839",
+  "template": "qeapp-native",
+  "package_name": "org.vqeaf.visual-feedback-lab",
+  "created_at": "2026-12-18T16:58:57.770648+00:00",
+  "modified_at": "2026-12-18T16:58:57.770648+00:00",
+  "qeapp": {
+    "id": "org.vqeaf.visual-feedback-lab",
+    "entry": "native/arm64/app.qen",
+    "format_version": 2,
+    "package_basename": "visual-feedback-lab"
+  }
+}
