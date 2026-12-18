@@ -1,10 +1,15 @@
 /* Fonts Showcase - native QEAPP demonstrating vqeafengine-fonts.
  *
- * Shows the 21 Google Fonts families at one cap-height-normalized logical
+ * Shows the 15 Google Fonts families at one cap-height-normalized logical
  * size, six per page, lets touch pick family / weight / size, renders
  * Vietnamese (and Cuneiform for Noto Sans Cuneiform) samples with the default
  * Roboto fallback and applies the ABI v8 system font scale through
- * qeaf_fonts_scaled_size(). ABI v8, freestanding C: no libc. */
+ * qeaf_fonts_scaled_size(). ABI v8, freestanding C: no libc.
+ *
+ * Startup is splash-first: start() paints a cheap splash and returns, and the
+ * UI is drawn in bounded steps from on_tick(). The font library decodes a
+ * multi-megabyte base64 blob per glyph, so drawing everything inside start()
+ * kept the OS surface blank for seconds on the phone. */
 #include "qeaf_api.h"
 #include "qeaf_native_abi.h"
 #include "qeaf_os_services.h"
@@ -60,14 +65,29 @@
 
 static const int32_t SIZE_OPTIONS[5] = {16, 24, 32, 48, 64};
 
+/* Splash-first loading: start() returns after a cheap frame, then on_tick
+ * draws the UI in bounded steps. */
+#define PHASE_SPLASH  0
+#define PHASE_LOADING 1
+#define PHASE_READY   2
+#define LOAD_STEPS    11
+#define LOAD_BUDGET_MS 8
+
 static struct {
     const qeaf_app_api_v6 *api;
+    const qeaf_app_api_v8 *v8;
     int started;
     int32_t family;
     int32_t weight;
     int32_t size;
     int32_t scale_percent;
     int32_t page;
+    int phase;
+    int step;
+    int dirty;
+    uint32_t load_t0;
+    uint32_t first_frame_ms;
+    uint32_t ui_ready_ms;
 } g;
 
 static char *put_str(char *p, const char *s)
@@ -209,18 +229,16 @@ static void draw_page_row(void)
     }
 }
 
-static void draw_panel(void)
+static void draw_panel_header(void)
 {
     int32_t effective = qeaf_fonts_scaled_size(g.size, g.scale_percent);
     qeaf_fonts_style_t preview = qeaf_fonts_style(g.family, g.weight, effective,
                                                   COL_TEXT, COL_SURFACE);
-    char buf[128];
     char scale_buf[48];
     char *p;
     const char *line1;
     const char *line2 = NULL;
-    int32_t lh, total_h, y, missing;
-    int i;
+    int32_t lh, total_h, y;
 
     (void)g.api->fill_rounded_rect(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, 24, COL_SURFACE);
 
@@ -244,7 +262,11 @@ static void draw_panel(void)
     (void)qeaf_fonts_draw_text(g.api, PANEL_LEFT, y, &preview, line1);
     if(line2 != NULL)
         (void)qeaf_fonts_draw_text(g.api, PANEL_LEFT, y + lh, &preview, line2);
+}
 
+static void draw_panel_chips(void)
+{
+    int i;
     for(i = 0; i < QEAF_FONTS_WEIGHT_COUNT; i++) {
         draw_chip(PANEL_LEFT + i * (WEIGHT_CHIP_W + WEIGHT_CHIP_GAP), WEIGHT_CHIP_Y,
                   WEIGHT_CHIP_W, WEIGHT_CHIP_H, qeaf_fonts_weight_name(i),
@@ -257,6 +279,22 @@ static void draw_panel(void)
         draw_chip(PANEL_LEFT + i * (SIZE_CHIP_W + SIZE_CHIP_GAP), SIZE_CHIP_Y,
                   SIZE_CHIP_W, SIZE_CHIP_H, label, SIZE_OPTIONS[i] == g.size);
     }
+}
+
+static void draw_panel_meta(void)
+{
+    int32_t effective = qeaf_fonts_scaled_size(g.size, g.scale_percent);
+    qeaf_fonts_style_t preview = qeaf_fonts_style(g.family, g.weight, effective,
+                                                  COL_TEXT, COL_SURFACE);
+    const char *line1 = pick_preview_line(&preview, PANEL_TEXT_W);
+    const char *line2 = NULL;
+    char buf[128];
+    char *p;
+    int32_t missing;
+
+    if(qeaf_fonts_line_height(effective) * 2 <= PREVIEW_H &&
+       qeaf_fonts_measure(&preview, "Ăn cơm chưa? 0123 ₫") <= PANEL_TEXT_W)
+        line2 = "Ăn cơm chưa? 0123 ₫";
 
     p = put_str(buf, qeaf_fonts_family_label(g.family));
     p = put_str(p, " · ");
@@ -308,6 +346,13 @@ static void draw_panel(void)
                      "RGB565 không có alpha: màu nền chữ phải khớp màu thẻ.");
 }
 
+static void draw_panel(void)
+{
+    draw_panel_header();
+    draw_panel_chips();
+    draw_panel_meta();
+}
+
 static void draw(void)
 {
     int i;
@@ -327,6 +372,94 @@ static void draw(void)
     draw_panel();
 }
 
+/* ---- splash-first loading ---------------------------------------------- */
+static void log_metric(const char *label, uint32_t value)
+{
+    char msg[64];
+    char *p = put_str(msg, label);
+    p = put_int(p, (int)value);
+    *p = '\0';
+    g.api->log_utf8(msg);
+}
+
+static void draw_progress(int done, int total)
+{
+    int32_t w = SCREEN_W - 120;
+    int32_t fill = total > 0 ? w * done / total : 0;
+    if(fill < 0) fill = 0;
+    if(fill > w) fill = w;
+    /* Below the panel (ends at 1536), so the bar never overwrites UI that a
+     * later load step would not repaint. */
+    (void)g.api->fill_rounded_rect(60, 1544, w, 8, 4, COL_CHIP_BG);
+    if(fill > 0)
+        (void)g.api->fill_rounded_rect(60, 1544, fill, 8, 4, COL_PRIMARY);
+}
+
+static void clear_progress(void)
+{
+    (void)g.api->fill_rounded_rect(60, 1544, SCREEN_W - 120, 8, 0, COL_BG);
+}
+
+/* Cheap first frame: ABI 8x8 text and two rectangles, never the font blob. */
+static void draw_splash(void)
+{
+    (void)g.api->fill_rounded_rect(0, 0, SCREEN_W, SCREEN_H, 0, COL_BG);
+    (void)g.api->fill_rounded_rect(0, 0, SCREEN_W, HEADER_H, 0, COL_PRIMARY);
+    (void)g.api->draw_text_ex(28, 24, "Fonts Showcase", 32, 1, COL_ON_PRIMARY,
+                              COL_PRIMARY);
+    (void)g.api->draw_text_ex(28, 70, "Dang tai thu vien font...", 16, 0,
+                              COL_HEADER_SUB, COL_PRIMARY);
+    draw_progress(0, LOAD_STEPS);
+}
+
+/* One bounded unit of UI drawing. Returns 1 when the UI is complete. */
+static int load_step(void)
+{
+    int i;
+    switch(g.step) {
+    case 0:
+        (void)g.api->fill_rounded_rect(0, 0, SCREEN_W, SCREEN_H, 0, COL_BG);
+        (void)g.api->fill_rounded_rect(0, 0, SCREEN_W, HEADER_H, 0, COL_PRIMARY);
+        draw_text_family(28, 12, QEAF_FONTS_FAMILY_ROBOTO, QEAF_FONTS_SEMIBOLD, 32,
+                         COL_ON_PRIMARY, COL_PRIMARY, "Fonts · Google Fonts");
+        draw_text_family(28, 66, QEAF_FONTS_FAMILY_ROBOTO, QEAF_FONTS_REGULAR, 16,
+                         COL_HEADER_SUB, COL_PRIMARY,
+                         "15 family × 3 weight · 1669 code point · mặc định Ubuntu");
+        break;
+    case 1: case 2: case 3: case 4: case 5: case 6:
+        i = g.step - 1;
+        {
+            int family = g.page * PAGE_SIZE + i;
+            if(family < QEAF_FONTS_FAMILY_COUNT) draw_family_card(family, i);
+        }
+        break;
+    case 7:
+        draw_page_row();
+        break;
+    case 8:
+        draw_panel_header();
+        break;
+    case 9:
+        draw_panel_chips();
+        break;
+    case 10:
+        draw_panel_meta();
+        break;
+    default:
+        break;
+    }
+    g.step++;
+    return g.step >= LOAD_STEPS;
+}
+
+/* Input during loading only updates the selection; the end-of-load redraw
+ * paints it, so a touch never blocks the tick that is still drawing. */
+static void redraw(void)
+{
+    if(g.phase == PHASE_READY) draw();
+    else g.dirty = 1;
+}
+
 void on_input(void *handle, const qeaf_input_event_t *event)
 {
     int x, y, i;
@@ -343,7 +476,7 @@ void on_input(void *handle, const qeaf_input_event_t *event)
            family < QEAF_FONTS_FAMILY_COUNT) {
             g.family = family;
             g.api->log_utf8("fonts-showcase: family selected");
-            draw();
+            redraw();
             return;
         }
     }
@@ -351,13 +484,13 @@ void on_input(void *handle, const qeaf_input_event_t *event)
     if(y >= PAGE_ROW_Y && y < PAGE_ROW_Y + PAGE_CHIP_H) {
         if(inside(x, y, PANEL_LEFT, PAGE_ROW_Y, PAGE_CHIP_W, PAGE_CHIP_H)) {
             if(g.page > 0) g.page--;
-            draw();
+            redraw();
             return;
         }
         if(inside(x, y, PANEL_X + PANEL_W - 24 - PAGE_CHIP_W, PAGE_ROW_Y,
                   PAGE_CHIP_W, PAGE_CHIP_H)) {
             if(g.page + 1 < PAGE_COUNT) g.page++;
-            draw();
+            redraw();
             return;
         }
     }
@@ -367,7 +500,7 @@ void on_input(void *handle, const qeaf_input_event_t *event)
             if(inside(x, y, PANEL_LEFT + i * (WEIGHT_CHIP_W + WEIGHT_CHIP_GAP),
                       WEIGHT_CHIP_Y, WEIGHT_CHIP_W, WEIGHT_CHIP_H)) {
                 g.weight = i;
-                draw();
+                redraw();
                 return;
             }
         }
@@ -378,7 +511,7 @@ void on_input(void *handle, const qeaf_input_event_t *event)
             if(inside(x, y, PANEL_LEFT + i * (SIZE_CHIP_W + SIZE_CHIP_GAP),
                       SIZE_CHIP_Y, SIZE_CHIP_W, SIZE_CHIP_H)) {
                 g.size = SIZE_OPTIONS[i];
-                draw();
+                redraw();
                 return;
             }
         }
@@ -390,6 +523,26 @@ int on_tick(void *handle, uint64_t now_ms, uint32_t dt_ms)
     (void)handle;
     (void)now_ms;
     (void)dt_ms;
+    if(g.phase != PHASE_LOADING) return 0;
+
+    uint32_t t0 = g.v8 != NULL ? g.v8->now_ms() : 0;
+    int steps = 0;
+    while(g.phase == PHASE_LOADING && steps < 4) {
+        if(load_step()) {
+            g.phase = PHASE_READY;
+            clear_progress();
+            g.ui_ready_ms = (g.v8 != NULL ? g.v8->now_ms() : 0) - g.load_t0;
+            log_metric("fonts-showcase: ui_ready_ms ", g.ui_ready_ms);
+            if(g.dirty) {
+                g.dirty = 0;
+                draw();
+            }
+            break;
+        }
+        steps++;
+        if(g.v8 != NULL && g.v8->now_ms() - t0 >= LOAD_BUDGET_MS) break;
+    }
+    if(g.phase == PHASE_LOADING) draw_progress(g.step, LOAD_STEPS);
     return 0;
 }
 
@@ -397,12 +550,19 @@ void *create(const qeaf_app_api_v2 *api)
 {
     if(api == NULL || api->abi_version < 8) return NULL;
     g.api = (const qeaf_app_api_v6 *)api;
+    g.v8 = qeaf_api_v8(g.api);
     g.started = 0;
     g.family = QEAF_FONTS_DEFAULT_FAMILY;
     g.weight = QEAF_FONTS_SEMIBOLD;
     g.size = QEAF_FONTS_SIZE_TITLE;
     g.scale_percent = 100;
     g.page = g.family / PAGE_SIZE;
+    g.phase = PHASE_SPLASH;
+    g.step = 0;
+    g.dirty = 0;
+    g.load_t0 = 0;
+    g.first_frame_ms = 0;
+    g.ui_ready_ms = 0;
     return &g;
 }
 
@@ -413,7 +573,13 @@ int start(void *handle)
     g.started = 1;
     g.scale_percent = qeaf_font_scale_percent(g.api);
     g.api->log_utf8("fonts-showcase: start (ABI v8)");
-    draw();
+    g.phase = PHASE_LOADING;
+    g.step = 0;
+    g.dirty = 0;
+    g.load_t0 = g.v8 != NULL ? g.v8->now_ms() : 0;
+    draw_splash();
+    g.first_frame_ms = (g.v8 != NULL ? g.v8->now_ms() : 0) - g.load_t0;
+    log_metric("fonts-showcase: first_frame_ms ", g.first_frame_ms);
     return 0;
 }
 
@@ -433,6 +599,7 @@ int stop(void *handle)
 {
     (void)handle;
     g.started = 0;
+    g.phase = PHASE_SPLASH;
     return 0;
 }
 
@@ -440,5 +607,7 @@ void destroy(void *handle)
 {
     (void)handle;
     g.api = NULL;
+    g.v8 = NULL;
     g.started = 0;
+    g.phase = PHASE_SPLASH;
 }

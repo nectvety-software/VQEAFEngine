@@ -20,6 +20,15 @@ Thư viện và giới hạn: [`docs/FONTS_LIBRARY.md`](../../docs/FONTS_LIBRARY
   `input.receive`.
 - `build.py`, `compiler/qecompile.py` — build theo SDK chung (`qeaf build`).
 
+## Khởi động (splash-first)
+
+`start()` chỉ vẽ splash rẻ (text 8×8 của ABI + thanh tiến trình) rồi trả về;
+phần UI được vẽ chia lát trong `on_tick` với ngân sách 8 ms/tick và log
+`first_frame_ms` / `ui_ready_ms`. Chạm trong lúc tải chỉ đổi lựa chọn; khi tải
+xong UI được vẽ lại đầy đủ. Test host chạy 40 tick và kiểm khung tick 1 khác
+UI cuối. Quy ước chung cho mọi app/game:
+`ai/prompts/app-splash-incremental-render-prompt.md`.
+
 ## Build và chạy
 
 ```powershell

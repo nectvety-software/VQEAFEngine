@@ -139,13 +139,14 @@ class NativeProjectTests(unittest.TestCase):
                        "Ăn cơm chưa? 0123 ₫"):
             self.assertIn(needle, source)
 
-    def _snapshot(self, package, name, touches=None):
+    def _snapshot(self, package, name, touches=None, ticks=40):
         snapshot = Path(self.temp.name) / (name + ".ppm")
         env = os.environ.copy()
         env["QEAF_HEADLESS"] = "1"
         env["QEAF_SNAPSHOT"] = str(snapshot)
-        env.pop("QEAF_TEST_TICKS", None)
-        env.pop("QEAF_TICK_MS", None)
+        # Splash-first: the UI finishes over several bounded on_tick steps.
+        env["QEAF_TEST_TICKS"] = str(ticks)
+        env["QEAF_TICK_MS"] = "16"
         if touches:
             env["QEAF_TEST_TOUCHES"] = touches
         else:
@@ -197,6 +198,16 @@ class NativeProjectTests(unittest.TestCase):
         ubuntu = self._snapshot(package, "ubuntu-regular-16", ubuntu_regular_16)
         self.assertNotEqual(ubuntu, baseline)
         self.assertNotEqual(ubuntu, family_hashes[2])
+
+
+    @unittest.skipUnless(HOST.is_file(), "qeaf-run-host.exe not built")
+    def test_first_frame_is_splash_not_the_finished_ui(self):
+        package = self.compiler.compile_project(self.project, "release", self.sdk,
+                                                target="x86_64")
+        splash = self._snapshot(package, "splash", ticks=1)
+        ready = self._snapshot(package, "ready", ticks=40)
+        self.assertNotEqual(splash, ready,
+                            "tick 1 must still show the splash, tick 40 the UI")
 
 
 if __name__ == "__main__":
