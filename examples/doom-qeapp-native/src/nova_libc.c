@@ -704,19 +704,30 @@ int putenv(char *s) { (void)s; return 0; }
 int system(const char *cmd) { (void)cmd; return 0; }
 time_t time(time_t *out) { if (out) *out = 0; return 0; }
 
+/* Fatal path: never return, but do not hammer the CPU. `wfi` exists only on
+ * arm64; x86 has `pause`, and other targets just spin on the empty loop. */
+static _Noreturn void halt_forever(void)
+{
+	for (;;) {
+#if defined(__aarch64__)
+		__asm__ volatile("wfi");
+#elif defined(__x86_64__) || defined(__i386__)
+		__asm__ volatile("pause");
+#endif
+	}
+}
+
 void exit(int status)
 {
 	nova_doom_abort(status);
 	/* Do not spin: a fatal Doom state must leave the CPU (and SSH) alive. */
-	for (;;)
-		__asm__ volatile("wfi");
+	halt_forever();
 }
 
 void abort(void)
 {
 	nova_doom_abort(-1);
-	for (;;)
-		__asm__ volatile("wfi");
+	halt_forever();
 }
 
 /* POSIX stubs used only by guard code. */
