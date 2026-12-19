@@ -74,6 +74,9 @@ cho cùng khung hình (test so hash được).
 | `qeaf_vf_task_begin/complete/spinner_turn/check_scale_q8` | Morph loading → tick |
 | `qeaf_vf_draw_spinner`, `qeaf_vf_draw_check` | Vẽ spinner 8 chấm và dấu tích |
 | `qeaf_vf_hold_progress`, `qeaf_vf_draw_progress_ring` | Vòng tiến trình nhấn giữ |
+| `qeaf_vf_touch_begin/end/cancel/update` | Tích hợp một control: bắt đầu, kết thúc, huỷ, cập nhật giờ |
+| `qeaf_vf_animating`, `qeaf_vf_touch_animating` | Còn animation để quyết định redraw |
+| `qeaf_vf_touch_paint`, `qeaf_vf_touch_paint_static` | Overlay glow/sheen/highlight/ripple/rim (động, hoặc tĩnh cho ABI v6) |
 
 Helper thuần: `qeaf_vf_mix565`, `qeaf_vf_isqrt`, `qeaf_vf_ease_out`.
 

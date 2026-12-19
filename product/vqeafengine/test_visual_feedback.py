@@ -44,6 +44,7 @@ EXPECTED_LINES = (
     "task spinner=0/512",
     "task check=256/296/256",
     "hold 0/128/256",
+    "touch anim=1/0 active=0",
     "ALL PASS",
 )
 

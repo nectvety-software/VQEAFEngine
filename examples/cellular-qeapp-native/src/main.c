@@ -16,6 +16,7 @@
 #include "qeaf_native_abi.h"
 #include "qeaf_cellular.h"
 #include "qeaf_fonts.h"
+#include "qeaf_visual_feedback.h"
 
 #define UI_FAMILY QEAF_FONTS_FAMILY_INTER
 #define UI_FALLBACK QEAF_FONTS_FAMILY_ROBOTO
@@ -75,6 +76,7 @@ static uint8_t g_rat = QEAF_CELL_RAT_LTE;
 static uint8_t g_sms = QEAF_CELL_SMS_GSM7;
 static uint32_t g_jack_ohm = 2000u;
 static uint32_t g_last_second;
+static qeaf_vf_touch_t g_touch;
 
 /* ---- text helpers ------------------------------------------------------ */
 static char *put_str(char *p, const char *s)
@@ -461,6 +463,7 @@ static void draw(void)
     text_center(SCREEN_W / 2, 1508,
                 "Model only - no real call, SMS or radio on ABI v9", 13,
                 COL_DIM, COL_BG, 0);
+    qeaf_vf_touch_paint(g_api, &g_touch);
 }
 
 /* ---- actions ----------------------------------------------------------- */
@@ -572,13 +575,27 @@ void on_input(void *handle, const qeaf_input_event_t *event)
 {
     (void)handle;
     if(g_api == NULL || event == NULL) return;
-    if(event->type != QEAF_INPUT_TOUCH || !event->pressed) return;
+    if(event->type != QEAF_INPUT_TOUCH) return;
+    uint32_t now = g_v8 != NULL ? (uint32_t)g_v8->now_ms() : 0;
     int x = event->x;
     int y = event->y;
+
+    if(!event->pressed) {
+        if(g_touch.active) {
+            qeaf_vf_touch_end(&g_touch, now);
+            draw();
+        }
+        return;
+    }
 
     for(int i = 0; i < 2; i++) {
         int ry = NET_ROW_Y + i * (NET_ROW_H + NET_GAP);
         if(inside(x, y, 24, ry, 672, NET_ROW_H)) {
+            qeaf_vf_touch_begin(&g_touch, 24, ry, 672, NET_ROW_H, 16,
+                                qeaf_cell_plmn_equal(
+                                    g_modem.serving,
+                                    i == 0 ? g_modem.home : g_roam)
+                                    ? COL_PRIMARY : COL_CARD, now);
             (void)qeaf_cell_register(&g_modem,
                                      i == 0 ? g_modem.home : g_roam, g_rat);
             log_text(i == 0 ? "cell: select home" : "cell: select roam");
@@ -592,6 +609,9 @@ void on_input(void *handle, const qeaf_input_event_t *event)
         int ax = 24 + col * (ACTION_W + ACTION_GX);
         int ay = ACTION_Y + row * (ACTION_H + ACTION_GY);
         if(inside(x, y, ax, ay, ACTION_W, ACTION_H)) {
+            qeaf_vf_touch_begin(&g_touch, ax, ay, ACTION_W, ACTION_H, 14,
+                                action_active(i) ? COL_PRIMARY_LIGHT : COL_CARD,
+                                now);
             run_action(i);
             return;
         }
@@ -600,6 +620,8 @@ void on_input(void *handle, const qeaf_input_event_t *event)
     for(int i = 0; i < 4; i++) {
         int cx = 24 + i * (CHIP_W + CHIP_GAP);
         if(inside(x, y, cx, CHIP_Y, CHIP_W, CHIP_H)) {
+            qeaf_vf_touch_begin(&g_touch, cx, CHIP_Y, CHIP_W, CHIP_H, CHIP_H / 2,
+                                COL_CARD, now);
             run_chip(i);
             return;
         }
@@ -649,13 +671,16 @@ int start(void *handle)
 int on_tick(void *handle, uint64_t now_ms, uint32_t dt_ms)
 {
     (void)handle;
-    (void)now_ms;
+    int drew = 0;
     qeaf_cell_tick(&g_modem, dt_ms);
     uint32_t second = (uint32_t)(g_modem.connected_ms / 1000u);
     if(second != g_last_second) {
         g_last_second = second;
         draw();
+        drew = 1;
     }
+    qeaf_vf_touch_update(&g_touch, (uint32_t)now_ms);
+    if(!drew && qeaf_vf_touch_animating(&g_touch)) draw();
     return 0;
 }
 

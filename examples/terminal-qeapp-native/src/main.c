@@ -12,6 +12,7 @@
  */
 #include "qeaf_material.h"
 #include "qeaf_native_abi.h"
+#include "qeaf_visual_feedback.h"
 
 #define TERM_W 720
 #define TERM_H 1560
@@ -1038,6 +1039,9 @@ static void draw_keyboard(void)
     for(i = 0; i < g.key_count; i++) draw_key(&g.keys[i]);
 }
 
+/* ABI v6 has no timer: the press overlay is static for one frame. */
+static qeaf_vf_touch_t g_touch;
+
 static void draw_screen(void)
 {
     const char *prefix = "vqeaf@violet:~$ ";
@@ -1106,6 +1110,7 @@ static void draw_screen(void)
                  QEAF_TEXT_SIZE_CAPTION, QEAF_TEXT_WEIGHT_REGULAR,
                  COLOR_MUTED, COLOR_BG);
     draw_keyboard();
+    qeaf_vf_touch_paint_static(g.api, &g_touch);
 }
 
 /* ---- lifecycle --------------------------------------------------------- */
@@ -1185,7 +1190,14 @@ void on_input(void *handle, const qeaf_input_event_t *event)
             int index;
             layout_keyboard();
             index = kb_hit(event->x, event->y);
-            if(index >= 0) touch_key(&g.keys[index]);
+            if(index >= 0) {
+                qeaf_vf_touch_begin(&g_touch, g.keys[index].x, g.keys[index].y,
+                                    g.keys[index].w, g.keys[index].h, 8,
+                                    COLOR_PANEL, 0);
+                touch_key(&g.keys[index]);
+            }
+        } else {
+            qeaf_vf_touch_cancel(&g_touch);
         }
     }
     draw_screen();

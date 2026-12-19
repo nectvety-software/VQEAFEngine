@@ -254,6 +254,19 @@ int main(void)
     CHECK(qeaf_vf_hold_progress(&state, 1200, 400) == 128);
     CHECK(qeaf_vf_hold_progress(&state, 1400, 400) == 256);
 
+    qeaf_vf_touch_t touch;
+    qeaf_vf_touch_begin(&touch, 8, 8, 48, 32, 8, 0x0000, 0);
+    int anim_down = qeaf_vf_touch_animating(&touch);
+    qeaf_vf_touch_end(&touch, 0);
+    qeaf_vf_touch_update(&touch, 1000);
+    int anim_done = qeaf_vf_touch_animating(&touch);
+    qeaf_vf_touch_cancel(&touch);
+    printf("touch anim=%d/%d active=%u\n", anim_down, anim_done,
+           (unsigned)touch.active);
+    CHECK(anim_down == 1);
+    CHECK(anim_done == 0);
+    CHECK(touch.active == 0);
+
     if(g_failures == 0) {
         printf("ALL PASS\n");
     } else {

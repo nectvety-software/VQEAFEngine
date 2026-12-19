@@ -14,6 +14,7 @@
 #include "qeaf_native_abi.h"
 #include "qeaf_os_services.h"
 #include "qeaf_fonts.h"
+#include "qeaf_visual_feedback.h"
 
 #define SCREEN_W 720
 #define SCREEN_H 1560
@@ -89,6 +90,9 @@ static struct {
     uint32_t first_frame_ms;
     uint32_t ui_ready_ms;
 } g;
+
+/* Touch feedback overlay for the control under the finger. */
+static qeaf_vf_touch_t g_touch;
 
 static char *put_str(char *p, const char *s)
 {
@@ -370,6 +374,7 @@ static void draw(void)
     }
     draw_page_row();
     draw_panel();
+    qeaf_vf_touch_paint(g.api, &g_touch);
 }
 
 /* ---- splash-first loading ---------------------------------------------- */
@@ -464,9 +469,15 @@ void on_input(void *handle, const qeaf_input_event_t *event)
 {
     int x, y, i;
     (void)handle;
-    if(event == NULL || event->type != QEAF_INPUT_TOUCH || !event->pressed) return;
+    if(event == NULL || event->type != QEAF_INPUT_TOUCH) return;
+    uint32_t now = g.v8 != NULL ? (uint32_t)g.v8->now_ms() : 0;
     x = event->x;
     y = event->y;
+    if(!event->pressed) {
+        qeaf_vf_touch_end(&g_touch, now);
+        redraw();
+        return;
+    }
 
     if(inside(x, y, CARD_X, CARD_Y0, CARD_W, PAGE_SIZE * CARD_STRIDE)) {
         int row = (y - CARD_Y0) / CARD_STRIDE;
@@ -475,6 +486,8 @@ void on_input(void *handle, const qeaf_input_event_t *event)
         if(row >= 0 && row < PAGE_SIZE && offset < CARD_H &&
            family < QEAF_FONTS_FAMILY_COUNT) {
             g.family = family;
+            qeaf_vf_touch_begin(&g_touch, CARD_X, y - offset, CARD_W, CARD_H, 22,
+                                COL_SELECTED_BG, now);
             g.api->log_utf8("fonts-showcase: family selected");
             redraw();
             return;
@@ -484,12 +497,17 @@ void on_input(void *handle, const qeaf_input_event_t *event)
     if(y >= PAGE_ROW_Y && y < PAGE_ROW_Y + PAGE_CHIP_H) {
         if(inside(x, y, PANEL_LEFT, PAGE_ROW_Y, PAGE_CHIP_W, PAGE_CHIP_H)) {
             if(g.page > 0) g.page--;
+            qeaf_vf_touch_begin(&g_touch, PANEL_LEFT, PAGE_ROW_Y, PAGE_CHIP_W,
+                                PAGE_CHIP_H, PAGE_CHIP_H / 2, COL_CHIP_BG, now);
             redraw();
             return;
         }
         if(inside(x, y, PANEL_X + PANEL_W - 24 - PAGE_CHIP_W, PAGE_ROW_Y,
                   PAGE_CHIP_W, PAGE_CHIP_H)) {
             if(g.page + 1 < PAGE_COUNT) g.page++;
+            qeaf_vf_touch_begin(&g_touch, PANEL_X + PANEL_W - 24 - PAGE_CHIP_W,
+                                PAGE_ROW_Y, PAGE_CHIP_W, PAGE_CHIP_H,
+                                PAGE_CHIP_H / 2, COL_CHIP_BG, now);
             redraw();
             return;
         }
@@ -500,6 +518,10 @@ void on_input(void *handle, const qeaf_input_event_t *event)
             if(inside(x, y, PANEL_LEFT + i * (WEIGHT_CHIP_W + WEIGHT_CHIP_GAP),
                       WEIGHT_CHIP_Y, WEIGHT_CHIP_W, WEIGHT_CHIP_H)) {
                 g.weight = i;
+                qeaf_vf_touch_begin(&g_touch,
+                                    PANEL_LEFT + i * (WEIGHT_CHIP_W + WEIGHT_CHIP_GAP),
+                                    WEIGHT_CHIP_Y, WEIGHT_CHIP_W, WEIGHT_CHIP_H,
+                                    WEIGHT_CHIP_H / 2, COL_PRIMARY, now);
                 redraw();
                 return;
             }
@@ -511,6 +533,10 @@ void on_input(void *handle, const qeaf_input_event_t *event)
             if(inside(x, y, PANEL_LEFT + i * (SIZE_CHIP_W + SIZE_CHIP_GAP),
                       SIZE_CHIP_Y, SIZE_CHIP_W, SIZE_CHIP_H)) {
                 g.size = SIZE_OPTIONS[i];
+                qeaf_vf_touch_begin(&g_touch,
+                                    PANEL_LEFT + i * (SIZE_CHIP_W + SIZE_CHIP_GAP),
+                                    SIZE_CHIP_Y, SIZE_CHIP_W, SIZE_CHIP_H,
+                                    SIZE_CHIP_H / 2, COL_PRIMARY, now);
                 redraw();
                 return;
             }
@@ -543,6 +569,10 @@ int on_tick(void *handle, uint64_t now_ms, uint32_t dt_ms)
         if(g.v8 != NULL && g.v8->now_ms() - t0 >= LOAD_BUDGET_MS) break;
     }
     if(g.phase == PHASE_LOADING) draw_progress(g.step, LOAD_STEPS);
+    if(g.phase == PHASE_READY) {
+        qeaf_vf_touch_update(&g_touch, (uint32_t)now_ms);
+        if(qeaf_vf_touch_animating(&g_touch)) draw();
+    }
     return 0;
 }
 

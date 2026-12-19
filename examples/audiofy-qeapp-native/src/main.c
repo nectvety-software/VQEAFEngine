@@ -13,6 +13,7 @@
 #include "qeaf_native_abi.h"
 #include "qeaf_audiofy.h"
 #include "qeaf_fonts.h"
+#include "qeaf_visual_feedback.h"
 
 #define UI_FAMILY QEAF_FONTS_FAMILY_INTER
 #define UI_FALLBACK QEAF_FONTS_FAMILY_ROBOTO
@@ -93,6 +94,7 @@ static const int32_t SPEEDS[] = { 50, 75, 100, 125, 150, 200 };
 
 static const qeaf_app_api_v6 *g_api;
 static qeaf_afy_player_t g_player;
+static qeaf_vf_touch_t g_touch;
 
 /* ---- text and geometry helpers ----------------------------------------- */
 static char *put_str(char *p, const char *s)
@@ -412,6 +414,7 @@ static void draw(void)
     draw_settings();
     text_center(SCREEN_W / 2, 1508,
                 "Touch to control - no audio on ABI v9", 14, COL_DIM, COL_BG, 0);
+    qeaf_vf_touch_paint(g_api, &g_touch);
 }
 
 /* ---- input ------------------------------------------------------------- */
@@ -482,16 +485,40 @@ static void apply_setting(int index)
     }
 }
 
+static void touch_transport(int cx, uint32_t now)
+{
+    qeaf_vf_touch_begin(&g_touch, cx - BTN_R, TRANSPORT_Y - BTN_R,
+                        BTN_R * 2, BTN_R * 2, BTN_R, COL_CARD_LIGHT, now);
+}
+
+static void touch_setting(int index, uint32_t now)
+{
+    int col = index % 2, row = index / 2;
+    qeaf_vf_touch_begin(&g_touch, 24 + col * (SET_CHIP_W + SET_GAP_X),
+                        SET_Y0 + row * (SET_CHIP_H + SET_GAP_Y),
+                        SET_CHIP_W, SET_CHIP_H, SET_CHIP_H / 2, COL_CARD, now);
+}
+
 void on_input(void *handle, const qeaf_input_event_t *event)
 {
     (void)handle;
     if(g_api == NULL || event == NULL) return;
-    if(event->type != QEAF_INPUT_TOUCH || !event->pressed) return;
+    if(event->type != QEAF_INPUT_TOUCH) return;
+    uint32_t now = (uint32_t)qeaf_api_v8(g_api)->now_ms();
     int x = event->x;
     int y = event->y;
 
+    if(!event->pressed) {
+        if(g_touch.active) {
+            qeaf_vf_touch_end(&g_touch, now);
+            draw();
+        }
+        return;
+    }
+
     if(g_player.touch_lock) {
         if(setting_hit(x, y) == 5) {
+            touch_setting(5, now);
             apply_setting(5);
             draw();
         }
@@ -499,22 +526,26 @@ void on_input(void *handle, const qeaf_input_event_t *event)
     }
 
     if(circle_hit(x, y, BTN_PREV_X, TRANSPORT_Y, BTN_R)) {
+        touch_transport(BTN_PREV_X, now);
         log_int("audiofy: prev ", (int)qeaf_afy_prev(&g_player));
         draw();
         return;
     }
     if(circle_hit(x, y, BTN_PLAY_X, TRANSPORT_Y, BTN_R)) {
+        touch_transport(BTN_PLAY_X, now);
         (void)qeaf_afy_toggle(&g_player);
         log_text(g_player.playing ? "audiofy: play" : "audiofy: pause");
         draw();
         return;
     }
     if(circle_hit(x, y, BTN_NEXT_X, TRANSPORT_Y, BTN_R)) {
+        touch_transport(BTN_NEXT_X, now);
         log_int("audiofy: next ", (int)qeaf_afy_next(&g_player));
         draw();
         return;
     }
     if(circle_hit(x, y, BTN_STOP_X, TRANSPORT_Y, BTN_R)) {
+        touch_transport(BTN_STOP_X, now);
         (void)qeaf_afy_stop(&g_player);
         log_text("audiofy: stop");
         draw();
@@ -524,6 +555,9 @@ void on_input(void *handle, const qeaf_input_event_t *event)
     for(int i = 0; i < QUEUE_ROWS && i < g_player.queue_count; i++) {
         int ry = QUEUE_ROW_Y + i * (QUEUE_ROW_H + QUEUE_GAP);
         if(inside(x, y, 24, ry, 672, QUEUE_ROW_H)) {
+            qeaf_vf_touch_begin(&g_touch, 24, ry, 672, QUEUE_ROW_H, 18,
+                                i == g_player.queue_index ? COL_PRIMARY : COL_CARD,
+                                now);
             g_player.queue_index = i;
             qeaf_afy_load_current(&g_player);
             log_int("audiofy: select ", i);
@@ -536,6 +570,10 @@ void on_input(void *handle, const qeaf_input_event_t *event)
         for(int i = 0; i < 3; i++) {
             if(inside(x, y, 24 + i * (TRACK_CHIP_W + TRACK_GAP), TRACK_Y,
                       TRACK_CHIP_W, TRACK_CHIP_H)) {
+                qeaf_vf_touch_begin(&g_touch,
+                                    24 + i * (TRACK_CHIP_W + TRACK_GAP), TRACK_Y,
+                                    TRACK_CHIP_W, TRACK_CHIP_H,
+                                    TRACK_CHIP_H / 2, COL_CARD, now);
                 cycle_track(i == 0 ? QEAF_AFY_KIND_AUDIO
                             : i == 1 ? QEAF_AFY_KIND_SUBTITLE
                             : QEAF_AFY_KIND_VIDEO);
@@ -547,6 +585,7 @@ void on_input(void *handle, const qeaf_input_event_t *event)
 
     int setting = setting_hit(x, y);
     if(setting >= 0) {
+        touch_setting(setting, now);
         apply_setting(setting);
         draw();
     }
@@ -589,11 +628,14 @@ int start(void *handle)
 int on_tick(void *handle, uint64_t now_ms, uint32_t dt_ms)
 {
     (void)handle;
-    (void)now_ms;
+    int drew = 0;
     if(g_player.playing) {
         (void)qeaf_afy_advance(&g_player, dt_ms);
         draw();
+        drew = 1;
     }
+    qeaf_vf_touch_update(&g_touch, (uint32_t)now_ms);
+    if(!drew && qeaf_vf_touch_animating(&g_touch)) draw();
     return 0;
 }
 

@@ -17,6 +17,7 @@
 #include <stdint.h>
 
 #include "qeaf_api.h"
+#include "qeaf_visual_feedback.h"
 #include "qeaf_native_abi.h"
 #include "qeaf/qeaf_rs.h"
 
@@ -110,6 +111,8 @@ static const entry_t ENTRIES[] = {
 
 /* ---- state -------------------------------------------------------------- */
 static const qeaf_app_api_v6 *g_api;
+/* ABI v6 has no timer: a static press overlay on the down frame. */
+static qeaf_vf_touch_t g_touch;
 static vqe_display_t         *g_disp;
 static vqe_node_t            *g_page;
 static int32_t                g_started;
@@ -323,6 +326,7 @@ static void redraw(void)
     vqe_display_refresh(g_disp);
     present();
     paint_labels(g_page);
+    qeaf_vf_touch_paint_static(g_api, &g_touch);
 }
 
 /* ---- font --------------------------------------------------------------- */
@@ -395,12 +399,17 @@ void on_input(void *handle, const qeaf_input_event_t *event)
 {
     (void)handle;
     if(g_api == NULL || event == NULL || !g_started) return;
-    if(!event->pressed) return;
     if(event->type != QEAF_INPUT_TOUCH) return;
+    if(!event->pressed) {
+        qeaf_vf_touch_cancel(&g_touch);
+        redraw();
+        return;
+    }
 
     /* event->x/y are canvas coordinates (720x1560), already unscaled. */
     const int32_t x = event->x;
     const int32_t y = event->y;
+    qeaf_vf_touch_begin(&g_touch, x - 120, y - 32, 240, 64, 32, 0x18E3, 0);
 
     /* Hit-test with the library's own walker rather than dividing by an
      * assumed row height. The chrome above the list is several rows tall and

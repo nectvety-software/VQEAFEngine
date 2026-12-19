@@ -17,6 +17,7 @@
  */
 #include "qeaf_api.h"
 #include "qeaf_material.h"
+#include "qeaf_visual_feedback.h"
 #include "qeaf_native_abi.h"
 #include "ui_design.h"
 
@@ -50,6 +51,10 @@ static struct {
     int total;
 } g_app;
 
+/* ABI v6 has no on_tick, so the press overlay is drawn statically on the
+ * down frame and cleared on release. */
+static qeaf_vf_touch_t g_touch;
+
 /* Paints the design. Every repaint goes through here: the canvas is
  * immediate-mode, so nothing survives between frames and the runtime offers no
  * redraw callback. */
@@ -64,6 +69,7 @@ static void redraw(void)
         return;
     }
     vqeaf_design_draw(g_app.api, 0);
+    qeaf_vf_touch_paint_static(g_app.api, &g_touch);
 }
 
 /* Recomputes the cart total from the per-button counters the generated code
@@ -113,12 +119,20 @@ void on_input(void *handle, const qeaf_input_event_t *event)
     int i;
     (void)handle;
     if(g_app.api == NULL || event == NULL || !g_app.started) return;
-    if(event->type != QEAF_INPUT_TOUCH || !event->pressed) return;
+    if(event->type != QEAF_INPUT_TOUCH) return;
+    if(!event->pressed) {
+        qeaf_vf_touch_cancel(&g_touch);
+        redraw();
+        return;
+    }
     for(i = 0; i < CART_COUNT; i++) {
         if(event->x < g_cart_hit[i].x || event->x >= g_cart_hit[i].x + g_cart_hit[i].w)
             continue;
         if(event->y < g_cart_hit[i].y || event->y >= g_cart_hit[i].y + g_cart_hit[i].h)
             continue;
+        qeaf_vf_touch_begin(&g_touch, g_cart_hit[i].x, g_cart_hit[i].y,
+                            g_cart_hit[i].w, g_cart_hit[i].h,
+                            g_cart_hit[i].h / 2, QEAF_MD_PRIMARY, 0);
         if(vqeaf_cart_count[i] < 99)
             vqeaf_cart_count[i]++;
         refresh_total();

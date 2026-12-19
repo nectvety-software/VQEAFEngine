@@ -848,4 +848,116 @@ static inline int qeaf_vf_paint(const qeaf_app_api_v6 *api,
     return 0;
 }
 
+/* ---- one-control integration helper ------------------------------------
+ * Apps that only want "feedback on the thing I touched" keep one of these,
+ * call qeaf_vf_touch_begin() with the hit rect on press, qeaf_vf_touch_end()
+ * on release, and qeaf_vf_touch_paint() at the end of their draw. No changes
+ * to the app's own button painting are needed: the overlay draws glow, sheen,
+ * highlight, ripple and rim on top. */
+typedef struct {
+    qeaf_vf_state_t state;
+    qeaf_vf_style_t style;
+    uint32_t now;
+    uint8_t active;
+} qeaf_vf_touch_t;
+
+static inline int qeaf_vf_animating(const qeaf_vf_state_t *state, uint32_t now_ms)
+{
+    if(state == NULL) return 0;
+    if(state->down) return 1;
+    if(now_ms - state->up_ms < QEAF_VF_RELEASE_MS) return 1;
+    if(now_ms - state->down_ms < QEAF_VF_RIPPLE_MS) return 1;
+    if(state->shimmer_on && now_ms - state->shimmer_ms < QEAF_VF_SHIMMER_MS)
+        return 1;
+    if(state->task == QEAF_VF_TASK_LOADING) return 1;
+    if(state->icon_kind != QEAF_VF_ICON_NONE &&
+       now_ms - state->icon_ms < QEAF_VF_ICON_MS) return 1;
+    return 0;
+}
+
+static inline void qeaf_vf_touch_begin(qeaf_vf_touch_t *touch, int32_t x,
+                                       int32_t y, int32_t w, int32_t h,
+                                       int32_t radius, uint16_t base,
+                                       uint32_t now_ms)
+{
+    if(touch == NULL) return;
+    touch->style = qeaf_vf_style(x, y, w, h, radius, base, base, 0xFFFFu,
+                                0x0000u, 1);
+    touch->now = now_ms;
+    touch->active = 1;
+    qeaf_vf_down(&touch->state, x + w / 2, y + h / 2, now_ms);
+}
+
+static inline void qeaf_vf_touch_end(qeaf_vf_touch_t *touch, uint32_t now_ms)
+{
+    if(touch == NULL || !touch->active) return;
+    touch->now = now_ms;
+    qeaf_vf_up(&touch->state, now_ms);
+}
+
+/* Ends without animation, for apps that repaint only on input. */
+static inline void qeaf_vf_touch_cancel(qeaf_vf_touch_t *touch)
+{
+    if(touch != NULL) touch->active = 0;
+}
+
+static inline void qeaf_vf_touch_update(qeaf_vf_touch_t *touch, uint32_t now_ms)
+{
+    if(touch != NULL) touch->now = now_ms;
+}
+
+static inline int qeaf_vf_touch_animating(const qeaf_vf_touch_t *touch)
+{
+    return touch != NULL && touch->active &&
+           qeaf_vf_animating(&touch->state, touch->now);
+}
+
+static inline void qeaf_vf_touch_paint(const qeaf_app_api_v6 *api,
+                                       const qeaf_vf_touch_t *touch)
+{
+    if(api == NULL || touch == NULL || !touch->active) return;
+    const qeaf_vf_style_t *style = &touch->style;
+    const qeaf_vf_state_t *state = &touch->state;
+    uint32_t now = touch->now;
+    int32_t x = style->x, y = style->y, w = style->w, h = style->h;
+
+    uint8_t glow = qeaf_vf_glow_alpha(state, now);
+    if(glow > 0u) {
+        int32_t radius = QEAF_VF_GLOW_RADIUS;
+        if(radius > w / 2) radius = w / 2;
+        if(radius > h / 2) radius = h / 2;
+        qeaf_vf_draw_glow(api, qeaf_vf_glow_x(state, style),
+                          qeaf_vf_glow_y(state, style), radius, style->base,
+                          style->ink, glow);
+    }
+    qeaf_vf_draw_shimmer(api, style, x, y, w, h, style->base,
+                        qeaf_vf_shimmer_progress(state, now));
+    qeaf_vf_draw_highlight(api, style, x, y, w, h, style->base,
+                           qeaf_vf_highlight_alpha(state, now));
+    if(state->ripple_on) {
+        int32_t max_radius =
+            qeaf_vf_ripple_max_radius(style, state->touch_x, state->touch_y);
+        qeaf_vf_draw_ripple(api, x, y, w, h, style->radius, state->touch_x,
+                            state->touch_y,
+                            qeaf_vf_ripple_radius(state, now, max_radius),
+                            style->base, style->ink,
+                            qeaf_vf_ripple_alpha(state, now));
+    }
+    qeaf_vf_draw_rim(api, style, x, y, w, h, style->base,
+                     qeaf_vf_rim_alpha(state, now));
+}
+
+/* Static pressed state for ABI v6 apps with no on_tick: the user sees the
+ * highlight and rim immediately, without an animation clock. */
+static inline void qeaf_vf_touch_paint_static(const qeaf_app_api_v6 *api,
+                                              const qeaf_vf_touch_t *touch)
+{
+    if(api == NULL || touch == NULL || !touch->active) return;
+    const qeaf_vf_style_t *style = &touch->style;
+    qeaf_vf_draw_highlight(api, style, style->x, style->y, style->w, style->h,
+                           style->base, QEAF_VF_HIGHLIGHT_MAX);
+    qeaf_vf_draw_rim(api, style, style->x, style->y, style->w, style->h,
+                     style->base, QEAF_VF_RIM_ALPHA);
+}
+
 #endif /* VQEAF_QEAF_VISUAL_FEEDBACK_H */

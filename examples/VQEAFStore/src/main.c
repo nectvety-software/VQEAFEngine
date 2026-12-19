@@ -32,6 +32,7 @@
 #include "qeaf_material.h"
 #include "qeaf_native_abi.h"
 #include "qeaf_net.h"
+#include "qeaf_visual_feedback.h"
 #include "font_data.h"
 #include "store_data.h"
 
@@ -264,6 +265,10 @@ static struct {
     char net_buf[32768];
     char status[200];
 } g;
+
+/* Touch feedback at the finger; this app's hit areas are drawn by many
+ * helpers, so the overlay follows the press point instead of one widget. */
+static qeaf_vf_touch_t g_touch;
 
 /* Scratch buffers for scaled icons and rounded screenshots. */
 static uint16_t g_icon_buf[ICON_BUF_MAX * ICON_BUF_MAX];
@@ -2528,6 +2533,7 @@ static void draw_all(void)
     if(g.detail >= 0) draw_detail();
     else if(g.tab == TAB_INSTALLED) draw_installed();
     else draw_home();
+    qeaf_vf_touch_paint(g.api, &g_touch);
 }
 
 /* ---- input --------------------------------------------------------------- */
@@ -2766,6 +2772,8 @@ int on_tick(void *handle, uint64_t now_ms, uint32_t dt_ms)
     }
     if(net_poll(now_ms)) dirty = 1;
     schedule_requests();
+    qeaf_vf_touch_update(&g_touch, (uint32_t)now_ms);
+    if(qeaf_vf_touch_animating(&g_touch)) dirty = 1;
     if(dirty) draw_all();
     return 0;
 }
@@ -2785,6 +2793,8 @@ void on_input(void *handle, const qeaf_input_event_t *event)
             g.last_x = event->x;
             g.last_y = event->y;
             g.press_zone = press_region(event->x, event->y);
+            qeaf_vf_touch_begin(&g_touch, event->x - 60, event->y - 24, 120, 48,
+                                24, 0x18E3, (uint32_t)g.now);
         } else {
             int dx = event->x - g.last_x;
             int dy = event->y - g.last_y;
@@ -2831,6 +2841,7 @@ void on_input(void *handle, const qeaf_input_event_t *event)
             if(tx <= -70 && g.home_page + 1 < count) g.home_page++;
             else if(tx >= 70 && g.home_page > 0) g.home_page--;
         }
+        qeaf_vf_touch_end(&g_touch, (uint32_t)g.now);
         g.pressed = 0;
         g.dragging = 0;
         g.drag_mode = DRAG_NONE;
