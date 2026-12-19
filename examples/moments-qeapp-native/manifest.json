@@ -1,0 +1,26 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 8,
+  "runtime": "native",
+  "id": "org.vqeaf.moments-lab",
+  "name": "Moments Lab",
+  "version": "1.0.0",
+  "description": "Interactive playground for qeaf_moments.h: 36 UI Moments presets, eased phase, dot-ring and shape stage, paging and metadata. Demonstrates the animation engine on ABI v8.",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "orientation": "portrait",
+  "font": "inter",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive"
+  ],
+  "dependencies": [],
+  "signature": null
+}
