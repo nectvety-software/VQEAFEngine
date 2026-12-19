@@ -5,14 +5,14 @@ modelled on VQGraphies (`D:\\os-system\\LibraryS\\VQGraphies\\docs\\VQE.md`):
 
   * the five VQGraphies layers (engine, vqg, qeaf, amber, vqeabi) rebuilt from
     `libs/vqgraphies` with zig, keeping the upstream ids, file names and layout;
-  * twenty-six header-only QEAF framework packages (`org.vqeafengine.*`, kind
+  * thirty header-only QEAF framework packages (`org.vqeafengine.*`, kind
     `header`) copied from `framework/application_api` and `framework/render`,
     plus the JSON library from `libs/qeafjson`;
-  * the suite bundle `org.vqeafengine` carrying all thirty-one as
+  * the suite bundle `org.vqeafengine` carrying all thirty-five as
     `payload/*.vqe`.
 
 What is covered:
-  * `pack` writes 44 verified packages plus `SHA256SUMS.txt`: the 32 QEAF
+  * `pack` writes 48 verified packages plus `SHA256SUMS.txt`: the 36 QEAF
     packages plus the eleven NovaLinux OS UI/audio/scrolling/home-indicator/
     flashlight component packages synced from LinuxViolet `tools/ui-kit`
     (home-indicator, clipboard, gesture, volume, media-volume, alert, ui,
@@ -79,6 +79,10 @@ HEADER_IDS = [
     "org.vqeafengine.fonts",
     "org.vqeafengine.visual-feedback",
     "org.vqeafengine.haptic",
+    "org.vqeafengine.download-pill",
+    "org.vqeafengine.moments",
+    "org.vqeafengine.motion",
+    "org.vqeafengine.responsive",
 ]
 OS_IDS = [
     "org.novalinux.home-indicator",
@@ -157,13 +161,13 @@ class VqePackTests(unittest.TestCase):
 
     def test_pack_succeeds_and_reports_every_package(self):
         self.assertEqual(self.pack_rc, 0, self.pack_output)
-        self.assertIn("vqe: packed 44 packages into", self.pack_output)
+        self.assertIn("vqe: packed 48 packages into", self.pack_output)
         for pid in LAYER_IDS + HEADER_IDS + OS_IDS + [OS_BUNDLE_ID, BUNDLE_ID]:
             self.assertIn(pid, self.pack_output)
 
-    def test_pack_writes_forty_four_packages_and_sha256sums(self):
+    def test_pack_writes_forty_eight_packages_and_sha256sums(self):
         files = self._packages()
-        self.assertEqual(len(files), 44)
+        self.assertEqual(len(files), 48)
         expected = {
             "vqgraphies-engine-0.2.0.vqe", "vqgraphies-vqg-0.2.0.vqe",
             "vqgraphies-qeaf-0.2.0.vqe", "vqgraphies-amber-0.2.0.vqe",
@@ -190,6 +194,10 @@ class VqePackTests(unittest.TestCase):
             "vqeafengine-fonts-0.1.0.vqe",
             "vqeafengine-visual-feedback-0.1.0.vqe",
             "vqeafengine-haptic-0.1.0.vqe",
+            "vqeafengine-download-pill-0.1.0.vqe",
+            "vqeafengine-moments-0.1.0.vqe",
+            "vqeafengine-motion-0.1.0.vqe",
+            "vqeafengine-responsive-0.1.0.vqe",
             "novalinux-home-indicator-0.1.0.vqe",
             "novalinux-clipboard-0.1.0.vqe",
             "novalinux-gesture-0.1.0.vqe",
@@ -375,6 +383,51 @@ class VqePackTests(unittest.TestCase):
             (REPO / "framework" / "application_api" / "qeaf_haptic.h").read_bytes())
         self.assertIn("docs/HAPTIC_AUDIO.md", entries)
 
+    def test_download_pill_package_ships_header_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-download-pill-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.download-pill")
+        self.assertEqual(manifest["headers"], ["include/qeaf_download_pill.h"])
+        self.assertEqual(
+            entries["include/qeaf_download_pill.h"],
+            (REPO / "framework" / "application_api" /
+             "qeaf_download_pill.h").read_bytes())
+        self.assertIn("docs/DOWNLOAD_PILL.md", entries)
+
+    def test_moments_package_ships_header_rust_source_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-moments-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.moments")
+        self.assertEqual(manifest["headers"], ["include/qeaf_moments.h"])
+        self.assertEqual(
+            entries["src/moments.rs"],
+            (REPO / "libs" / "moments" / "rust" / "moments.rs").read_bytes())
+        self.assertEqual(
+            entries["include/qeaf_moments.h"],
+            (REPO / "framework" / "application_api" / "qeaf_moments.h").read_bytes())
+        self.assertIn("docs/MOMENTS.md", entries)
+
+    def test_motion_package_ships_header_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-motion-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.motion")
+        self.assertEqual(manifest["headers"], ["include/qeaf_motion.h"])
+        self.assertEqual(
+            entries["include/qeaf_motion.h"],
+            (REPO / "framework" / "application_api" / "qeaf_motion.h").read_bytes())
+        self.assertIn("docs/MOTION_GRAPHICS.md", entries)
+
+    def test_responsive_package_ships_header_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-responsive-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.responsive")
+        self.assertEqual(manifest["headers"], ["include/qeaf_responsive.h"])
+        self.assertEqual(
+            entries["include/qeaf_responsive.h"],
+            (REPO / "framework" / "application_api" /
+             "qeaf_responsive.h").read_bytes())
+        self.assertIn("docs/RESPONSIVE.md", entries)
+
     def test_engine_assets_install_to_the_default_font_directory(self):
         _, manifest = vqe.verify_file(self.dist / "vqgraphies-engine-0.2.0.vqe")
         install = {a["path"]: a["install"] for a in manifest["assets"]}
@@ -409,6 +462,11 @@ class VqePackTests(unittest.TestCase):
                          ["org.vqeafengine.qeaf"])
         self.assertEqual(direct["org.vqeafengine.haptic"],
                          ["org.vqeafengine.qeaf"])
+        self.assertEqual(direct["org.vqeafengine.download-pill"],
+                         ["org.vqeafengine.qeaf"])
+        self.assertEqual(direct["org.vqeafengine.moments"], [])  # maths only
+        self.assertEqual(direct["org.vqeafengine.motion"], [])   # maths only
+        self.assertEqual(direct["org.vqeafengine.responsive"], [])  # maths only
         self.assertEqual(direct["org.vqeafengine.game3d"], ["org.vqeafengine.game2d"])
         self.assertEqual(direct["org.vqeafengine.render"],
                          ["org.vqeafengine.qeaf", "org.vqeafengine.game3d"])
@@ -416,7 +474,9 @@ class VqePackTests(unittest.TestCase):
                          ["org.vqeafengine.qeaf"])
         for pid in HEADER_IDS:
             if pid in ("org.vqeafengine.qeaf", "org.vqeafengine.json",
-                       "org.vqeafengine.audiofy", "org.vqeafengine.cellular"):
+                       "org.vqeafengine.audiofy", "org.vqeafengine.cellular",
+                       "org.vqeafengine.moments", "org.vqeafengine.motion",
+                       "org.vqeafengine.responsive"):
                 continue
             seen, stack = set(), list(direct[pid])
             while stack:
@@ -435,7 +495,7 @@ class VqePackTests(unittest.TestCase):
         members = {m["id"]: m for m in manifest["members"]}
         self.assertEqual(sorted(members),
                          sorted(LAYER_IDS + HEADER_IDS + OS_IDS))
-        self.assertEqual(len(members), 42)
+        self.assertEqual(len(members), 46)
         for pid, mem in members.items():
             self.assertTrue(mem["path"].startswith("payload/"), mem["path"])
             self.assertIn(mem["path"], entries)
@@ -580,12 +640,12 @@ class VqePackTests(unittest.TestCase):
         with contextlib.redirect_stdout(captured):
             rc = vqe.main(["resolve", str(self.dist / BUNDLE_FILE), str(out)])
         self.assertEqual(rc, 0, captured.getvalue())
-        self.assertIn("resolved 42 package(s)", captured.getvalue())
+        self.assertIn("resolved 46 package(s)", captured.getvalue())
 
         lock = json.loads((out / "vqe-resolve.json").read_text(encoding="utf-8"))
         self.assertEqual(lock["root"]["id"], BUNDLE_ID)
         self.assertEqual(lock["root"]["kind"], "bundle")
-        self.assertEqual(len(lock["packages"]), 42)
+        self.assertEqual(len(lock["packages"]), 46)
         self.assertEqual(lock["libs"], OS_LIBS + LIB_ORDER)
         self.assertEqual(lock["system_libs"], ["-lm"])
 

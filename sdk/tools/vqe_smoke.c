@@ -34,6 +34,10 @@
 #include "qeaf_cellular.h"
 #include "qeaf_visual_feedback.h"
 #include "qeaf_haptic.h"
+#include "qeaf_download_pill.h"
+#include "qeaf_moments.h"
+#include "qeaf_motion.h"
+#include "qeaf_responsive.h"
 #include "qeaf_gamepad_ui.h"
 #include "qeaf_videoplayer.h"
 #include "qeaf_musicplayer.h"
@@ -243,6 +247,54 @@ static int check_framework(void)
     if(qeaf_feedback_press(&hfb, 0) != -1) return 0;   /* no emitter */
     if(qeaf_feedback_should_long_press(499) != 0) return 0;
     if(qeaf_feedback_should_long_press(500) != 1) return 0;
+
+    /* download pill: queue, target progress and text formatting */
+    qeaf_dp_pill_t dp;
+    qeaf_dp_init(&dp, 0, 0, 320, 1);
+    if(qeaf_dp_add_job(&dp, 1, "file.bin", 1000) != 0) return 0;
+    if(qeaf_dp_update_job(&dp, 1, 500, 1000) != 0) return 0;
+    if(dp.target_q8 != 128) return 0;
+    char dpbuf[24];
+    if(qeaf_dp_format_bytes(dpbuf, sizeof(dpbuf), 1536)[0] != '1') return 0;
+    (void)qeaf_dp_tick(&dp, 100);
+
+    /* moments: easing, spring and the 36-preset catalogue */
+    if(qeaf_moment_count() != 36) return 0;
+    if(qeaf_moment_ease(QEAF_EASE_LINEAR, 128) != 128) return 0;
+    if(qeaf_moment_ease(QEAF_EASE_OUT_QUAD, 256) != 256) return 0;
+    qeaf_moment_spring_t moments_spring;
+    qeaf_moment_spring_init(&moments_spring, 0, 120, 20);
+    qeaf_moment_spring_target(&moments_spring, 256);
+    if(qeaf_moment_spring_step(&moments_spring, 16) == 0) return 0;
+    qeaf_moment_tween_t moments_tween;
+    qeaf_moment_tween_init(&moments_tween, 100, 0, QEAF_EASE_OUT_BACK, 1, 0);
+    if(qeaf_moment_tween_step(&moments_tween, 50) == 0) return 0;
+
+    /* motion: keyframe interpolation, Bezier and a transition parameter */
+    qeaf_motion_track_t motion_track;
+    qeaf_motion_track_init(&motion_track, 0);
+    if(qeaf_motion_track_add(&motion_track, 0, 0, QEAF_MOTION_LINEAR) != 0) return 0;
+    if(qeaf_motion_track_add(&motion_track, 100, QEAF_MOTION_ONE,
+                             QEAF_MOTION_LINEAR) != 1) return 0;
+    if(qeaf_motion_track_sample(&motion_track, 50) != QEAF_MOTION_ONE / 2) return 0;
+    if(qeaf_motion_bezier(128, 102, 0, 154, 256) == 0) return 0;
+    qeaf_motion_transition_t motion_transition;
+    qeaf_motion_transition_sample(QEAF_MOTION_TR_ZOOM, 128, &motion_transition);
+    if(motion_transition.scale <= QEAF_MOTION_ONE) return 0;
+
+    /* responsive: one metrics from px/DPI/transform plus grid columns */
+    qeaf_resp_config_t resp_config;
+    for(size_t i = 0; i < sizeof(resp_config); i++)
+        ((unsigned char *)&resp_config)[i] = 0;
+    resp_config.output.width_px = 1080;
+    resp_config.output.height_px = 2340;
+    resp_config.output.physical_w_mm = 68;
+    resp_config.output.physical_h_mm = 147;
+    qeaf_resp_metrics_t resp_metrics = qeaf_resp_update(&resp_config);
+    if(resp_metrics.width_dp != 429) return 0;
+    if(resp_metrics.window_class != QEAF_RESP_COMPACT) return 0;
+    if(qeaf_resp_columns(&resp_metrics, 160, 12) != 2) return 0;
+    if(qeaf_resp_touch_target_dp(QEAF_RESP_INPUT_TOUCH) != 48) return 0;
 
     /* gamepad UI: an initialised pad is centred with no buttons down */
     qeaf_gamepad_t gp;

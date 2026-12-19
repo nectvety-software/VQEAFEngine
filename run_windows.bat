@@ -160,6 +160,18 @@ if errorlevel 1 goto :failed
 echo [TEST] test_haptic.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_haptic.py"
 if errorlevel 1 goto :failed
+echo [TEST] test_download_pill.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_download_pill.py"
+if errorlevel 1 goto :failed
+echo [TEST] test_moments.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_moments.py"
+if errorlevel 1 goto :failed
+echo [TEST] test_motion.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_motion.py"
+if errorlevel 1 goto :failed
+echo [TEST] test_responsive.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_responsive.py"
+if errorlevel 1 goto :failed
 echo [TEST] test_sim_arena_bound.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_sim_arena_bound.py"
 if errorlevel 1 goto :failed
@@ -221,6 +233,9 @@ echo [TEST] examples/cellular-qeapp-native
 if errorlevel 1 goto :failed
 echo [TEST] examples/visual-feedback-qeapp-native
 "%VENV_PY%" "%ROOT_DIR%examples\visual-feedback-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/moments-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\moments-qeapp-native\tests\test_project.py"
 if errorlevel 1 goto :failed
 echo [TEST] template_qeapp_native
 "%VENV_PY%" "%ROOT_DIR%template_qeapp_native\tests\test_project.py"

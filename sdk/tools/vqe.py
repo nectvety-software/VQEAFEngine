@@ -927,6 +927,104 @@ def framework_specs(version):
             docs=("docs/HAPTIC_AUDIO.md",),
         ),
         spec(
+            "download-pill",
+            "QEAF floating download notification",
+            "Overlay pill/toast for download progress: job queue, collapsed and "
+            "expanded shapes, eased progress with a 16 ms repaint cadence, "
+            "auto-hide, touch expand/cancel/swipe and a bounded ABI v6 renderer.",
+            ["qeaf_download_pill.h"],
+            [
+                ("job", "qeaf_dp_update_job", "include/qeaf_download_pill.h",
+                 "Queue, done/total, speed and states"),
+                ("cadence", "qeaf_dp_tick", "include/qeaf_download_pill.h",
+                 "Eased progress and redraw decision"),
+                ("touch", "qeaf_dp_touch_up", "include/qeaf_download_pill.h",
+                 "Expand, cancel and swipe dismiss"),
+                ("draw", "qeaf_dp_draw", "include/qeaf_download_pill.h",
+                 "Pill renderer and dirty rect"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/DOWNLOAD_PILL.md",),
+        ),
+        spec(
+            "moments",
+            "QEAF UI Moments animation engine",
+            "Integer animation engine for UI micro-interactions: eight easing "
+            "curves, a fixed-point spring, looping/ping-pong tween timelines, "
+            "stagger delays and the 36-preset UI Moments catalogue, with the "
+            "Rust no_std reference implementation.",
+            ["qeaf_moments.h"],
+            [
+                ("ease", "qeaf_moment_ease", "include/qeaf_moments.h",
+                 "Integer easing curves"),
+                ("spring", "qeaf_moment_spring_step", "include/qeaf_moments.h",
+                 "Fixed-point spring integrator"),
+                ("tween", "qeaf_moment_tween_step", "include/qeaf_moments.h",
+                 "Loop/ping-pong timeline and stagger"),
+                ("presets", "qeaf_moment_preset", "include/qeaf_moments.h",
+                 "36 UI Moments presets and phase"),
+            ],
+            extra_copy=[
+                ("src/moments.rs", ROOT / "libs" / "moments" / "rust" / "moments.rs"),
+            ],
+            docs=("docs/MOMENTS.md",),
+        ),
+        spec(
+            "motion",
+            "QEAF motion graphics",
+            "Keyframe tracks with interpolation, easing and cubic Bezier, "
+            "transform clips, transition parameter generators, text reveal, "
+            "speed-ramp time, motion-tracking paths, camera shake, Ken Burns "
+            "and honest frame-blend weights. ABI v9 has no GPU shader call, so "
+            "VFX are parameters, not pixels.",
+            ["qeaf_motion.h"],
+            [
+                ("keyframe", "qeaf_motion_track_sample", "include/qeaf_motion.h",
+                 "Keyframe track interpolation"),
+                ("easing", "qeaf_motion_bezier", "include/qeaf_motion.h",
+                 "Easing and cubic Bezier"),
+                ("clip", "qeaf_motion_clip_sample", "include/qeaf_motion.h",
+                 "Transform clip sampling"),
+                ("transition", "qeaf_motion_transition_sample",
+                 "include/qeaf_motion.h", "Transition parameters"),
+                ("text", "qeaf_motion_typewriter", "include/qeaf_motion.h",
+                 "Typewriter, char stagger, karaoke"),
+                ("time", "qeaf_motion_time_step", "include/qeaf_motion.h",
+                 "Speed ramp, reverse, freeze"),
+                ("tracking", "qeaf_motion_path_sample", "include/qeaf_motion.h",
+                 "Motion tracking path and smoothing"),
+                ("vfx", "qeaf_motion_shake", "include/qeaf_motion.h",
+                 "Camera shake, Ken Burns, frame blend"),
+            ],
+            docs=("docs/MOTION_GRAPHICS.md",),
+        ),
+        spec(
+            "responsive",
+            "QEAF responsive layout metrics",
+            "One LayoutMetrics from output pixels, physical DPI, rotation "
+            "transform, safe-area insets, orientation, window class and input "
+            "kind; adaptive breakpoints and grid, state-preserving reflow diff, "
+            "and a VSync / touch-latency / queue-throttle frame model.",
+            ["qeaf_responsive.h"],
+            [
+                ("metrics", "qeaf_resp_update", "include/qeaf_responsive.h",
+                 "DPI, transform, insets and classes"),
+                ("breakpoint", "qeaf_resp_window_class", "include/qeaf_responsive.h",
+                 "Compact/medium/expanded and short/tall"),
+                ("grid", "qeaf_resp_grid", "include/qeaf_responsive.h",
+                 "Adaptive columns and cell layout"),
+                ("reflow", "qeaf_resp_reflow", "include/qeaf_responsive.h",
+                 "Change bits with preserved state"),
+                ("input", "qeaf_resp_touch_target_dp", "include/qeaf_responsive.h",
+                 "Touch target and hit slop per input"),
+                ("pacing", "qeaf_resp_frame_latency", "include/qeaf_responsive.h",
+                 "VSync deadline, touch latency, throttle"),
+                ("issues", "qeaf_resp_issue", "include/qeaf_responsive.h",
+                 "Known OS integration issues"),
+            ],
+            docs=("docs/RESPONSIVE.md",),
+        ),
+        spec(
             "json",
             "QEAF JSON",
             "Header-only JSON parser and writer helpers: a DOM parsed into a "

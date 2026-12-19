@@ -176,6 +176,15 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
   khi nhấn, ripple clip bo góc, overlay dim, state morph và elevation shift.
 - [Haptic & audio feedback](HAPTIC_AUDIO.md) — `qeaf_haptic.h`: pattern rung
   ngắn, click âm thanh tuỳ chọn, gating theo cài đặt người dùng và cooldown.
+- [Download pill](DOWNLOAD_PILL.md) — `qeaf_download_pill.h`: overlay báo tiến
+  độ tải, hình thái thu gọn/mở rộng, nhịp repaint 16 ms và tương tác chạm.
+- [UI Moments](MOMENTS.md) — `qeaf_moments.h`: easing, spring, timeline và
+  catalog 36 micro-interaction từ bộ UI Moments.
+- [Motion graphics](MOTION_GRAPHICS.md) — `qeaf_motion.h`: keyframe, Bézier,
+  transform clip, transition, text, speed ramp và motion tracking.
+- [Responsive dimensions](RESPONSIVE.md) — `qeaf_responsive.h`: DPI/xoay/safe
+  area/input trong một LayoutMetrics, breakpoint & lưới, reflow giữ state và
+  frame pacing/độ trễ chạm.
 - [Font giao diện](FONTS.md) — sáu family, đăng ký Qt, menu và đóng gói.
 - [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6–v8.
 - [Engine game 2.5D / 3D](GAME_3D.md) — `qeaf_game3d.h`: camera, depth buffer, billboards, iso, SFX.
