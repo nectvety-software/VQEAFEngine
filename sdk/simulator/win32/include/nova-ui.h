@@ -83,6 +83,14 @@ void nv_ui_release(void);
 const struct nv_fb *nv_fb(void);
 void nv_present(void);
 
+/* Cheap first-frame launch splash: call immediately after nv_ui_init()
+ * before expensive loading/drawing. Fills the theme background, draws a
+ * rounded app badge (Material icon `icon_cp`, or a neutral N mark when 0),
+ * title, optional subtitle and a progress bar (percent 0..100), then
+ * presents. Reuses cached fonts so the first launch frame stays cheap. */
+void nv_splash_draw(const char *title, const char *subtitle,
+                    unsigned icon_cp, int percent);
+
 /* Save the currently displayed logical canvas to /run/nova_cc_backdrop so
  * the shell can slide Control Center down over the live app frame while
  * the app process keeps its state (suspended, not closed). */
@@ -151,6 +159,10 @@ void nv_backlight(int level);
 #define NV_EV_SCREENSHOT  7
 #define NV_EV_PINCH       8
 #define NV_EV_KEYUP       9
+/* Optional capture-region touch-down notification (nv_capture_down_event):
+ * fired once at the start of a touch inside the capture region so scroll
+ * surfaces can cancel fling inertia before the finger moves. */
+#define NV_EV_DOWN        10
 #define NV_LONG_MS    500  /* hold time before a drag starts */
 #define NV_DRAG_SLOP  60   /* px of movement that cancels the long press */
 int nv_poll(int *x, int *y);
@@ -203,6 +215,8 @@ int nv_pinch_base_dist2(void);
  * for layout that must keep interactive controls out of the system strips
  * (same constants gesture_classify() uses). */
 int nv_gesture_strip_height(void);  /* bottom Home/Recents strip */
+/* Safe area for the Home Indicator bar (from org.novalinux.home-indicator);
+ * apps may also include "nova-home-indicator.h" directly. */
 int nv_back_strip_width(void);      /* left/right Back strip */
 int nv_status_strip_height(void);   /* top shade pull-down strip */
 
@@ -211,6 +225,10 @@ int nv_status_strip_height(void);   /* top shade pull-down strip */
  * release without movement is still reported as a tap. Used by sliders and
  * for finger-follow page scrolling. w <= 0 clears the region. */
 void nv_capture_region(int x, int y, int w, int h);
+
+/* Enable/disable NV_EV_DOWN for touches starting inside the capture region.
+ * Default 0 to preserve existing pollers; scroll screens turn it on. */
+void nv_capture_down_event(int on);
 
 /* When enabled, a finger held still inside the capture region still emits
  * NV_EV_LONG after NV_LONG_MS (then streams NV_EV_DRAG on movement and
@@ -238,7 +256,9 @@ enum {
 	NV_GESTURE_PAGE_PREV,  /* horizontal swipe right, mid screen */
 	NV_GESTURE_SCROLL_UP,  /* vertical swipe up, mid screen */
 	NV_GESTURE_SCROLL_DOWN, /* vertical swipe down, mid screen */
-	NV_GESTURE_APP_SWITCH  /* side edge swipe inward, held */
+	NV_GESTURE_APP_SWITCH, /* side edge swipe inward, held */
+	NV_GESTURE_APP_PREV,   /* swipe right along bottom bar: newer/prev app */
+	NV_GESTURE_APP_NEXT    /* swipe left along bottom bar: older/next app */
 };
 int nv_gesture_kind(void);
 /* Wait up to ms for an event (select on input fds before polling). */
