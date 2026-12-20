@@ -39,6 +39,9 @@
 #include "qeaf_moments.h"
 #include "qeaf_motion.h"
 #include "qeaf_responsive.h"
+#include "qeaf_date_picker.h"
+#include "qeaf_time_picker.h"
+#include "qeaf_menu.h"
 #include "qeaf_gamepad_ui.h"
 #include "qeaf_videoplayer.h"
 #include "qeaf_musicplayer.h"
@@ -297,6 +300,42 @@ static int check_framework(void)
     if(qeaf_resp_columns(&resp_metrics, 160, 12) != 2) return 0;
     if(qeaf_resp_touch_target_dp(QEAF_RESP_INPUT_TOUCH) != 48) return 0;
 
+    /* date picker: leap year, weekday, month clamp and grid offset */
+    if(qeaf_date_leap(2024) != 1) return 0;
+    if(qeaf_date_days_in_month(2025, 2) != 28) return 0;
+    if(qeaf_date_weekday(2026, 8, 17) != 1) return 0;
+    qeaf_date_t picked = qeaf_date_make(2025, 1, 31);
+    qeaf_date_add_months(&picked, 1);
+    if(picked.month != 2 || picked.day != 28) return 0;
+    qeaf_date_picker_t calendar;
+    qeaf_cal_init(&calendar, 0, 0, 320, 460, qeaf_date_make(2026, 8, 17),
+                  qeaf_date_make(2026, 12, 20), qeaf_cal_theme_light());
+    if(qeaf_cal_day_at(&calendar, qeaf_date_weekday(2026, 8, 1)) != 1) return 0;
+
+    /* time picker: normalise, 12-hour, circle point and hand index */
+    int32_t th = 25, tm = 70;
+    qeaf_time_normalize(&th, &tm);
+    if(th != 2 || tm != 10) return 0;
+    if(qeaf_time_hour12(0) != 12) return 0;
+    int32_t tpx, tpy;
+    qeaf_tp_unit(15, &tpx, &tpy);
+    if(tpx != 100 || tpy != 0) return 0;
+    qeaf_time_picker_t time_picker;
+    qeaf_tp_init(&time_picker, 0, 0, 320, 460, 7, 0, qeaf_tp_theme_light());
+    if(qeaf_tp_hand_index(&time_picker) != 35) return 0;
+
+    /* menu: select field, item flags and panel layout */
+    qeaf_select_t select_field = qeaf_select(0, 0, 200, 48, "Label", "Item 2");
+    if(!qeaf_select_hit(&select_field, 10, 10)) return 0;
+    qeaf_menu_t test_menu;
+    qeaf_menu_init(&test_menu);
+    if(qeaf_menu_add(&test_menu, "One", 0, QEAF_MENU_FLAG_ENABLED) != 0) return 0;
+    if(qeaf_menu_add(&test_menu, "Two", 0,
+                     QEAF_MENU_FLAG_ENABLED | QEAF_MENU_FLAG_CHECKED) != 1) return 0;
+    test_menu.open = 1;
+    qeaf_menu_layout(&test_menu, 0, 0, 200, 48, 200, 720, 1560);
+    if(qeaf_menu_hit(&test_menu, 20, 80) != 0) return 0;
+
     /* gamepad UI: an initialised pad is centred with no buttons down */
     qeaf_gamepad_t gp;
     qeaf_gamepad_init(&gp);
@@ -331,6 +370,22 @@ static int check_framework(void)
     }
     if(!qeaf_dm_hit_target((qeaf_rect_t){ 100, 100, 104, 56 }, 100, 100, 88))
         return 0;
+
+    /* design materials responsive policy: compact phone vs landscape expanded */
+    {
+        qeaf_dm_responsive_t dm_phone = qeaf_dm_responsive_from_canvas(720, 1560);
+        qeaf_dm_responsive_t dm_land = qeaf_dm_responsive_from_canvas(1560, 720);
+        if(dm_phone.window_class != QEAF_RESP_COMPACT) return 0;
+        if(dm_phone.nav_mode != QEAF_DM_NAV_BOTTOM) return 0;
+        if(dm_phone.content.w <= 0) return 0;
+        if(qeaf_dm_responsive_columns(&dm_phone, 300, 16) < 1) return 0;
+        if(dm_land.nav_mode != QEAF_DM_NAV_RAIL) return 0;
+        if(dm_land.content.x <= dm_land.safe.x) return 0;
+        if(qeaf_dm_responsive_dialog_rect(&dm_land, 400).w <= 0) return 0;
+        if(qeaf_dm_responsive_nav_rect(&dm_land).w != QEAF_DM_NAV_RAIL_W) return 0;
+        if(qeaf_dm_responsive_button_metrics(&dm_phone, QEAF_DM_BTN_MEDIUM).height != 96)
+            return 0;
+    }
     return 1;
 }
 

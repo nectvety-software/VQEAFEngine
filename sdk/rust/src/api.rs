@@ -47,6 +47,62 @@ pub type NetSendFn = Option<unsafe extern "C" fn(i32, *const c_void, usize) -> i
 pub type NetRecvFn = Option<unsafe extern "C" fn(i32, *mut c_void, usize) -> i32>;
 pub type NetCloseFn = Option<unsafe extern "C" fn(i32) -> i32>;
 
+/// Overlay metadata (ABI v10). The OS owns the pixels; the app only sends
+/// this description. `progress` is 0..=1000 or `OVERLAY_PROGRESS_INDETERMINATE`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct OverlayInfo {
+    pub size: u32,
+    pub id: u32,
+    pub progress: u32,
+    pub flags: u32,
+    pub state: u8,
+    pub title: [c_char; 64],
+    pub detail: [c_char; 96],
+}
+
+pub const OVERLAY_TITLE_MAX: usize = 64;
+pub const OVERLAY_DETAIL_MAX: usize = 96;
+pub const OVERLAY_PROGRESS_INDETERMINATE: u32 = 0xFFFF_FFFF;
+pub const OVERLAY_CANCELLABLE: u32 = 1;
+pub const OVERLAY_TRANSIENT: u32 = 2;
+pub const OVERLAY_STICKY: u32 = 4;
+pub const OVERLAY_RUNNING: u8 = 0;
+pub const OVERLAY_DONE: u8 = 1;
+pub const OVERLAY_FAILED: u8 = 2;
+pub const OVERLAY_CANCELLED: u8 = 3;
+pub const OVERLAY_ACTION_CANCEL: u32 = 1;
+pub const OVERLAY_ACTION_OPEN: u32 = 2;
+pub const OVERLAY_ACTION_DISMISS: u32 = 4;
+
+impl OverlayInfo {
+    pub fn new(title: &str, detail: &str, progress: u32, flags: u32) -> Self {
+        let mut info = OverlayInfo {
+            size: core::mem::size_of::<OverlayInfo>() as u32,
+            id: 0,
+            progress,
+            flags,
+            state: OVERLAY_RUNNING,
+            title: [0; 64],
+            detail: [0; 96],
+        };
+        for (dst, src) in info.title.iter_mut().zip(title.bytes()) {
+            *dst = src as c_char;
+        }
+        for (dst, src) in info.detail.iter_mut().zip(detail.bytes()) {
+            *dst = src as c_char;
+        }
+        info
+    }
+}
+
+pub type OverlayShowFn =
+    Option<unsafe extern "C" fn(*const OverlayInfo, *mut u32) -> i32>;
+pub type OverlayUpdateFn =
+    Option<unsafe extern "C" fn(u32, *const OverlayInfo) -> i32>;
+pub type OverlayHideFn = Option<unsafe extern "C" fn(u32) -> i32>;
+pub type OverlayPollFn = Option<unsafe extern "C" fn(u32, *mut u32) -> i32>;
+
 #[repr(C)]
 pub struct ApiV2Raw {
     pub size: u32,
@@ -214,6 +270,49 @@ pub struct ApiV9Raw {
     pub net_close: NetCloseFn,
 }
 
+#[repr(C)]
+pub struct ApiV10Raw {
+    pub size: u32,
+    pub abi_version: u32,
+    pub log_utf8: LogUtf8Fn,
+    pub draw_text: DrawTextFn,
+    pub request_permission: RequestPermissionFn,
+    pub read_file: ReadFileFn,
+    pub free: FreeFn,
+    pub blit_pixels: BlitPixelsFn,
+    pub read_file_part: ReadFilePartFn,
+    pub draw_text_weighted: DrawTextWeightedFn,
+    pub layout_split_weighted: LayoutSplitWeightedFn,
+    pub measure_text: MeasureTextFn,
+    pub draw_text_ex: DrawTextExFn,
+    pub fill_rounded_rect: FillRoundedRectFn,
+    pub draw_elevation: DrawElevationFn,
+    pub write_file: WriteFileFn,
+    pub list_dir: ListDirFn,
+    pub remove_file: RemoveFileFn,
+    pub now_ms: NowMsFn,
+    pub clip_set_text: ClipSetTextFn,
+    pub clip_set_uri: ClipSetUriFn,
+    pub clip_set_file: ClipSetFileFn,
+    pub clip_peek: ClipPeekFn,
+    pub clip_count: ClipCountFn,
+    pub clip_clear: ClipClearFn,
+    pub ime_request: ImeRequestFn,
+    pub ime_poll: ImePollFn,
+    pub ime_cancel: ImeCancelFn,
+    pub font_scale_percent: FontScalePercentFn,
+    pub net_resolve: NetResolveFn,
+    pub net_open: NetOpenFn,
+    pub net_state: NetStateFn,
+    pub net_send: NetSendFn,
+    pub net_recv: NetRecvFn,
+    pub net_close: NetCloseFn,
+    pub overlay_show: OverlayShowFn,
+    pub overlay_update: OverlayUpdateFn,
+    pub overlay_hide: OverlayHideFn,
+    pub overlay_poll: OverlayPollFn,
+}
+
 #[derive(Clone, Copy)]
 pub struct ApiV2 {
     raw: *const ApiV2Raw,
@@ -254,6 +353,11 @@ pub struct ApiV9 {
     raw: *const ApiV9Raw,
 }
 
+#[derive(Clone, Copy)]
+pub struct ApiV10 {
+    raw: *const ApiV10Raw,
+}
+
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV2Raw>() == 48) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV3Raw>() == 64) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV4Raw>() == 72) as usize];
@@ -262,6 +366,7 @@ const _: [(); 1] = [(); (core::mem::size_of::<ApiV6Raw>() == 112) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV7Raw>() == 144) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV8Raw>() == 224) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV9Raw>() == 272) as usize];
+const _: [(); 1] = [(); (core::mem::size_of::<ApiV10Raw>() == 304) as usize];
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -519,6 +624,7 @@ impl_api_deref!(ApiV6, ApiV6Raw);
 impl_api_deref!(ApiV7, ApiV7Raw);
 impl_api_deref!(ApiV8, ApiV8Raw);
 impl_api_deref!(ApiV9, ApiV9Raw);
+impl_api_deref!(ApiV10, ApiV10Raw);
 
 macro_rules! impl_common_api {
     ($name:ident, $raw:ty, $version:expr) => {
@@ -623,6 +729,7 @@ impl_common_api!(ApiV6, ApiV6Raw, 6);
 impl_common_api!(ApiV7, ApiV7Raw, 7);
 impl_common_api!(ApiV8, ApiV8Raw, 8);
 impl_common_api!(ApiV9, ApiV9Raw, 9);
+impl_common_api!(ApiV10, ApiV10Raw, 10);
 
 impl ApiV7 {
     pub unsafe fn now_ms(&self) -> Result<u64> {
@@ -1261,6 +1368,63 @@ impl ApiV9 {
     pub unsafe fn draw_elevation(&self, x: i32, y: i32, w: i32, h: i32,
                                  radius: i32, level: u32) -> Result<()> {
         self.as_v7().draw_elevation(x, y, w, h, radius, level)
+    }
+}
+
+impl ApiV10 {
+    fn as_v9(&self) -> ApiV9 {
+        ApiV9 { raw: self.raw.cast::<ApiV9Raw>() }
+    }
+
+    /// Shows an OS overlay pill and returns its OS-assigned id. Requires the
+    /// ui.overlay permission.
+    pub unsafe fn overlay_show(&self, info: &OverlayInfo) -> Result<u32> {
+        let callback = self.overlay_show.ok_or(ApiError::Unavailable)?;
+        let mut id = 0u32;
+        let status = callback(info, &mut id);
+        if status == 0 {
+            Ok(id)
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    /// Replaces title/detail/progress/state of an existing overlay.
+    pub unsafe fn overlay_update(&self, id: u32, info: &OverlayInfo) -> Result<()> {
+        let callback = self.overlay_update.ok_or(ApiError::Unavailable)?;
+        let status = callback(id, info);
+        if status == 0 {
+            Ok(())
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    /// Removes one overlay immediately.
+    pub unsafe fn overlay_hide(&self, id: u32) -> Result<()> {
+        let callback = self.overlay_hide.ok_or(ApiError::Unavailable)?;
+        let status = callback(id);
+        if status == 0 {
+            Ok(())
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    /// Reads and clears pending user actions (OVERLAY_ACTION_*).
+    pub unsafe fn overlay_poll(&self, id: u32) -> Result<u32> {
+        let callback = self.overlay_poll.ok_or(ApiError::Unavailable)?;
+        let mut bits = 0u32;
+        let status = callback(id, &mut bits);
+        if status == 0 {
+            Ok(bits)
+        } else {
+            Err(ApiError::Runtime(status))
+        }
+    }
+
+    pub unsafe fn net_resolve(&self, host: &str, out: &mut [u8]) -> Result<usize> {
+        self.as_v9().net_resolve(host, out)
     }
 }
 

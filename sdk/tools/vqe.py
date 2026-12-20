@@ -608,7 +608,10 @@ def framework_specs(version):
             "neutral themes, buttons and FAB, search bar, bottom navigation, "
             "chat rows, radios, toggles, segmented controls, progress styles, "
             "snackbars, confirmation dialogs, chips, pagination and soft "
-            "neumorphic surfaces, with a Rust no_std reference port.",
+            "neumorphic surfaces, plus responsive layout policy (content "
+            "column, adaptive grid, bottom bar/rail navigation, responsive "
+            "buttons and modal sizing) bridged to qeaf_responsive.h, with a "
+            "Rust no_std reference port.",
             ["qeaf_design_materials.h"],
             [
                 ("tokens", "qeaf_dm_theme_light", "include/qeaf_design_materials.h",
@@ -616,7 +619,10 @@ def framework_specs(version):
                 ("buttons", "qeaf_dm_draw_button", "include/qeaf_design_materials.h",
                  "Button styles, sizes, states and FAB"),
                 ("navigation", "qeaf_dm_draw_navbar", "include/qeaf_design_materials.h",
-                 "Search bar, bottom navigation and segmented control"),
+                 "Search bar, bottom navigation, rail and segmented control"),
+                ("responsive", "qeaf_dm_responsive_from_metrics",
+                 "include/qeaf_design_materials.h",
+                 "Responsive content column, grid, dialog and nav policy"),
                 ("rows", "qeaf_dm_draw_chat_row", "include/qeaf_design_materials.h",
                  "Chat rows, badges and chips"),
                 ("progress", "qeaf_dm_draw_linear_progress",
@@ -625,7 +631,7 @@ def framework_specs(version):
                 ("feedback", "qeaf_dm_draw_snackbar", "include/qeaf_design_materials.h",
                  "Snackbars, destructive confirmation dialog and pagination"),
             ],
-            deps=("org.vqeafengine.qeaf",),
+            deps=("org.vqeafengine.qeaf", "org.vqeafengine.responsive"),
             docs=("docs/DESIGN_MATERIALS.md",),
             extra_copy=[
                 ("src/design_materials.rs",
@@ -1035,16 +1041,22 @@ def framework_specs(version):
             "QEAF responsive layout metrics",
             "One LayoutMetrics from output pixels, physical DPI, rotation "
             "transform, safe-area insets, orientation, window class and input "
-            "kind; adaptive breakpoints and grid, state-preserving reflow diff, "
-            "and a VSync / touch-latency / queue-throttle frame model.",
+            "kind; adaptive breakpoints and grid, centred content column, "
+            "modal width, bottom-bar/rail navigation policy, IME visibility, "
+            "state-preserving reflow diff, and a VSync / touch-latency / "
+            "queue-throttle frame model, with a Rust no_std port.",
             ["qeaf_responsive.h"],
             [
                 ("metrics", "qeaf_resp_update", "include/qeaf_responsive.h",
-                 "DPI, transform, insets and classes"),
+                 "DPI, transform, insets, classes and IME flag"),
                 ("breakpoint", "qeaf_resp_window_class", "include/qeaf_responsive.h",
                  "Compact/medium/expanded and short/tall"),
                 ("grid", "qeaf_resp_grid", "include/qeaf_responsive.h",
                  "Adaptive columns and cell layout"),
+                ("layout", "qeaf_resp_content_rect", "include/qeaf_responsive.h",
+                 "Centred content column, gutter and modal rect"),
+                ("navigation", "qeaf_resp_nav_mode", "include/qeaf_responsive.h",
+                 "Bottom-bar vs rail policy and dimensions"),
                 ("reflow", "qeaf_resp_reflow", "include/qeaf_responsive.h",
                  "Change bits with preserved state"),
                 ("input", "qeaf_resp_touch_target_dp", "include/qeaf_responsive.h",
@@ -1055,6 +1067,81 @@ def framework_specs(version):
                  "Known OS integration issues"),
             ],
             docs=("docs/RESPONSIVE.md",),
+            extra_copy=[
+                ("src/responsive.rs",
+                 ROOT / "libs" / "responsive" / "rust" / "responsive.rs"),
+            ],
+        ),
+        spec(
+            "date-picker",
+            "QEAF select-date dialog",
+            "Material-style calendar dialog: date maths, 6x7 month grid, month "
+            "dropdown, focused/selected/today states, prev/next, edit, "
+            "Cancel/OK, hit-testing and two themes, drawn with the outline "
+            "Inter font from qeaf_fonts.h.",
+            ["qeaf_date_picker.h"],
+            [
+                ("date", "qeaf_date_weekday", "include/qeaf_date_picker.h",
+                 "Leap year, month length and weekday"),
+                ("grid", "qeaf_cal_day_at", "include/qeaf_date_picker.h",
+                 "6x7 calendar grid"),
+                ("hit", "qeaf_cal_hit_test", "include/qeaf_date_picker.h",
+                 "Day, month, prev/next, edit and footer hit-test"),
+                ("touch", "qeaf_cal_touch", "include/qeaf_date_picker.h",
+                 "Press/release actions"),
+                ("draw", "qeaf_cal_draw", "include/qeaf_date_picker.h",
+                 "Outline-font dialog renderer and month menu"),
+            ],
+            deps=("org.vqeafengine.qeaf", "org.vqeafengine.fonts"),
+            docs=("docs/DATE_PICKER.md",),
+        ),
+        spec(
+            "time-picker",
+            "QEAF select-time dialog",
+            "Material-style time dialog with two presentations: a 12-hour clock "
+            "dial (hand, bubble, hour/minute boxes, AM/PM) and a wheel with "
+            "hour/minute columns, drag-to-snap, AM/PM and a dial/keyboard "
+            "toggle. Outline Inter text from qeaf_fonts.h.",
+            ["qeaf_time_picker.h"],
+            [
+                ("time", "qeaf_time_normalize", "include/qeaf_time_picker.h",
+                 "Time normalisation and 12-hour conversion"),
+                ("dial", "qeaf_tp_unit", "include/qeaf_time_picker.h",
+                 "Circle points and hand index"),
+                ("hit", "qeaf_tp_hit_test", "include/qeaf_time_picker.h",
+                 "Boxes, AM/PM, dial number, wheel rows, footer"),
+                ("touch", "qeaf_tp_touch", "include/qeaf_time_picker.h",
+                 "Press/release and wheel drag actions"),
+                ("draw", "qeaf_tp_draw", "include/qeaf_time_picker.h",
+                 "Dial and wheel renderers"),
+            ],
+            deps=("org.vqeafengine.qeaf", "org.vqeafengine.fonts"),
+            docs=("docs/TIME_PICKER.md",),
+        ),
+        spec(
+            "menu",
+            "QEAF menus",
+            "Select field with a floating label, popup/context menu with "
+            "highlight, check, separator, disabled rows and submenu arrows, "
+            "icon callback, keyboard navigation and two themes. Outline Inter "
+            "text from qeaf_fonts.h.",
+            ["qeaf_menu.h"],
+            [
+                ("select", "qeaf_select_draw", "include/qeaf_menu.h",
+                 "Outlined select field with floating label"),
+                ("item", "qeaf_menu_add", "include/qeaf_menu.h",
+                 "Menu items and flags"),
+                ("layout", "qeaf_menu_layout", "include/qeaf_menu.h",
+                 "Panel placement, flip, clamp and scrolling"),
+                ("hit", "qeaf_menu_hit", "include/qeaf_menu.h",
+                 "Row hit-testing"),
+                ("input", "qeaf_menu_touch", "include/qeaf_menu.h",
+                 "Touch and keyboard actions"),
+                ("draw", "qeaf_menu_draw", "include/qeaf_menu.h",
+                 "Popup/context menu renderer with icon callback"),
+            ],
+            deps=("org.vqeafengine.qeaf", "org.vqeafengine.fonts"),
+            docs=("docs/MENUS.md",),
         ),
         spec(
             "json",

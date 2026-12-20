@@ -8,6 +8,7 @@ bridge that stands where Android's PackageInstaller / Play Store backend would
 be. It runs on the machine that owns the QEAF apps directory (the device, or
 the test host next to the runtime):
 
+    GET  /health             {"ok":true,"version":"2.0","apps":N}
     GET  /catalog.txt        catalog for the store UI (VQSTORE 2, ids first)
     GET  /installed          apps installed on the OS through the store
     POST /install?id=<key>   start downloading + installing one catalog app
@@ -42,6 +43,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -59,6 +61,8 @@ DEFAULT_CACHE = PROJECT / "data" / "catalog.json"
 DEFAULT_DOWNLOADS = PROJECT / "downloads"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8099
+SERVER_VERSION = "2.0"
+HEALTH_PATH = "/health"
 CATALOG_PATH = "/catalog.txt"
 INSTALLED_PATH = "/installed"
 INSTALL_PATH = "/install"
@@ -204,6 +208,43 @@ def render_job(job: dict) -> str:
             f"percent={int(job.get('percent') or 0)}\n"
             f"message={sanitize(job.get('message'))}\n"
             "END\n")
+
+
+def render_health(apps: list[dict]) -> str:
+    """Short JSON health payload for the app's GET /health check."""
+    return json.dumps({"ok": True, "version": SERVER_VERSION,
+                       "apps": len(apps)}, separators=(",", ":")) + "\n"
+
+
+def lan_addresses() -> list[str]:
+    """Best-effort list of non-loopback IPv4 addresses for the LAN hint."""
+    found: list[str] = []
+
+    def add(ip: str) -> None:
+        if ip and ip != "0.0.0.0" and not ip.startswith("127.") and ip not in found:
+            found.append(ip)
+
+    # Primary route first (UDP connect does not send a packet).
+    udp = None
+    try:
+        udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        udp.settimeout(0.2)
+        udp.connect(("192.0.2.1", 9))  # TEST-NET-1, never actually contacted
+        add(udp.getsockname()[0])
+    except OSError:
+        pass
+    finally:
+        if udp is not None:
+            try:
+                udp.close()
+            except OSError:
+                pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            add(str(info[4][0]))
+    except OSError:
+        pass
+    return found
 
 
 # -- service ------------------------------------------------------------------
@@ -637,10 +678,11 @@ def make_handler(service: StoreService | Path, verbose: bool = False):
     class StoreHandler(BaseHTTPRequestHandler):
         server_version = "VQEAFStoreBridge/2.0"
 
-        def _send(self, status: int, body: str) -> None:
+        def _send(self, status: int, body: str,
+                  content_type: str = "text/plain; charset=utf-8") -> None:
             data = body.encode("utf-8")
             self.send_response(status)
-            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("Connection", "close")
@@ -658,7 +700,10 @@ def make_handler(service: StoreService | Path, verbose: bool = False):
         def do_GET(self):  # noqa: N802 (http.server naming)
             path = urllib.parse.urlsplit(self.path).path
             try:
-                if path in (CATALOG_PATH, "/"):
+                if path == HEALTH_PATH:
+                    self._send(200, render_health(service.apps()),
+                               "application/json; charset=utf-8")
+                elif path in (CATALOG_PATH, "/"):
                     self._send(200, render_catalog(service.apps()))
                 elif path == INSTALLED_PATH:
                     self._send(200, render_installed(service.installed_entries()))
@@ -700,7 +745,25 @@ def make_handler(service: StoreService | Path, verbose: bool = False):
 def serve(service: StoreService, host: str, port: int, verbose: bool) -> int:
     server = ThreadingHTTPServer((host, port), make_handler(service, verbose))
     server.daemon_threads = True
-    print(f"catalog: http://{host}:{port}{CATALOG_PATH}")
+    actual_host, actual_port = server.server_address[0], server.server_address[1]
+    shown_host = host if host not in ("", "0.0.0.0") else str(actual_host)
+    print(f"listening: http://{host}:{actual_port}", flush=True)
+    print(f"health: http://{shown_host}:{actual_port}{HEALTH_PATH}", flush=True)
+    print(f"catalog: http://{shown_host}:{actual_port}{CATALOG_PATH}", flush=True)
+    if host in ("", "0.0.0.0"):
+        lan = lan_addresses()
+        if lan:
+            for ip in lan:
+                print(f"LAN (phone/PC): http://{ip}:{actual_port}  "
+                      f"-> assets/store.conf host={ip} port={actual_port}",
+                      flush=True)
+        else:
+            print("LAN: could not detect a non-loopback IPv4 address; use "
+                  "this PC's Wi-Fi IP and port %d in assets/store.conf"
+                  % actual_port, flush=True)
+    elif host.startswith("127.") or host == "localhost":
+        print("local only: use --host 0.0.0.0 to let a phone on the same "
+              "Wi-Fi connect", flush=True)
     print(f"apps: {service.apps_dir}")
     print(f"state: {service.state_dir}")
     print(f"downloads: {service.downloads}")

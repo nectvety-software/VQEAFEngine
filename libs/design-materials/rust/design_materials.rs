@@ -719,7 +719,7 @@ fn button_colors(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn draw_button(
+pub fn draw_button_metrics(
     gfx: &Gfx,
     theme: &Theme,
     mut rect: Rect,
@@ -727,13 +727,13 @@ pub fn draw_button(
     state: State,
     label: Option<&str>,
     icon: Icon,
-    size: ButtonSize,
+    metrics: &ButtonMetrics,
     backdrop: u16,
 ) {
     if rect.w <= 0 || rect.h <= 0 {
         return;
     }
-    let m = button_metrics(size);
+    let m = *metrics;
     if rect.h < m.height { rect.h = m.height; }
     if rect.w < rect.h { rect.w = rect.h; }
     let (bg, fg, border) = button_colors(theme, style, state, backdrop);
@@ -763,6 +763,23 @@ pub fn draw_button(
     }
 }
 
+/// Draws a full button using the compact/M3 metric ramp for `size`.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_button(
+    gfx: &Gfx,
+    theme: &Theme,
+    rect: Rect,
+    style: ButtonStyle,
+    state: State,
+    label: Option<&str>,
+    icon: Icon,
+    size: ButtonSize,
+    backdrop: u16,
+) {
+    let m = button_metrics(size);
+    draw_button_metrics(gfx, theme, rect, style, state, label, icon, &m, backdrop);
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn draw_icon_button(
     gfx: &Gfx,
@@ -775,6 +792,21 @@ pub fn draw_icon_button(
     backdrop: u16,
 ) {
     draw_button(gfx, theme, rect, style, state, None, icon, size, backdrop);
+}
+
+/// Icon-only button with explicit metrics.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_icon_button_metrics(
+    gfx: &Gfx,
+    theme: &Theme,
+    rect: Rect,
+    style: ButtonStyle,
+    state: State,
+    icon: Icon,
+    metrics: &ButtonMetrics,
+    backdrop: u16,
+) {
+    draw_button_metrics(gfx, theme, rect, style, state, None, icon, metrics, backdrop);
 }
 
 // ------------------------------------------------------------------- FAB
@@ -1180,6 +1212,280 @@ pub fn navbar_hit(rect: Rect, count: usize, x: i32, y: i32) -> i32 {
     let mut idx = (x - rect.x) / col_w;
     if idx < 0 { idx = 0; }
     if idx >= count as i32 { idx = count as i32 - 1; }
+    idx
+}
+
+// ---------------------------------------------------------- responsive policy
+
+pub const WINDOW_COMPACT: u8 = 0;
+pub const WINDOW_MEDIUM: u8 = 1;
+pub const WINDOW_EXPANDED: u8 = 2;
+pub const ORIENT_PORTRAIT: u8 = 0;
+pub const ORIENT_LANDSCAPE: u8 = 1;
+pub const ORIENT_SQUARE: u8 = 2;
+pub const SIZE_SHORT: u8 = 0;
+pub const SIZE_TALL: u8 = 1;
+pub const INPUT_TOUCH: u8 = 0;
+pub const INPUT_MOUSE: u8 = 1;
+pub const INPUT_KEYBOARD: u8 = 2;
+pub const INPUT_GAMEPAD: u8 = 3;
+pub const NAV_BOTTOM: u8 = 0;
+pub const NAV_RAIL: u8 = 1;
+pub const CONTENT_MAX_MEDIUM: i32 = 1040;
+pub const CONTENT_MAX_EXPANDED: i32 = 1240;
+pub const NAV_RAIL_W: i32 = 112;
+pub const RESP_MODAL_MEDIUM: i32 = 640;
+pub const RESP_MODAL_EXPANDED: i32 = 760;
+
+/// Canvas layout derived from responsive metrics (mirrors
+/// `qeaf_dm_responsive_t` and `qeaf_resp_metrics_t`).
+#[derive(Clone, Copy)]
+pub struct Responsive {
+    pub width: i32,
+    pub height: i32,
+    pub margin: i32,
+    pub gutter: i32,
+    pub safe: Rect,
+    pub content: Rect,
+    pub window_class: u8,
+    pub orientation: u8,
+    pub size_class: u8,
+    pub input: u8,
+    pub nav_mode: u8,
+}
+
+fn orientation_of(w: i32, h: i32) -> u8 {
+    if w <= 0 || h <= 0 {
+        return ORIENT_PORTRAIT;
+    }
+    let longer = w.max(h);
+    let diff = (w - h).abs();
+    if (diff as i64) * 100 <= longer as i64 {
+        return ORIENT_SQUARE;
+    }
+    if w > h { ORIENT_LANDSCAPE } else { ORIENT_PORTRAIT }
+}
+
+impl Responsive {
+    /// Builds the canvas layout from explicit responsive classes.
+    pub fn from_classes(
+        window_class: u8,
+        orientation: u8,
+        size_class: u8,
+        input: u8,
+        canvas_w: i32,
+        canvas_h: i32,
+    ) -> Self {
+        let width = canvas_w.max(0);
+        let height = canvas_h.max(0);
+        let (margin, gutter) = match window_class {
+            WINDOW_EXPANDED => (64, 32),
+            WINDOW_MEDIUM => (48, 24),
+            _ => (32, 16),
+        };
+        let safe = Rect {
+            x: margin,
+            y: margin,
+            w: (width - margin * 2).max(0),
+            h: (height - margin * 2).max(0),
+        };
+        let nav_mode = if window_class == WINDOW_COMPACT { NAV_BOTTOM } else { NAV_RAIL };
+        let mut avail_x = safe.x;
+        let avail_y = safe.y;
+        let mut avail_w = safe.w;
+        let mut avail_h = safe.h;
+        if nav_mode == NAV_RAIL {
+            avail_x += NAV_RAIL_W + gutter;
+            avail_w -= NAV_RAIL_W + gutter;
+        } else {
+            avail_h -= navbar_height(false) + gutter;
+        }
+        if avail_w < 0 { avail_w = 0; }
+        if avail_h < 0 { avail_h = 0; }
+        let max_w = match window_class {
+            WINDOW_EXPANDED => avail_w.min(CONTENT_MAX_EXPANDED),
+            WINDOW_MEDIUM => avail_w.min(CONTENT_MAX_MEDIUM),
+            _ => avail_w,
+        };
+        let content = Rect {
+            x: avail_x + (avail_w - max_w) / 2,
+            y: avail_y,
+            w: max_w,
+            h: avail_h,
+        };
+        Self {
+            width,
+            height,
+            margin,
+            gutter,
+            safe,
+            content,
+            window_class,
+            orientation,
+            size_class,
+            input,
+            nav_mode,
+        }
+    }
+
+    /// Derives classes from the canvas dimensions (compact < 900 px,
+    /// medium < 1300 px, expanded otherwise) and sets touch input.
+    pub fn from_canvas(canvas_w: i32, canvas_h: i32) -> Self {
+        let w = canvas_w.max(0);
+        let h = canvas_h.max(0);
+        let window_class = if w < 900 { WINDOW_COMPACT } else if w < 1300 { WINDOW_MEDIUM } else { WINDOW_EXPANDED };
+        let size_class = if h <= 760 { SIZE_SHORT } else { SIZE_TALL };
+        Self::from_classes(window_class, orientation_of(w, h), size_class, INPUT_TOUCH, w, h)
+    }
+
+    /// Number of grid columns fitting `content` with `min_item_w` and `gap`.
+    pub fn columns(&self, min_item_w: i32, gap: i32) -> i32 {
+        if min_item_w <= 0 || self.content.w <= 0 {
+            return 1;
+        }
+        let g = gap.max(0);
+        let cols = (self.content.w + g) / (min_item_w + g);
+        cols.max(1).min(6)
+    }
+
+    /// Rect of one cell in the adaptive grid, in canvas pixels.
+    pub fn cell_rect(
+        &self,
+        index: i32,
+        count: i32,
+        min_item_w: i32,
+        gap: i32,
+        item_h: i32,
+        origin_y: i32,
+    ) -> Rect {
+        let zero = Rect { x: 0, y: 0, w: 0, h: 0 };
+        if index < 0 || index >= count || item_h <= 0 {
+            return zero;
+        }
+        let g = gap.max(0);
+        let cols = self.columns(min_item_w, g);
+        if cols <= 0 {
+            return zero;
+        }
+        let cell_w = (self.content.w - g * (cols - 1)) / cols;
+        if cell_w <= 0 {
+            return zero;
+        }
+        let col = index % cols;
+        let row = index / cols;
+        Rect {
+            x: self.content.x + col * (cell_w + g),
+            y: self.content.y + origin_y + row * (item_h + g),
+            w: cell_w,
+            h: item_h,
+        }
+    }
+
+    /// Responsive dialog rect: full content width on compact, capped at
+    /// 640/760 px on medium/expanded and centred in the content column.
+    pub fn dialog_rect(&self, height: i32) -> Rect {
+        let zero = Rect { x: 0, y: 0, w: 0, h: 0 };
+        if height <= 0 {
+            return zero;
+        }
+        let w = match self.window_class {
+            WINDOW_EXPANDED => self.content.w.min(RESP_MODAL_EXPANDED),
+            WINDOW_MEDIUM => self.content.w.min(RESP_MODAL_MEDIUM),
+            _ => self.content.w,
+        }.min(self.width);
+        let h = height.min(self.content.h);
+        Rect {
+            x: self.content.x + (self.content.w - w) / 2,
+            y: self.content.y + (self.content.h - h) / 2,
+            w,
+            h,
+        }
+    }
+
+    /// Bottom navigation bar (compact) or vertical rail rect.
+    pub fn nav_rect(&self) -> Rect {
+        if self.nav_mode == NAV_RAIL {
+            Rect { x: self.safe.x, y: self.safe.y, w: NAV_RAIL_W, h: self.safe.h }
+        } else {
+            let h = navbar_height(false);
+            Rect { x: 0, y: self.height - h, w: self.width, h }
+        }
+    }
+
+    /// Button metrics tuned for the responsive class.
+    pub fn button_metrics(&self, size: ButtonSize) -> ButtonMetrics {
+        let mut m = button_metrics(size);
+        if self.window_class == WINDOW_COMPACT {
+            match size {
+                ButtonSize::Medium => {
+                    m.height = 96; m.pad_x = 40; m.gap = 12; m.icon = 40;
+                    m.radius = 48; m.text_px = 28;
+                }
+                ButtonSize::Large => {
+                    m.height = 104; m.pad_x = 48; m.gap = 16; m.icon = 48;
+                    m.radius = 52; m.text_px = 32;
+                }
+                ButtonSize::Small => {
+                    m.height = 64; m.pad_x = 24; m.gap = 8; m.icon = 32;
+                    m.radius = 32; m.text_px = 24;
+                }
+            }
+        } else if self.window_class == WINDOW_EXPANDED && size == ButtonSize::Medium {
+            m.height = 96; m.pad_x = 48; m.gap = 16; m.icon = 40;
+            m.radius = 48; m.text_px = 32;
+        }
+        m
+    }
+}
+
+/// Vertical navigation rail for medium/expanded windows.
+pub fn draw_nav_rail(gfx: &Gfx, theme: &Theme, rect: Rect, items: &[NavItem]) {
+    if items.is_empty() || rect.w <= 0 || rect.h <= 0 {
+        return;
+    }
+    let count = items.len();
+    if count == 0 || count > i32::MAX as usize {
+        return;
+    }
+    let n = count as i32;
+    gfx.rect(rect.x, rect.y, rect.w, rect.h, RADIUS_LG, theme.surface);
+    let mut item_h = rect.h / n;
+    if item_h < 88 {
+        item_h = 88;
+    }
+    for (i, item) in items.iter().enumerate() {
+        let iy = rect.y + i as i32 * item_h;
+        let cy = iy + item_h / 2;
+        let cx = rect.x + rect.w / 2;
+        let fg = if item.selected { theme.primary } else { theme.text_muted };
+        let fill = if item.selected { theme.primary_soft } else { theme.surface };
+        if item.selected {
+            gfx.rect(rect.x + 10, iy + 10, rect.w - 20, item_h - 20, RADIUS_MD, fill);
+            gfx.rect(rect.x, cy - 20, 4, 40, 2, theme.primary);
+        }
+        gfx.icon(item.icon, cx, cy - 14, 44, fg, fill);
+        if !item.label.is_empty() {
+            gfx.text_center(rect.x, cy + 22, rect.w, 28, item.label, 20, item.selected, fg, fill);
+        }
+    }
+}
+
+/// Index of the rail item under `(x, y)`, or -1.
+pub fn nav_rail_hit(rect: Rect, count: usize, x: i32, y: i32) -> i32 {
+    if count == 0 || count > i32::MAX as usize || !hit_rect(rect, x, y) {
+        return -1;
+    }
+    let n = count as i32;
+    if n <= 0 {
+        return -1;
+    }
+    let item_h = rect.h / n;
+    if item_h <= 0 {
+        return -1;
+    }
+    let mut idx = (y - rect.y) / item_h;
+    if idx < 0 { idx = 0; }
+    if idx >= n { idx = n - 1; }
     idx
 }
 

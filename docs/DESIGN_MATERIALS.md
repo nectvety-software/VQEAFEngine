@@ -16,10 +16,11 @@ pagination). Thư viện dùng chung cho QEAPP C (header-only) và QEAPP Rust
 | `src/design_materials.rs` | Rust `no_std` | QEAPP native Rust |
 | `docs/DESIGN_MATERIALS.md` | — | tài liệu này |
 
-Phụ thuộc: `org.vqeafengine.qeaf` (`=0.1.0`). Chỉ dùng các lời gọi vẽ của
-ABI v6 (`fill_rounded_rect`, `draw_elevation`, `measure_text`, `draw_text_ex`)
-nên chạy được trên ABI v6–v10. Nguồn Rust nằm ở
-`libs/design-materials/rust/design_materials.rs`.
+Phụ thuộc: `org.vqeafengine.qeaf` và `org.vqeafengine.responsive` (`=0.1.0`).
+Header dùng các lời gọi vẽ của ABI v6 (`fill_rounded_rect`, `draw_elevation`,
+`measure_text`, `draw_text_ex`) nên chạy được trên ABI v6–v10. Nguồn Rust nằm ở
+`libs/design-materials/rust/design_materials.rs`; bản Rust của responsive nằm
+trong gói `org.vqeafengine.responsive` (`src/responsive.rs`).
 
 > **Quy tắc font (2026-12-20):** thư viện **không nhúng và không vẽ font
 > pixel/bitmap**. Chữ được vẽ qua `qeaf_dm_text_t` (C) / `TextHook` (Rust) do
@@ -89,6 +90,8 @@ nhất quán và chữ nút đủ lớn (16 dp).
 | Segmented control | `qeaf_dm_draw_segmented`, `qeaf_dm_segmented_hit` | `draw_segmented`, `segmented_hit` | `Clean Design Layout`, `Types of Button` |
 | Search bar | `qeaf_dm_draw_search_bar`, `qeaf_dm_search_hit` | `draw_search_bar`, `search_hit` | `Search bar size` |
 | Bottom navigation | `qeaf_dm_draw_navbar`, `qeaf_dm_navbar_height`, `qeaf_dm_navbar_hit` | `draw_navbar`, `navbar_height`, `navbar_hit` | `navbar size`, `Navbar Ui tmp1` |
+| Navigation rail (responsive) | `qeaf_dm_draw_nav_rail`, `qeaf_dm_nav_rail_hit` | `draw_nav_rail`, `nav_rail_hit` | medium/expanded policy |
+| Responsive layout | `qeaf_dm_responsive_from_metrics`, `qeaf_dm_responsive_from_canvas`, `_columns`, `_cell_rect`, `_dialog_rect`, `_nav_rect`, `_responsive_button_metrics`, `qeaf_dm_draw_button_metrics`, `qeaf_dm_draw_icon_button_metrics` | `Responsive::{from_classes, from_canvas, columns, cell_rect, dialog_rect, nav_rect, button_metrics}`, `draw_button_metrics`, `draw_icon_button_metrics` | `qeaf_responsive.h` + design sheets |
 | Chat row + badge | `qeaf_dm_draw_chat_row`, `qeaf_dm_draw_badge` | `draw_chat_row`, `draw_badge` | `chat list size` |
 | Chip | `qeaf_dm_draw_chip`, `qeaf_dm_chip_width` | `draw_chip`, `chip_width` | 2 ảnh hash chip hành trình |
 | Linear/slider/segmented progress | `qeaf_dm_draw_linear_progress`, `qeaf_dm_draw_slider`, `qeaf_dm_draw_segmented_progress` | `draw_linear_progress`, `draw_slider`, `draw_segmented_progress` | `Progress` (1–4, 7–8) |
@@ -175,6 +178,59 @@ draw_button(&gfx, &theme, r, ButtonStyle::Filled, State::Default,
             theme.background);
 ```
 
+## Responsive UI (tích hợp `qeaf_responsive.h`)
+
+`qeaf_dm_responsive_t` (C) / `Responsive` (Rust) chuyển metrics của
+`qeaf_resp_update()` + kích thước canvas thành bố cục canvas cụ thể:
+
+- **Window class** lấy từ responsive (`compact/medium/expanded`); nếu không có
+  metrics thì suy ra từ canvas: compact < 900 px, medium < 1300 px, expanded.
+- **Margin / gutter** (canvas px): compact 32/16, medium 48/24, expanded 64/32.
+- **Content column** `r.content` căn giữa, có max width (medium 1040 px,
+  expanded 1240 px) và tự trừ bottom bar (compact) hoặc nav rail 112 px + gutter
+  (medium/expanded).
+- **Grid** `qeaf_dm_responsive_columns(r, min_item_w, gap)` (1–6 cột) và
+  `qeaf_dm_responsive_cell_rect(r, index, count, min_item_w, gap, item_h,
+  origin_y)` trả rect từng ô trong content column.
+- **Navigation** `r.nav_mode`: compact = bottom bar (`qeaf_dm_draw_navbar`, cao
+  112 px), medium/expanded = `QEAF_DM_NAV_RAIL`; vẽ bằng
+  `qeaf_dm_draw_nav_rail(api, theme, rect, items, count, hook)` và hit-test
+  `qeaf_dm_nav_rail_hit(rect, count, x, y)`. `qeaf_dm_responsive_nav_rect(r)`
+  trả rect tương ứng (rail `{safe.x, safe.y, 112, safe.h}` hoặc bottom
+  `{0, height-112, width, 112}`).
+- **Dialog** `qeaf_dm_responsive_dialog_rect(r, height)`: compact full content
+  width, medium cap 640 px, expanded cap 760 px, căn giữa trong content.
+- **Button metrics** `qeaf_dm_responsive_button_metrics(r, size)`: compact dùng
+  target 48 dp (medium 96 px cao, pad 40, gap 12, icon 40, chữ 28; small
+  64/24/32; large 104/48/48/32), medium giữ ramp tablet 88/48/40/32, expanded
+  medium 96/48/40/32. Vẽ rect với metrics này qua
+  `qeaf_dm_draw_button_metrics` / `qeaf_dm_draw_icon_button_metrics` (Rust:
+  `draw_button_metrics` / `draw_icon_button_metrics`).
+- **IME**: app đọc `qeaf_resp_ime_visible(&metrics)` để thu layout; lớp
+  responsive chỉ tính vùng canvas, không tự vẽ bàn phím.
+
+Ví dụ C:
+
+```c
+qeaf_resp_metrics_t m = qeaf_resp_update(&cfg);
+qeaf_dm_responsive_t r = qeaf_dm_responsive_from_metrics(&m, 720, 1560);
+qeaf_rect_t btn = { r.content.x, r.content.y, r.content.w,
+                    qeaf_dm_responsive_button_metrics(&r, QEAF_DM_BTN_MEDIUM).height };
+qeaf_dm_button_metrics_t bm = qeaf_dm_responsive_button_metrics(&r, QEAF_DM_BTN_MEDIUM);
+qeaf_dm_draw_button_metrics(api, &theme, btn, QEAF_DM_BTN_FILLED,
+                            QEAF_DM_STATE_DEFAULT, "Next", QEAF_DM_ICON_ARROW_RIGHT,
+                            &bm, theme.background, &hook);
+if(r.nav_mode == QEAF_DM_NAV_RAIL) {
+    qeaf_rect_t nav = qeaf_dm_responsive_nav_rect(&r);
+    qeaf_dm_draw_nav_rail(api, &theme, nav, items, count, &hook);
+}
+```
+
+Ví dụ Rust: `let r = Responsive::from_canvas(720, 1560); let m =
+r.button_metrics(ButtonSize::Medium); draw_button_metrics(&gfx, &theme, rect,
+ButtonStyle::Filled, State::Default, Some("Next"), Icon::ArrowRight, &m,
+theme.background);`.
+
 ## Đóng gói & kiểm chứng
 
 ```powershell
@@ -205,6 +261,9 @@ Gói chứa `manifest.vqe.json`, `checksums.sha256`,
   nguyên, không dùng float), đủ mượt cho vòng 80–160 px.
 - Chưa hỗ trợ animation (dùng `button-effects`/`moments`/`flubber` cho hiệu
   ứng); dialog/snackbar chỉ vẽ tĩnh, app tự quản lý thời gian và state.
+- Thư viện responsive (`org.vqeafengine.responsive`) phụ thuộc bắt buộc: header
+  này `#include "qeaf_responsive.h"`; app có thể dùng trực tiếp
+  `qeaf_dm_responsive_from_canvas()` nếu chưa có metrics OS.
 - Chữ bị lệch dọc khi dùng hook font outline: hook phải vẽ đúng metric
   `org.vqeafengine.fonts` (baseline 1.19×size, cap 0.70×size) và không tự cộng
   thêm offset; `qeaf_dm_text_top_center()` / `Gfx::text_top_center()` đã tính

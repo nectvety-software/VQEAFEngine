@@ -1,13 +1,15 @@
 # Dimensions responsive: bố cục và tương tác thích ứng
 
 Thư viện `.vqe` `org.vqeafengine.responsive`:
-`framework/application_api/qeaf_responsive.h`, header-only C11 freestanding.
+`framework/application_api/qeaf_responsive.h`, header-only C11 freestanding,
+kèm bản Rust `no_std` `libs/responsive/rust/responsive.rs` (`src/responsive.rs`
+trong gói). Phụ thuộc: không (toán học thuần, dùng được cho mọi QEAPP C/Rust).
 
 ## Hai tầng responsive
 
 | Tầng | Việc | API |
 | --- | --- | --- |
-| Layout / Adaptive | Cùng hệ UI nhưng đổi cách sắp xếp theo độ phân giải, xoay, màn hình ngoài, split window | `qeaf_resp_update`, `_window_class`, `_grid`, `_reflow` |
+| Layout / Adaptive | Cùng hệ UI nhưng đổi cách sắp xếp theo độ phân giải, xoay, màn hình ngoài, split window | `qeaf_resp_update`, `_window_class`, `_grid`, `_reflow`, `_content_rect`, `_grid_cell`, `_dialog_rect`, `_nav_mode` |
 | Latency / Frame pacing | Phản hồi chạm trong nhịp VSync, không để tác vụ nền làm đơ thanh trạng thái/Control Center | `qeaf_resp_frame_*`, `_should_throttle` |
 
 ## Chuẩn hoá output & DPI
@@ -40,7 +42,37 @@ thể lệch nhau khi xoay màn hình.
 
 `size_class` (short/tall) chia theo chiều cao ≤ 479 dp. `qeaf_resp_columns()`
 và `qeaf_resp_grid()` tự tính số cột từ `safe_w`, item tối thiểu và gap:
-2 cột ↔ nhiều cột mà không cần code riêng cho từng màn.
+2 cột ↔ nhiều cột mà không cần code riêng cho từng màn. `qeaf_resp_grid_cell()`
+trả rect của một ô theo index; `gap` âm được kẹp về 0.
+
+## Content column, modal & navigation policy
+
+- `qeaf_resp_safe_rect(metrics)` trả vùng an toàn dạng `qeaf_resp_rect_t`
+  (dp). `qeaf_resp_gutter_dp(class)`: compact 16, medium 24, expanded 32 dp.
+- `qeaf_resp_content_rect(metrics, max_width_dp)` tạo **cột nội dung căn giữa**
+  trong vùng an toàn, kẹp theo `max_width_dp` (mặc định 840 dp); trên điện
+  thoại cột bằng safe width, trên tablet/desktop nội dung không kéo dài hết
+  màn hình.
+- `qeaf_resp_nav_mode(metrics)` chọn **bottom bar** cho compact và **rail** cho
+  medium/expanded; kích thước mặc định 56 dp / 80 dp. Tên: `_nav_mode_name`.
+- `qeaf_resp_modal_width_dp(metrics)` / `qeaf_resp_dialog_rect(metrics,
+  height_dp)`: compact = safe width − 32 dp; medium ≤ 560 dp; expanded ≤ 640 dp;
+  dialog được căn giữa trong vùng an toàn.
+- `qeaf_resp_ime_inset_dp(metrics)` / `qeaf_resp_ime_visible(metrics)`: cờ IME
+  riêng (dp) tách khỏi inset tổng để app biết bàn phím đang mở dù safe area
+  gộp nhiều nguồn.
+- `qeaf_resp_diff`/`reflow` giữ nguyên page/scroll/focus qua xoay màn hình.
+
+## Tích hợp Design Materials
+
+`qeaf_design_materials.h` (và `design_materials.rs`) dùng các policy trên để
+tạo `qeaf_dm_responsive_t` / `Responsive`: margin 32/48/64 px, gutter
+16/24/32 px, content column căn giữa có trừ nav rail/bottom bar, lưới
+`columns`/`cell_rect` tối đa 6 cột, `dialog_rect` (640/760 px cap), `nav_rect`
++ `draw_nav_rail`/`nav_rail_hit`, và `responsive_button_metrics` (mobile 48 dp
+/ 20 dp padding, tablet 44 dp, expanded 48 dp / 24 dp padding). Gọi
+`qeaf_dm_responsive_from_metrics(&metrics, canvas_w, canvas_h)` sau
+`qeaf_resp_update()`; trên canvas 720×1560 mặc định là compact.
 
 ## Reflow giữ state
 
@@ -92,8 +124,11 @@ Ba mục này có trong code dưới dạng `qeaf_resp_issue(id)`.
 
 ## Kiểm thử
 
-`product/vqeafengine/test_responsive.py`: probe C kiểm DPI 403/scale 644,
+`product/vqeafengine/test_responsive.py`: probe C kiểm DPI 403/644,
 portrait 429×930 + insets 25/357, landscape 927×427, breakpoint 599/600/839/840,
-touch target theo input, lưới 2 cột cell 208, reflow bit 47 giữ page/scroll/focus,
-VSync deadline/latency/overdue/throttle/dropped và issue catalog. Header compile
+touch target theo input, lưới 2 cột cell 208, safe/content/grid-cell/dialog/nav
+policy, IME visible, reflow bit 47 giữ page/scroll/focus, VSync
+deadline/latency/overdue/throttle/dropped và issue catalog. Header compile
 freestanding cho `x86_64-linux-gnu` và `aarch64-linux-musl` với `-Werror`.
+Bản Rust `src/responsive.rs` compile bằng `rustc` và không còn symbol panic
+(kiểm tra bằng object tối ưu).

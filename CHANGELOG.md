@@ -3,6 +3,38 @@
 Phiên bản SDK hiện tại: **VQEAF SDK 0.1.0** (`qeaf version`). Nhật ký ghi theo
 phiên bản ABI native và các đợt cập nhật SDK/engine.
 
+## Responsive UI: content column, modal/nav policy & tích hợp Design Materials (2026-12-20)
+
+- **`org.vqeafengine.responsive` (C + Rust):** `qeaf_responsive.h` thêm
+  `qeaf_resp_rect_t`, `qeaf_resp_safe_rect`, `qeaf_resp_gutter_dp` (16/24/32
+  dp), `qeaf_resp_content_rect` (cột nội dung căn giữa, mặc định kẹp 840 dp),
+  `qeaf_resp_grid_cell`, `qeaf_resp_nav_mode`/`_nav_mode_name` (bottom bar 56
+  dp cho compact, rail 80 dp cho medium/expanded), `qeaf_resp_modal_width_dp`
+  (560/640 dp), `qeaf_resp_dialog_rect`, `qeaf_resp_ime_inset_dp`/
+  `_ime_visible` (thêm trường `ime_dp` vào metrics). Kẹp gap âm và chặn tràn
+  trong `qeaf_resp_columns`/`_cell_w`. Thêm bản Rust `no_std`
+  `libs/responsive/rust/responsive.rs` (`src/responsive.rs` trong gói) với
+  cùng API `update`, `content_rect`, `dialog_rect`, `nav_mode`, `grid_cell`,
+  `frame_*`…; object tối ưu không còn symbol panic.
+- **`org.vqeafengine.design-materials` (C + Rust):** phụ thuộc thêm
+  `org.vqeafengine.responsive`. Thêm `qeaf_dm_responsive_t` /
+  `qeaf_dm_responsive_from_metrics` / `_from_canvas` (margin 32/48/64 px,
+  gutter 16/24/32 px, content column căn giữa có trừ bottom bar/rail 112 px,
+  max width 1040/1240 px), `qeaf_dm_responsive_columns`, `_cell_rect`,
+  `_dialog_rect` (cap 640/760 px), `_nav_rect`, `_responsive_button_metrics`
+  (mobile medium 96/40/40/28, tablet giữ 88/48/40/32, expanded 96/48/40/32).
+  Thêm `qeaf_dm_draw_nav_rail`/`qeaf_dm_nav_rail_hit` (rail dọc cho
+  medium/expanded), `qeaf_dm_draw_button_metrics`/`_icon_button_metrics`; bản
+  Rust có `Responsive`, `draw_nav_rail`, `nav_rail_hit`,
+  `draw_button_metrics`/`draw_icon_button_metrics`.
+- **Kiểm chứng:** `test_responsive.py` (probe C mới cho safe/content/grid
+  cell/dialog/nav/IME, compile freestanding 2 target, kiểm tra Rust port);
+  `vqe.py pack` 49 gói; `test_vqe_packages.py` cập nhật dependency/source
+  responsive + smoke bundle kiểm responsive phone/landscape; Rust object kiểm
+  tra không có panic symbol; C header qua `-Wall -Wextra -Werror`.
+- **Tài liệu:** `docs/RESPONSIVE.md`, `docs/DESIGN_MATERIALS.md`, `docs/VQE.md`,
+  `docs/README.md`.
+
 ## Design Materials `.vqe` — bộ token & thành phần UI từ ảnh tham khảo (2026-12-20)
 
 - **Thư viện mới:** `org.vqeafengine.design-materials` (`kind: header`,
@@ -98,6 +130,19 @@ phiên bản ABI native và các đợt cập nhật SDK/engine.
   `docs/ui-prompt.md`.
 - **Kiểm chứng:** đọc chéo hai repo, xác nhận mirror; chỉ sửa prompt/tài liệu,
   không đổi mã runtime, không build/flash.
+
+## Máy ảo VQEAF: cập nhật ảnh ROM VQE shell từ LinuxViolet (2026-12-19)
+
+- Render lại `tools/shell/preview.sh` từ cây LinuxViolet hiện tại (shell mới có
+  thêm `screens_phone.c` và `keypad_ui.c`); bộ 7 ảnh 720×1560 trong
+  `product/vqeafengine/app_overlay/os_assets/screens/` được thay bằng bản mới
+  (`apps`, `control`, `home`, `lock`, `recents`, `settings` từ PPM render
+  19/12; `power` giữ render cũ vì `preview.sh` không xuất màn hình power).
+- `prepare_app.py` stage đủ 7 PNG qua kiểm tra kích thước 720×1560.
+- Bộ ảnh cũ được backup tại `tmp/rom_screens_backup_launcher_20261219`.
+- Lưu ý: Máy ảo VQEAF hiển thị ảnh render của VQE shell, không boot
+  `boot-novalinux.img`; ảnh boot mới nhất (`out/boot-novalinux.img`, 19/12) là
+  để flash thiết bị.
 
 ## ESP-SDR — bản chuyển `dieron/esp-sdr-lilka` (2026-12-18)
 

@@ -5,14 +5,14 @@ modelled on VQGraphies (`D:\\os-system\\LibraryS\\VQGraphies\\docs\\VQE.md`):
 
   * the five VQGraphies layers (engine, vqg, qeaf, amber, vqeabi) rebuilt from
     `libs/vqgraphies` with zig, keeping the upstream ids, file names and layout;
-  * thirty-one header-only QEAF framework packages (`org.vqeafengine.*`, kind
+  * thirty-four header-only QEAF framework packages (`org.vqeafengine.*`, kind
     `header`) copied from `framework/application_api` and `framework/render`,
     plus the JSON library from `libs/qeafjson`;
-  * the suite bundle `org.vqeafengine` carrying all thirty-six as
+  * the suite bundle `org.vqeafengine` carrying all thirty-nine as
     `payload/*.vqe`.
 
 What is covered:
-  * `pack` writes 49 verified packages plus `SHA256SUMS.txt`: the 37 QEAF
+  * `pack` writes 52 verified packages plus `SHA256SUMS.txt`: the 40 QEAF
     packages plus the eleven NovaLinux OS UI/audio/scrolling/home-indicator/
     flashlight component packages synced from LinuxViolet `tools/ui-kit`
     (home-indicator, clipboard, gesture, volume, media-volume, alert, ui,
@@ -60,6 +60,9 @@ HEADER_IDS = [
     "org.vqeafengine.popup-notify",
     "org.vqeafengine.radio",
     "org.vqeafengine.design-materials",
+    "org.vqeafengine.date-picker",
+    "org.vqeafengine.time-picker",
+    "org.vqeafengine.menu",
     "org.vqeafengine.floating-view",
     "org.vqeafengine.plyr",
     "org.vqeafengine.flubber",
@@ -162,13 +165,13 @@ class VqePackTests(unittest.TestCase):
 
     def test_pack_succeeds_and_reports_every_package(self):
         self.assertEqual(self.pack_rc, 0, self.pack_output)
-        self.assertIn("vqe: packed 49 packages into", self.pack_output)
+        self.assertIn("vqe: packed 52 packages into", self.pack_output)
         for pid in LAYER_IDS + HEADER_IDS + OS_IDS + [OS_BUNDLE_ID, BUNDLE_ID]:
             self.assertIn(pid, self.pack_output)
 
-    def test_pack_writes_forty_nine_packages_and_sha256sums(self):
+    def test_pack_writes_fifty_two_packages_and_sha256sums(self):
         files = self._packages()
-        self.assertEqual(len(files), 49)
+        self.assertEqual(len(files), 52)
         expected = {
             "vqgraphies-engine-0.2.0.vqe", "vqgraphies-vqg-0.2.0.vqe",
             "vqgraphies-qeaf-0.2.0.vqe", "vqgraphies-amber-0.2.0.vqe",
@@ -179,6 +182,9 @@ class VqePackTests(unittest.TestCase):
             "vqeafengine-popup-notify-0.1.0.vqe",
             "vqeafengine-radio-0.1.0.vqe",
             "vqeafengine-design-materials-0.1.0.vqe",
+            "vqeafengine-date-picker-0.1.0.vqe",
+            "vqeafengine-time-picker-0.1.0.vqe",
+            "vqeafengine-menu-0.1.0.vqe",
             "vqeafengine-floating-view-0.1.0.vqe",
             "vqeafengine-plyr-0.1.0.vqe",
             "vqeafengine-flubber-0.1.0.vqe",
@@ -403,10 +409,63 @@ class VqePackTests(unittest.TestCase):
         self.assertEqual(
             entries["docs/DESIGN_MATERIALS.md"],
             (REPO / "docs" / "DESIGN_MATERIALS.md").read_bytes())
+        self.assertEqual([d["id"] for d in manifest["dependencies"]],
+                         ["org.vqeafengine.qeaf", "org.vqeafengine.responsive"])
         symbols = {c["symbol"] for c in manifest["components"]}
         for symbol in ("qeaf_dm_theme_light", "qeaf_dm_draw_button",
-                       "qeaf_dm_draw_navbar", "qeaf_dm_draw_chat_row",
+                       "qeaf_dm_draw_navbar", "qeaf_dm_responsive_from_metrics",
+                       "qeaf_dm_draw_chat_row",
                        "qeaf_dm_draw_linear_progress", "qeaf_dm_draw_snackbar"):
+            self.assertIn(symbol, symbols)
+
+    def test_date_picker_package_ships_header_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-date-picker-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.date-picker")
+        self.assertEqual(manifest["headers"], ["include/qeaf_date_picker.h"])
+        self.assertEqual(
+            entries["include/qeaf_date_picker.h"],
+            (REPO / "framework" / "application_api" /
+             "qeaf_date_picker.h").read_bytes())
+        self.assertIn("docs/DATE_PICKER.md", entries)
+        self.assertEqual([d["id"] for d in manifest["dependencies"]],
+                         ["org.vqeafengine.qeaf", "org.vqeafengine.fonts"])
+        symbols = {c["symbol"] for c in manifest["components"]}
+        for symbol in ("qeaf_date_weekday", "qeaf_cal_day_at",
+                       "qeaf_cal_hit_test", "qeaf_cal_touch", "qeaf_cal_draw"):
+            self.assertIn(symbol, symbols)
+
+    def test_time_picker_package_ships_header_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-time-picker-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.time-picker")
+        self.assertEqual(manifest["headers"], ["include/qeaf_time_picker.h"])
+        self.assertEqual(
+            entries["include/qeaf_time_picker.h"],
+            (REPO / "framework" / "application_api" /
+             "qeaf_time_picker.h").read_bytes())
+        self.assertIn("docs/TIME_PICKER.md", entries)
+        self.assertEqual([d["id"] for d in manifest["dependencies"]],
+                         ["org.vqeafengine.qeaf", "org.vqeafengine.fonts"])
+        symbols = {c["symbol"] for c in manifest["components"]}
+        for symbol in ("qeaf_time_normalize", "qeaf_tp_unit", "qeaf_tp_hit_test",
+                       "qeaf_tp_touch", "qeaf_tp_draw"):
+            self.assertIn(symbol, symbols)
+
+    def test_menu_package_ships_header_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-menu-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.menu")
+        self.assertEqual(manifest["headers"], ["include/qeaf_menu.h"])
+        self.assertEqual(
+            entries["include/qeaf_menu.h"],
+            (REPO / "framework" / "application_api" / "qeaf_menu.h").read_bytes())
+        self.assertIn("docs/MENUS.md", entries)
+        self.assertEqual([d["id"] for d in manifest["dependencies"]],
+                         ["org.vqeafengine.qeaf", "org.vqeafengine.fonts"])
+        symbols = {c["symbol"] for c in manifest["components"]}
+        for symbol in ("qeaf_select_draw", "qeaf_menu_add", "qeaf_menu_layout",
+                       "qeaf_menu_hit", "qeaf_menu_touch", "qeaf_menu_draw"):
             self.assertIn(symbol, symbols)
 
     def test_download_pill_package_ships_header_and_doc(self):
@@ -443,7 +502,7 @@ class VqePackTests(unittest.TestCase):
             (REPO / "framework" / "application_api" / "qeaf_motion.h").read_bytes())
         self.assertIn("docs/MOTION_GRAPHICS.md", entries)
 
-    def test_responsive_package_ships_header_and_doc(self):
+    def test_responsive_package_ships_header_rust_source_and_doc(self):
         entries, manifest = vqe.verify_file(
             self.dist / "vqeafengine-responsive-0.1.0.vqe")
         self.assertEqual(manifest["id"], "org.vqeafengine.responsive")
@@ -452,7 +511,14 @@ class VqePackTests(unittest.TestCase):
             entries["include/qeaf_responsive.h"],
             (REPO / "framework" / "application_api" /
              "qeaf_responsive.h").read_bytes())
+        self.assertEqual(
+            entries["src/responsive.rs"],
+            (REPO / "libs" / "responsive" / "rust" /
+             "responsive.rs").read_bytes())
         self.assertIn("docs/RESPONSIVE.md", entries)
+        self.assertEqual(
+            entries["docs/RESPONSIVE.md"],
+            (REPO / "docs" / "RESPONSIVE.md").read_bytes())
 
     def test_engine_assets_install_to_the_default_font_directory(self):
         _, manifest = vqe.verify_file(self.dist / "vqgraphies-engine-0.2.0.vqe")
@@ -480,6 +546,12 @@ class VqePackTests(unittest.TestCase):
             direct[pid] = [d["id"] for d in manifest["dependencies"]]
         self.assertEqual(direct["org.vqeafengine.volume"], ["org.vqeafengine.qeaf"])
         self.assertEqual(direct["org.vqeafengine.fonts"], ["org.vqeafengine.qeaf"])
+        self.assertEqual(direct["org.vqeafengine.date-picker"],
+                         ["org.vqeafengine.qeaf", "org.vqeafengine.fonts"])
+        self.assertEqual(direct["org.vqeafengine.time-picker"],
+                         ["org.vqeafengine.qeaf", "org.vqeafengine.fonts"])
+        self.assertEqual(direct["org.vqeafengine.menu"],
+                         ["org.vqeafengine.qeaf", "org.vqeafengine.fonts"])
         self.assertEqual(direct["org.vqeafengine.qeaf"], [])
         self.assertEqual(direct["org.vqeafengine.json"], [])  # self-contained
         self.assertEqual(direct["org.vqeafengine.audiofy"], [])  # model only
@@ -521,7 +593,7 @@ class VqePackTests(unittest.TestCase):
         members = {m["id"]: m for m in manifest["members"]}
         self.assertEqual(sorted(members),
                          sorted(LAYER_IDS + HEADER_IDS + OS_IDS))
-        self.assertEqual(len(members), 47)
+        self.assertEqual(len(members), 50)
         for pid, mem in members.items():
             self.assertTrue(mem["path"].startswith("payload/"), mem["path"])
             self.assertIn(mem["path"], entries)
@@ -666,12 +738,12 @@ class VqePackTests(unittest.TestCase):
         with contextlib.redirect_stdout(captured):
             rc = vqe.main(["resolve", str(self.dist / BUNDLE_FILE), str(out)])
         self.assertEqual(rc, 0, captured.getvalue())
-        self.assertIn("resolved 47 package(s)", captured.getvalue())
+        self.assertIn("resolved 50 package(s)", captured.getvalue())
 
         lock = json.loads((out / "vqe-resolve.json").read_text(encoding="utf-8"))
         self.assertEqual(lock["root"]["id"], BUNDLE_ID)
         self.assertEqual(lock["root"]["kind"], "bundle")
-        self.assertEqual(len(lock["packages"]), 47)
+        self.assertEqual(len(lock["packages"]), 50)
         self.assertEqual(lock["libs"], OS_LIBS + LIB_ORDER)
         self.assertEqual(lock["system_libs"], ["-lm"])
 
@@ -691,6 +763,7 @@ class VqePackTests(unittest.TestCase):
                     "include/backend_gpu.h",
                     "include/qeaf_videoplayer.h", "include/qeaf_musicplayer.h",
                     "include/qeaf_net.h", "include/qeaf_os_services.h",
+                    "include/qeaf_responsive.h",
                     "include/qeaf_storage.h", "include/qeaf_time.h",
                     "include/qeaf_volume.h", "include/qeaf_fonts.h",
                     "engine/fonts/Montserrat-Medium.ttf",

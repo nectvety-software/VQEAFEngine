@@ -1,8 +1,9 @@
 //! permissions.rs - `no_std` reference implementation of the QEAF permission
 //! catalog and policy helpers (`framework/application_api/qeaf_permissions.h`).
 //!
-//! LinuxViolet grants only what the manifest declares; ABI v9 exposes six
-//! capabilities (display, input, storage read/write, media read, internet).
+//! LinuxViolet grants only what the manifest declares; ABI v10 exposes seven
+//! capabilities (display, input, storage read/write, media read, internet,
+//! system overlay).
 //! The catalog also models camera, microphone, location, notifications,
 //! nearby devices, media collections, contacts, calendar, phone and SMS for a
 //! future OS surface. Those entries carry bit 0: `available()` is false and
@@ -14,6 +15,7 @@ pub const STORAGE_WRITE_APP: u32 = 1 << 2;
 pub const INPUT_RECEIVE: u32 = 1 << 3;
 pub const MEDIA_READ: u32 = 1 << 4;
 pub const NET_INTERNET: u32 = 1 << 5;
+pub const UI_OVERLAY: u32 = 1 << 6;
 
 pub const CLASS_INSTALL: u8 = 0;
 pub const CLASS_RUNTIME: u8 = 1;
@@ -69,8 +71,11 @@ pub static CATALOG: &[PermInfo] = &[
     PermInfo { name: "net.internet", label: "Internet", bit: NET_INTERNET,
                group: GROUP_NETWORK, class: CLASS_RUNTIME,
                one_time: false, indicator: false },
+    PermInfo { name: "ui.overlay", label: "Lớp phủ hệ thống", bit: UI_OVERLAY,
+               group: GROUP_DISPLAY, class: CLASS_INSTALL,
+               one_time: false, indicator: false },
 
-    // Modelled for a future OS surface; bit 0 means ABI v9 cannot grant it.
+    // Modelled for a future OS surface; bit 0 means ABI v10 cannot grant it.
     PermInfo { name: "camera", label: "Máy ảnh", bit: 0,
                group: GROUP_CAMERA, class: CLASS_RUNTIME,
                one_time: true, indicator: true },

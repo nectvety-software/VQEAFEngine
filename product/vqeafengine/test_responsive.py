@@ -31,6 +31,10 @@ EXPECTED_LINES = (
     "class 599=compact 600=medium 839=medium 840=expanded",
     "target touch=48 mouse=32 key=24 pad=32 slop touch=8 mouse=4",
     "grid columns=2 cell=208 rows=3 rect=0,45 429x324",
+    "layout safe=0,25 429x548 gutter=16,24,32 content=64,25 300x548 "
+    "full=0,25 429x548 cell2=0,157 208x100 dialog=16,149 397x300 modal=397",
+    "nav portrait=bottom landscape=rail bar=56 rail=80",
+    "ime dp=357 visible=1",
     "reflow bits=47 page=2 scroll=340 focus=4",
     "frame latency=8 overdue=1 throttle=1 deadline=1016 prio=ui",
     "frame dropped=1",
@@ -63,7 +67,9 @@ class ResponsiveSourceTests(unittest.TestCase):
         self.assertIn("static inline", text)
         for part in ("qeaf_resp_update", "qeaf_resp_grid", "qeaf_resp_reflow",
                      "qeaf_resp_frame_begin", "qeaf_resp_should_throttle",
-                     "qeaf_resp_issue"):
+                     "qeaf_resp_issue", "qeaf_resp_content_rect",
+                     "qeaf_resp_dialog_rect", "qeaf_resp_nav_mode",
+                     "qeaf_resp_grid_cell", "qeaf_resp_ime_visible"):
             self.assertIn(part, text)
         self.assertNotRegex(text, r"(?m)^\s*extern\s+\w.*\(")
         for banned in ("<stdio.h>", "<stdlib.h>", "<string.h>", "malloc(",
@@ -76,6 +82,14 @@ class ResponsiveSourceTests(unittest.TestCase):
                       "QEAF_RESP_TOUCH_DP", "QEAF_RESP_CHANGED_ORIENTATION",
                       "QEAF_RESP_ISSUE_IME", "qeaf_resp_frame_latency"):
             self.assertIn(token, text)
+
+    def test_rust_port_exists(self):
+        rust = Path(__file__).resolve().parents[2] / "libs" / "responsive" / "rust" / "responsive.rs"
+        text = rust.read_text(encoding="utf-8")
+        for part in ("pub fn update", "pub fn content_rect", "pub fn dialog_rect",
+                     "pub fn nav_mode", "pub fn grid_cell", "pub fn frame_begin"):
+            self.assertIn(part, text)
+        self.assertNotIn("panic!(", text)
 
 
 class ResponsiveProbeTests(unittest.TestCase):

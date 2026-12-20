@@ -12,6 +12,9 @@ giao diện/installer là tương tự.
 - [ABI v9: kết nối internet](ABI_V9.md) — socket TCP/UDP không chặn do host
   mở, quyền `net.internet`, `qeaf_net.h`, bảng 272 byte; runtime LinuxViolet
   `qeaf-run` và `qeaf-sim.exe` (ABI v9, dựng từ `sdk/simulator/win32`) hỗ trợ.
+- [System overlay ABI v10](OVERLAY.md) — pill tải xuống/toast do OS sở hữu trên
+  app và dưới bàn phím, quyền `ui.overlay`, bảng 304 byte; `qeaf-run`
+  LinuxViolet hỗ trợ.
 - [ABI v8: dịch vụ hệ thống dùng chung](ABI_V8.md) — clipboard 4 loại, bàn
   phím hệ thống (IME), cỡ chữ 85–150%; bảng 224 byte; wrapper C/Rust; runtime
   LinuxViolet `qeaf-run` và `qeaf-sim.exe` (ABI v9) hỗ trợ.
@@ -61,8 +64,9 @@ giao diện/installer là tương tự.
 - [Design Materials](DESIGN_MATERIALS.md) — `qeaf_design_materials.h` (C11
   header-only) + `design_materials.rs` (Rust `no_std`), đóng gói `.vqe`
   `org.vqeafengine.design-materials`: token màu/typography/spacing, button/FAB,
-  search bar, navbar, chat row, radio/toggle/segmented, progress, snackbar,
-  dialog, chip, pagination và soft card từ bộ ảnh tham khảo `design-materials`;
+  search bar, navbar/rail, chat row, radio/toggle/segmented, progress, snackbar,
+  dialog, chip, pagination, soft card và responsive layout policy (content
+  column, grid, dialog, button metrics) từ bộ ảnh tham khảo `design-materials`;
   chữ vẽ qua hook font outline (không nhúng pixel font).
 - [Volume HUD](VOLUME.md) — `qeaf_volume.h` (C11, header-only) + `volume.rs`
   (Rust `no_std`), đóng gói `.vqe` `org.vqeafengine.volume`: port hệ âm lượng
@@ -175,7 +179,7 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
   `qeaf-verify`/`qeaf-install`/`qeaf-run`: xác minh chữ ký/arch/module trước
   khi giải nén, `.vqea` chỉ chép payload + `fonts/` + `advanced/`,
   `assets/` ngoài payload bị bỏ, policy cập nhật và màn hình lỗi.
-- [Quyền ứng dụng](PERMISSIONS.md) — `qeaf_permissions.h`: 6 quyền thật của ABI
+- [Quyền ứng dụng](PERMISSIONS.md) — `qeaf_permissions.h`: 7 quyền thật của ABI
   v9, mô hình install-time/runtime/special, catalog camera/mic/vị trí/thông
   báo/… và các helper one-time, privacy indicator, auto-reset.
 - [Audiofy media model](AUDIOFY.md) — `qeaf_audiofy.h`: port model của
@@ -194,9 +198,18 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
   catalog 36 micro-interaction từ bộ UI Moments.
 - [Motion graphics](MOTION_GRAPHICS.md) — `qeaf_motion.h`: keyframe, Bézier,
   transform clip, transition, text, speed ramp và motion tracking.
-- [Responsive dimensions](RESPONSIVE.md) — `qeaf_responsive.h`: DPI/xoay/safe
-  area/input trong một LayoutMetrics, breakpoint & lưới, reflow giữ state và
-  frame pacing/độ trễ chạm.
+- [Responsive dimensions](RESPONSIVE.md) — `qeaf_responsive.h` (C) +
+  `responsive.rs` (Rust `no_std`), đóng gói `.vqe` `org.vqeafengine.responsive`:
+  DPI/xoay/safe area/input trong một LayoutMetrics, breakpoint & lưới, content
+  column căn giữa, modal/nav policy (bottom bar/rail), IME flag, reflow giữ
+  state và frame pacing/độ trễ chạm; tích hợp với Design Materials.
+- [Select date](DATE_PICKER.md) — `qeaf_date_picker.h`: dialog lịch “Select
+  date”, date math, lưới 6×7, dropdown tháng, focused/selected/today, hit-test,
+  Cancel/OK và 2 theme; chữ Inter outline từ `qeaf_fonts.h`.
+- [Select time](TIME_PICKER.md) — `qeaf_time_picker.h`: dialog giờ/phút với mặt
+  đồng hồ 12 số hoặc bánh xe cuộn, AM/PM, hit-test và kéo snap; chữ Inter outline.
+- [Menus](MENUS.md) — `qeaf_menu.h`: select field floating label, popup/context
+  menu, check/separator/submenu, icon callback, keyboard và 2 theme.
 - [Font giao diện](FONTS.md) — quy tắc font outline/không pixel, cài đặt font
   OS LinuxViolet (family/scale/weight/italic), catalog, đăng ký Qt, menu và đóng gói.
 - [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6–v8.

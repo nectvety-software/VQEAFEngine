@@ -19,7 +19,8 @@
   "permissions": [
     "ui.display",
     "input.receive",
-    "net.internet"
+    "net.internet",
+    "storage.read"
   ],
   "dependencies": [],
   "signature": null

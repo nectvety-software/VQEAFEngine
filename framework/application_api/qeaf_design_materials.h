@@ -28,6 +28,7 @@
 #define VQEAF_QEAF_DESIGN_MATERIALS_H
 
 #include "qeaf_api.h"
+#include "qeaf_responsive.h"
 
 #define QEAF_DESIGN_MATERIALS_VERSION 1u
 #define QEAF_DM_CANVAS_W 720
@@ -736,18 +737,19 @@ static inline void qeaf_dm_button_colors(const qeaf_dm_theme_t *theme,
     if(has_border != NULL) *has_border = border_on;
 }
 
-/* Draws a full button. `backdrop` is the surface behind it (needed for
- * outlined/text states and pill cut-outs); `icon` may be QEAF_DM_ICON_NONE. */
-static inline void qeaf_dm_draw_button(const qeaf_app_api_v6 *api,
-                                       const qeaf_dm_theme_t *theme,
-                                       qeaf_rect_t rect,
-                                       qeaf_dm_button_style_t style,
-                                       qeaf_dm_state_t state,
-                                       const char *label,
-                                       qeaf_dm_icon_t icon,
-                                       qeaf_dm_button_size_t size,
-                                       uint16_t backdrop,
-                                       const qeaf_dm_text_t *hook)
+/* Draws a full button with explicit metrics (used by the responsive helper).
+ * `backdrop` is the surface behind it (needed for outlined/text states and
+ * pill cut-outs); `icon` may be QEAF_DM_ICON_NONE. */
+static inline void qeaf_dm_draw_button_metrics(const qeaf_app_api_v6 *api,
+                                               const qeaf_dm_theme_t *theme,
+                                               qeaf_rect_t rect,
+                                               qeaf_dm_button_style_t style,
+                                               qeaf_dm_state_t state,
+                                               const char *label,
+                                               qeaf_dm_icon_t icon,
+                                               const qeaf_dm_button_metrics_t *metrics,
+                                               uint16_t backdrop,
+                                               const qeaf_dm_text_t *hook)
 {
     qeaf_dm_button_metrics_t m;
     uint16_t bg, fg, border;
@@ -755,9 +757,9 @@ static inline void qeaf_dm_draw_button(const qeaf_app_api_v6 *api,
     int32_t label_w = 0, content_w, tx, ty, cy;
     int has_icon = icon != QEAF_DM_ICON_NONE;
     int has_label;
-    if(theme == NULL || api == NULL) return;
+    if(theme == NULL || api == NULL || metrics == NULL) return;
     if(rect.w <= 0 || rect.h <= 0) return;
-    m = qeaf_dm_button_metrics(size);
+    m = *metrics;
     if(rect.h < m.height) rect.h = m.height;
     if(rect.w < rect.h) rect.w = rect.h;
     qeaf_dm_button_colors(theme, style, state, backdrop, &bg, &fg, &border, &has_border);
@@ -793,6 +795,23 @@ static inline void qeaf_dm_draw_button(const qeaf_app_api_v6 *api,
     }
 }
 
+/* Draws a full button using the compact/M3 metric ramp for `size`. */
+static inline void qeaf_dm_draw_button(const qeaf_app_api_v6 *api,
+                                       const qeaf_dm_theme_t *theme,
+                                       qeaf_rect_t rect,
+                                       qeaf_dm_button_style_t style,
+                                       qeaf_dm_state_t state,
+                                       const char *label,
+                                       qeaf_dm_icon_t icon,
+                                       qeaf_dm_button_size_t size,
+                                       uint16_t backdrop,
+                                       const qeaf_dm_text_t *hook)
+{
+    qeaf_dm_button_metrics_t m = qeaf_dm_button_metrics(size);
+    qeaf_dm_draw_button_metrics(api, theme, rect, style, state, label, icon,
+                                &m, backdrop, hook);
+}
+
 /* Icon-only square button using the same styles and sizes. */
 static inline void qeaf_dm_draw_icon_button(const qeaf_app_api_v6 *api,
                                             const qeaf_dm_theme_t *theme,
@@ -806,6 +825,21 @@ static inline void qeaf_dm_draw_icon_button(const qeaf_app_api_v6 *api,
 {
     qeaf_dm_draw_button(api, theme, rect, style, state, NULL, icon, size,
                         backdrop, hook);
+}
+
+/* Icon-only button with explicit metrics. */
+static inline void qeaf_dm_draw_icon_button_metrics(const qeaf_app_api_v6 *api,
+                                                    const qeaf_dm_theme_t *theme,
+                                                    qeaf_rect_t rect,
+                                                    qeaf_dm_button_style_t style,
+                                                    qeaf_dm_state_t state,
+                                                    qeaf_dm_icon_t icon,
+                                                    const qeaf_dm_button_metrics_t *metrics,
+                                                    uint16_t backdrop,
+                                                    const qeaf_dm_text_t *hook)
+{
+    qeaf_dm_draw_button_metrics(api, theme, rect, style, state, NULL, icon,
+                                metrics, backdrop, hook);
 }
 
 /* ------------------------------------------------------------------- FAB */
@@ -1207,6 +1241,251 @@ static inline int32_t qeaf_dm_navbar_hit(qeaf_rect_t rect, uint32_t count,
     if(idx < 0) idx = 0;
     if(idx >= (int32_t)count) idx = (int32_t)count - 1;
     (void)center_fab;
+    return idx;
+}
+
+/* ==========================================================================
+ * Responsive layout policy (bridges qeaf_responsive.h metrics to the 720x1560
+ * QEAF canvas coordinate system).
+ * ========================================================================== */
+
+#define QEAF_DM_NAV_BOTTOM 0u
+#define QEAF_DM_NAV_RAIL 1u
+#define QEAF_DM_CONTENT_MAX_MEDIUM 1040
+#define QEAF_DM_CONTENT_MAX_EXPANDED 1240
+#define QEAF_DM_NAV_RAIL_W 112
+#define QEAF_DM_RESP_MODAL_MEDIUM 640
+#define QEAF_DM_RESP_MODAL_EXPANDED 760
+
+typedef struct {
+    int32_t width, height;
+    int32_t margin, gutter;
+    qeaf_rect_t safe;      /* canvas bounds minus responsive margins */
+    qeaf_rect_t content;   /* centred max-width column, nav excluded */
+    uint8_t window_class;  /* QEAF_RESP_COMPACT/MEDIUM/EXPANDED */
+    uint8_t orientation;   /* QEAF_RESP_PORTRAIT/LANDSCAPE/SQUARE */
+    uint8_t size_class;    /* QEAF_RESP_SHORT/TALL */
+    uint8_t input;         /* QEAF_RESP_INPUT_* */
+    uint8_t nav_mode;      /* QEAF_DM_NAV_BOTTOM / QEAF_DM_NAV_RAIL */
+} qeaf_dm_responsive_t;
+
+/* Builds the canvas layout from the OS responsive metrics. `canvas_w` and
+ * `canvas_h` are the current app canvas dimensions in canvas pixels (the
+ * default is 720x1560). When `metrics` is NULL the breakpoint class is derived
+ * from the canvas dimensions (compact < 900, expanded >= 1300). */
+static inline qeaf_dm_responsive_t qeaf_dm_responsive_from_metrics(
+    const qeaf_resp_metrics_t *metrics, int32_t canvas_w, int32_t canvas_h)
+{
+    qeaf_dm_responsive_t r;
+    int32_t avail_x, avail_y, avail_w, avail_h, max_w;
+    if(canvas_w < 0) canvas_w = 0;
+    if(canvas_h < 0) canvas_h = 0;
+    r.width = canvas_w;
+    r.height = canvas_h;
+    if(metrics != NULL) {
+        r.window_class = metrics->window_class;
+        r.orientation = metrics->orientation;
+        r.size_class = metrics->size_class;
+        r.input = metrics->input;
+    } else {
+        r.window_class = canvas_w < 900 ? QEAF_RESP_COMPACT
+                        : (canvas_w < 1300 ? QEAF_RESP_MEDIUM : QEAF_RESP_EXPANDED);
+        r.orientation = qeaf_resp_orientation(canvas_w, canvas_h);
+        r.size_class = canvas_h <= 760 ? QEAF_RESP_SHORT : QEAF_RESP_TALL;
+        r.input = QEAF_RESP_INPUT_TOUCH;
+    }
+    if(r.window_class == QEAF_RESP_EXPANDED) { r.margin = 64; r.gutter = 32; }
+    else if(r.window_class == QEAF_RESP_MEDIUM) { r.margin = 48; r.gutter = 24; }
+    else { r.margin = 32; r.gutter = 16; }
+    r.safe.x = r.margin;
+    r.safe.y = r.margin;
+    r.safe.w = canvas_w - r.margin * 2;
+    r.safe.h = canvas_h - r.margin * 2;
+    if(r.safe.w < 0) r.safe.w = 0;
+    if(r.safe.h < 0) r.safe.h = 0;
+    r.nav_mode = r.window_class == QEAF_RESP_COMPACT ? QEAF_DM_NAV_BOTTOM
+                                                     : QEAF_DM_NAV_RAIL;
+    avail_x = r.safe.x;
+    avail_y = r.safe.y;
+    avail_w = r.safe.w;
+    avail_h = r.safe.h;
+    if(r.nav_mode == QEAF_DM_NAV_RAIL) {
+        avail_x += QEAF_DM_NAV_RAIL_W + r.gutter;
+        avail_w -= QEAF_DM_NAV_RAIL_W + r.gutter;
+    } else {
+        avail_h -= qeaf_dm_navbar_height(0) + r.gutter;
+    }
+    if(avail_w < 0) avail_w = 0;
+    if(avail_h < 0) avail_h = 0;
+    if(r.window_class == QEAF_RESP_COMPACT) max_w = avail_w;
+    else if(r.window_class == QEAF_RESP_MEDIUM)
+        max_w = avail_w < QEAF_DM_CONTENT_MAX_MEDIUM ? avail_w : QEAF_DM_CONTENT_MAX_MEDIUM;
+    else
+        max_w = avail_w < QEAF_DM_CONTENT_MAX_EXPANDED ? avail_w : QEAF_DM_CONTENT_MAX_EXPANDED;
+    if(max_w < 0) max_w = 0;
+    r.content.x = avail_x + (avail_w - max_w) / 2;
+    r.content.y = avail_y;
+    r.content.w = max_w;
+    r.content.h = avail_h;
+    return r;
+}
+
+static inline qeaf_dm_responsive_t qeaf_dm_responsive_from_canvas(
+    int32_t canvas_w, int32_t canvas_h)
+{
+    return qeaf_dm_responsive_from_metrics(NULL, canvas_w, canvas_h);
+}
+
+static inline int32_t qeaf_dm_responsive_columns(const qeaf_dm_responsive_t *r,
+                                                 int32_t min_item_w,
+                                                 int32_t gap)
+{
+    int32_t cols;
+    if(r == NULL || min_item_w <= 0 || r->content.w <= 0) return 1;
+    if(gap < 0) gap = 0;
+    cols = (r->content.w + gap) / (min_item_w + gap);
+    if(cols < 1) cols = 1;
+    if(cols > 6) cols = 6;
+    return cols;
+}
+
+static inline qeaf_rect_t qeaf_dm_responsive_cell_rect(
+    const qeaf_dm_responsive_t *r, int32_t index, int32_t count,
+    int32_t min_item_w, int32_t gap, int32_t item_h, int32_t origin_y)
+{
+    qeaf_rect_t cell = { 0, 0, 0, 0 };
+    int32_t cols, cell_w, col, row;
+    if(r == NULL || index < 0 || index >= count || item_h <= 0) return cell;
+    cols = qeaf_dm_responsive_columns(r, min_item_w, gap);
+    if(gap < 0) gap = 0;
+    cell_w = (r->content.w - gap * (cols - 1)) / cols;
+    if(cell_w <= 0) return cell;
+    col = index % cols;
+    row = index / cols;
+    cell.x = r->content.x + col * (cell_w + gap);
+    cell.y = r->content.y + origin_y + row * (item_h + gap);
+    cell.w = cell_w;
+    cell.h = item_h;
+    return cell;
+}
+
+/* Responsive modal: fills the content width on compact, caps at 640/760 px on
+ * medium/expanded and centres inside the content column. */
+static inline qeaf_rect_t qeaf_dm_responsive_dialog_rect(
+    const qeaf_dm_responsive_t *r, int32_t height)
+{
+    qeaf_rect_t d = { 0, 0, 0, 0 };
+    int32_t w;
+    if(r == NULL || height <= 0) return d;
+    if(r->window_class == QEAF_RESP_EXPANDED)
+        w = r->content.w < QEAF_DM_RESP_MODAL_EXPANDED ? r->content.w
+                                                       : QEAF_DM_RESP_MODAL_EXPANDED;
+    else if(r->window_class == QEAF_RESP_MEDIUM)
+        w = r->content.w < QEAF_DM_RESP_MODAL_MEDIUM ? r->content.w
+                                                     : QEAF_DM_RESP_MODAL_MEDIUM;
+    else
+        w = r->content.w;
+    if(w > r->width) w = r->width;
+    if(height > r->content.h) height = r->content.h;
+    d.w = w;
+    d.h = height;
+    d.x = r->content.x + (r->content.w - w) / 2;
+    d.y = r->content.y + (r->content.h - height) / 2;
+    return d;
+}
+
+static inline qeaf_rect_t qeaf_dm_responsive_nav_rect(
+    const qeaf_dm_responsive_t *r)
+{
+    qeaf_rect_t n = { 0, 0, 0, 0 };
+    if(r == NULL) return n;
+    if(r->nav_mode == QEAF_DM_NAV_RAIL) {
+        n.x = r->safe.x;
+        n.y = r->safe.y;
+        n.w = QEAF_DM_NAV_RAIL_W;
+        n.h = r->safe.h;
+    } else {
+        n.x = 0;
+        n.w = r->width;
+        n.h = qeaf_dm_navbar_height(0);
+        n.y = r->height - n.h;
+    }
+    return n;
+}
+
+/* Button metrics tuned for the responsive class: mobile uses the 48 dp
+ * medium target with 20 dp padding, tablet keeps the default 44 dp ramp and
+ * expanded uses the 48 dp rum with wider 24 dp padding. */
+static inline qeaf_dm_button_metrics_t qeaf_dm_responsive_button_metrics(
+    const qeaf_dm_responsive_t *r, qeaf_dm_button_size_t size)
+{
+    qeaf_dm_button_metrics_t m = qeaf_dm_button_metrics(size);
+    if(r == NULL) return m;
+    if(r->window_class == QEAF_RESP_COMPACT) {
+        if(size == QEAF_DM_BTN_MEDIUM) {
+            m.height = 96; m.pad_x = 40; m.gap = 12; m.icon = 40;
+            m.radius = 48; m.text_px = 28u;
+        } else if(size == QEAF_DM_BTN_LARGE) {
+            m.height = 104; m.pad_x = 48; m.gap = 16; m.icon = 48;
+            m.radius = 52; m.text_px = 32u;
+        } else {
+            m.height = 64; m.pad_x = 24; m.gap = 8; m.icon = 32;
+            m.radius = 32; m.text_px = 24u;
+        }
+    } else if(r->window_class == QEAF_RESP_EXPANDED &&
+              size == QEAF_DM_BTN_MEDIUM) {
+        m.height = 96; m.pad_x = 48; m.gap = 16; m.icon = 40;
+        m.radius = 48; m.text_px = 32u;
+    }
+    return m;
+}
+
+static inline void qeaf_dm_draw_nav_rail(const qeaf_app_api_v6 *api,
+                                         const qeaf_dm_theme_t *theme,
+                                         qeaf_rect_t rect,
+                                         const qeaf_dm_nav_item_t *items,
+                                         uint32_t count,
+                                         const qeaf_dm_text_t *hook)
+{
+    uint32_t i;
+    int32_t item_h;
+    if(api == NULL || theme == NULL || items == NULL || count == 0u ||
+       rect.w <= 0 || rect.h <= 0) return;
+    qeaf_dm_rect(api, rect.x, rect.y, rect.w, rect.h, QEAF_DM_RADIUS_LG,
+                 theme->surface);
+    item_h = rect.h / (int32_t)count;
+    if(item_h < 88) item_h = 88;
+    for(i = 0u; i < count; i++) {
+        int32_t iy = rect.y + (int32_t)i * item_h;
+        int32_t cy = iy + item_h / 2;
+        int32_t cx = rect.x + rect.w / 2;
+        uint16_t fg = items[i].selected ? theme->primary : theme->text_muted;
+        if(items[i].selected) {
+            qeaf_dm_rect(api, rect.x + 10, iy + 10, rect.w - 20, item_h - 20,
+                         QEAF_DM_RADIUS_MD, theme->primary_soft);
+            qeaf_dm_rect(api, rect.x, iy + item_h / 2 - 20, 4, 40, 2,
+                         theme->primary);
+        }
+        qeaf_dm_draw_icon(api, items[i].icon, cx, cy - 14, 44, fg,
+                          items[i].selected ? theme->primary_soft : theme->surface);
+        if(items[i].label != NULL && items[i].label[0] != '\0')
+            qeaf_dm_text_center(api, hook, rect.x, cy + 22, rect.w, 28,
+                                items[i].label, 20u, items[i].selected ? 1 : 0,
+                                fg, items[i].selected ? theme->primary_soft
+                                                      : theme->surface);
+    }
+}
+
+static inline int32_t qeaf_dm_nav_rail_hit(qeaf_rect_t rect, uint32_t count,
+                                           int32_t x, int32_t y)
+{
+    int32_t item_h, idx;
+    if(count == 0u || !qeaf_dm_hit_rect(rect, x, y)) return -1;
+    item_h = rect.h / (int32_t)count;
+    if(item_h <= 0) return -1;
+    idx = (y - rect.y) / item_h;
+    if(idx < 0) idx = 0;
+    if(idx >= (int32_t)count) idx = (int32_t)count - 1;
     return idx;
 }
 

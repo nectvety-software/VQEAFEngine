@@ -1,0 +1,19 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 10,
+  "runtime": "native",
+  "id": "org.vqeaf.overlayprobe",
+  "name": "VQEAF ABI v10 Overlay Probe",
+  "version": "1.0.0",
+  "description": "ABI v10 OS-owned system overlay acceptance sample",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "font": "roboto",
+  "min_os": "0.3.0",
+  "architecture": ["arm64"],
+  "permissions": ["ui.display", "input.receive", "ui.overlay"],
+  "dependencies": [],
+  "signature": null
+}

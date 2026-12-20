@@ -20,6 +20,49 @@ for _stream in (sys.stdout, sys.stderr):
 QEAPP_HARD_CEILING = 4 * 1024 * 1024 * 1024
 
 
+
+def split_cflags(raw):
+    """Split VQEAF_CFLAGS keeping quotes on -DMACRO="string" tokens.
+
+    shlex would strip the quotes from -DSTORE_NET_HOST="192.168.1.20", which
+    changes the C preprocessor value to invalid numeric tokens. Backslash
+    escapes before quotes are also removed so both common shell spellings work.
+    """
+    tokens = []
+    cur = []
+    quote = None
+    i = 0
+    while i < len(raw):
+        c = raw[i]
+        if c == "\\" and i + 1 < len(raw) and raw[i + 1] in ("\"", "'"):
+            cur.append(raw[i + 1])
+            i += 2
+            continue
+        if quote is not None:
+            if c == quote:
+                quote = None
+            cur.append(c)
+        elif c in ("\"", "'"):
+            quote = c
+            cur.append(c)
+        elif c.isspace():
+            if cur:
+                tokens.append("".join(cur))
+                cur = []
+        else:
+            cur.append(c)
+        i += 1
+    if cur:
+        tokens.append("".join(cur))
+    out = []
+    for tok in tokens:
+        if tok.startswith("-D") and "=" in tok:
+            head, _, val = tok.partition("=")
+            if len(val) >= 2 and val[0] == "'" and val[-1] == "'":
+                tok = head + '="' + val[1:-1] + '"'
+        out.append(tok)
+    return out
+
 def _env_ceiling(name, default, hard=QEAPP_HARD_CEILING):
     """A build ceiling from the environment; 0 means "no ceiling".
 
@@ -162,6 +205,11 @@ def native_compile_command(zig, arch, source, obj, project, includes=(),
     cmd += ["-I", str(api_include), "-I", str(render_include),
             "-I", str(Path(project) / "src")]
     cmd += list(includes)
+    # Extra build flags, e.g. VQEAF_CFLAGS='-DSTORE_NET_HOST=\"192.168.1.20\" -DSTORE_NET_PORT=8099'
+    # (used for per-build store address overrides without editing sources).
+    extra_flags = os.environ.get("VQEAF_CFLAGS", "").strip()
+    if extra_flags:
+        cmd += split_cflags(extra_flags)
     cmd += ["-c", str(source), "-o", str(obj)]
     if arch == "arm64":
         # A QEN module has no libc and the loader maps sections with ordinary
@@ -322,7 +370,7 @@ def compile_project(project, mode, sdk, target=None):
         arch = canonical_arch((manifest.get("architecture") or ["arm64"])[0])
         abi_version = int(manifest.get("abi_version") or 6)
         if abi_version not in qen.SUPPORTED_ABI_VERSIONS:
-            raise ValueError("native abi_version must be 2, 3, 4, 5, 6, 7, 8 or 9, got %s"
+            raise ValueError("native abi_version must be 2..10, got %s"
                              % abi_version)
         language = config.get("language")
         if language not in (None, "c", "rust"):

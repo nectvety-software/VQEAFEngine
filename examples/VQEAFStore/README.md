@@ -44,8 +44,10 @@ lại.
 ## Cấu trúc dự án
 
 ```text
-manifest.json                 QEAPP native, abi_version 9, quyền ui.display/input.receive/net.internet
+manifest.json                 QEAPP native, abi_version 9, quyền ui.display/input.receive/net.internet/storage.read
+assets/store.conf             cấu hình host/port dịch vụ cửa hàng (mặc định 127.0.0.1:8099)
 src/main.c                    giao diện + scheduler socket không chặn (on_tick)
+src/store_config.h            parser/validate host:port, store.conf và data/store.json
 src/store_data.h              interface catalog ổn định
 src/store_data.c              SINH TỰ ĐỘNG từ Airtable (đừng sửa tay)
 src/font_data.h/.c            Roboto 4-bit khử răng cưa (22/30 px, tiếng Việt), sinh bởi tools/make_font.py
@@ -119,18 +121,45 @@ RGB565, rồi ghi `data/catalog.json` + `src/store_data.c`. Token không bao gi�
 
 ## Cài đặt thật lên hệ điều hành (dịch vụ cửa hàng + ABI v9)
 
-Manifest khai báo `abi_version: 9` và quyền `net.internet`. App dùng
+Manifest khai báo `abi_version: 9`, quyền `net.internet` và `storage.read`
+(đọc file cấu hình trong package). App dùng
 `qeaf_net_resolve/open/state/send/recv/close` (`framework/application_api/qeaf_net.h`)
 theo mô hình không chặn, điều khiển từ `on_tick()`; mỗi lúc chỉ một yêu cầu
-đang bay, hết `\nEND` mới đóng và mở yêu cầu kế tiếp. App mặc định nói với
-`STORE_NET_HOST:STORE_NET_PORT` = `127.0.0.1:8099` (sửa hai `#define` ở đầu
-`src/main.c` nếu dịch vụ chạy máy khác).
+đang bay, hết `\nEND` hoặc server đóng kết nối mới đóng và mở yêu cầu kế tiếp.
+
+### Địa chỉ dịch vụ (không hardcode trong code)
+
+Thứ tự ưu tiên khi xác định `host:port`:
+
+1. `VQEAF_STORE_ADDR` trên runtime host (`qeaf-run-host` / `qeaf-run`): khi biến
+   môi trường này có giá trị, `read_file("assets/store.conf")` trả về địa chỉ đó
+   (dùng cho test và khi chạy bridge ở máy khác). Thiết bị không đặt biến này.
+2. `data/store.json` trong thư mục dữ liệu app (nếu có):
+   `{"host":"192.168.1.20","port":8099}` hoặc `{"addr":"192.168.1.20:8099"}`.
+3. `assets/store.conf` trong gói: mỗi dòng `host=...`, `port=...`,
+   `addr=host:port`, hoặc một dòng `host:port`; dòng bắt đầu bằng `#` là chú
+   thích. File mặc định chỉ có chú thích nên vẫn dùng giá trị mặc định.
+4. Mặc định biên dịch: `127.0.0.1:8099`, đổi được lúc build mà không sửa code:
+
+```powershell
+$env:VQEAF_CFLAGS='-DSTORE_NET_HOST=\"192.168.1.20\" -DSTORE_NET_PORT=8099'
+python build.py --config release --sdk ..\..\sdk\cli\qeaf.py
+```
+
+(`VQEAF_CFLAGS` được compiler chèn vào lệnh `zig cc`; trong shell POSIX dùng
+`VQEAF_CFLAGS='-DSTORE_NET_HOST="192.168.1.20" -DSTORE_NET_PORT=8099'`.)
+
+Giá trị sai (host rỗng/ký tự lạ, cổng ngoài 1..65535, thiếu `:`) không bị âm
+thầm thay bằng mặc định: app báo `config` kèm tên file và lý do, đồng thời
+không gửi yêu cầu mạng. Khi đổi cấu hình rồi bấm **Thử lại** / mở lại màn hình
+dịch vụ, app đọc lại file, đóng socket cũ (nếu có) và mở lại từ địa chỉ mới.
 
 Vì ABI v9 **không có lời gọi cài gói**, app không tự giải nén `.qeapp` được.
 `tools/catalog_server.py` là dịch vụ cửa hàng đứng thay PackageInstaller:
 
 | Endpoint | Ý nghĩa |
 | --- | --- |
+| `GET /health` | health check ngắn: `{"ok":true,"version":"2.0","apps":N}` (JSON) |
 | `GET /catalog.txt` | danh mục cho giao diện (giao thức `VQSTORE 2`, có id) |
 | `GET /installed` | các app đã cài thật trên hệ thống (`/opt/apps/<id>/.qeaf-install`) |
 | `POST /install?id=<key>` | tải `.qeapp` + cài lên hệ điều hành (GET cùng URL cũng chạy) |
@@ -186,8 +215,56 @@ trên Windows; env `VQEAF_APPS_DIR`), `--state-dir <thư mục>` (mặc định
 `/opt/state`; env `VQEAF_STORE_STATE_DIR`), `--installer <đường dẫn>|portable|auto`
 (auto = `/usr/bin/qeaf-install` nếu có, không thì portable), `--verbose`.
 
-Khi không có mạng hoặc không có ABI v9, app vẫn dùng catalog nhúng sẵn và nút
-**Tải lại** báo `Cần ABI v9 để kết nối dịch vụ cửa hàng`.
+### Health check, lỗi kết nối và màn hình Dịch vụ cửa hàng
+
+- Khi mở app (và khi mở màn hình **Dịch vụ cửa hàng** hoặc bấm **Thử lại**),
+  app gọi `GET /health` không chặn với timeout ngắn 2,5 s; chỉ khi health OK mới
+  xếp hàng `/installed`/`/catalog.txt`. Giao diện không bị treo trong lúc chờ.
+- Khi lỗi, thẻ cảnh báo (banner) phía trên thanh điều hướng và snackbar hiển
+  thị **địa chỉ đang gọi**, **mã lỗi** và **gợi ý sửa**; nút **Thử lại** trên
+  banner/màn hình dịch vụ kiểm tra lại ngay. Chạm avatar góc phải (hoặc chạm
+  banner) mở màn hình **Dịch vụ cửa hàng**: địa chỉ hiện tại, nguồn cấu hình,
+  trạng thái `/health` (`Đã kết nối · v2.0 · N ứng dụng` / `Đang kiểm tra…` /
+  `Không kết nối · <mã>`), chi tiết lỗi, gợi ý cấu hình PC và nút **Thử lại /
+  Đóng**.
+- Mã lỗi:
+
+| Mã | Khi nào | Gợi ý |
+| --- | --- | --- |
+| `refused` | không có process lắng nghe, sai cổng, không phân giải được host | chạy `catalog_server.py` (hoặc kiểm tra IP/port) rồi **Thử lại** |
+| `timeout` | kết nối/response không xong trong 2,5 s | kiểm tra cùng Wi-Fi, firewall, địa chỉ dịch vụ |
+| `bad-response` | HTTP không 2xx, body không phải JSON `/health` hợp lệ, `ok` khác `true`, hoặc server sai phiên bản | kiểm tra/cập nhật `catalog_server.py` |
+| `config` | `assets/store.conf`/`data/store.json` sai định dạng hoặc port ngoài 1..65535 | sửa file cấu hình rồi **Thử lại** |
+
+- Lỗi mạng không làm mất catalog nhúng: app vẫn duyệt/tìm kiếm danh mục offline
+  bình thường. Log chỉ ghi địa chỉ, mã lỗi, phiên bản và số app; không ghi token
+  hay nội dung phản hồi nhạy cảm.
+- Khi không có ABI v9, nút **Tải lại** báo `Cần ABI v9 để kết nối dịch vụ cửa hàng`.
+
+### Điện thoại LinuxViolet gọi dịch vụ trên PC
+
+Ảnh Alpine của LinuxViolet không có Python 3 nên `catalog_server.py` không chạy
+được ngay trên điện thoại (chưa có dịch vụ native thay thế; mặc định
+`127.0.0.1:8099` được giữ để dành cho dịch vụ trên máy sau này). Trong lúc đó:
+
+1. Trên PC cùng mạng Wi-Fi, từ thư mục `examples/VQEAFStore`:
+
+```powershell
+python tools\catalog_server.py --host 0.0.0.0 --port 8099
+```
+
+Server in ra `listening: http://0.0.0.0:8099`, địa chỉ `/health`, `/catalog.txt`
+và gợi ý IP LAN dạng `LAN (phone/PC): http://192.168.x.x:8099 -> assets/store.conf host=... port=8099`.
+2. Mở firewall PC cho TCP 8099 (Windows Defender Firewall: cho phép Python hoặc
+   rule inbound TCP 8099).
+3. Trên điện thoại, đặt IP LAN của PC vào cấu hình app (không sửa code): thêm
+   `data/store.json` hoặc sửa `assets/store.conf` để `host=192.168.x.x`,
+   `port=8099` (hoặc một dòng `192.168.x.x:8099`). Với app đã cài trong ảnh,
+   cách nhanh nhất là tạo `/opt/apps/org.vqeaf.store/data/store.json`:
+   `{"host":"192.168.x.x","port":8099}` rồi mở lại app/bấm **Thử lại**.
+4. App gọi `/health`; nếu PC không bật server hoặc firewall chặn, app báo
+   `timeout`/`refused` kèm đúng địa chỉ để sửa. Khi app được cài mới từ gói đã
+   sửa `assets/store.conf`, cấu hình đó đi theo gói.
 
 ## Ứng dụng mặc định của NovaLinux
 
@@ -197,7 +274,9 @@ mặc định của hệ thống (từ 2026-12-17):
 
 - Package nằm ở
   `D:/os-system/LinuxViolet/rootfs-overlay/usr/share/qeaf/preload/vqeaf-store.qeapp`
-  (sha256 `6f0fd790bc3668e89595b4689227c30ea5a048b745433412332d841bbe0656a3`).
+  (sha256 `caa43904d584f0f8f3efbfcc56e30fd6728d8f0a42ee38f4d0f7b34c545b7638`,
+  1.037.570 B; bản 2026-12-19 thêm cấu hình địa chỉ, `/health`, banner/màn hình
+  dịch vụ và mã lỗi).
 - Mỗi lần boot, `/usr/bin/qeaf-preload` (chạy sau khi mount `/opt`, trước khi
   `nova-shell` khởi động) cài gói vào `/opt/apps/org.vqeaf.store` bằng
   `/usr/bin/qeaf-install` với `QEAF_INSTALLER=preload` (thêm `system=1` trong
@@ -209,8 +288,10 @@ mặc định của hệ thống (từ 2026-12-17):
   ảnh LinuxViolet (`build/make_rootfs.sh` + `build/build_boot.sh`).
 - Trên thiết bị app chạy được ngay (danh mục nhúng sẵn, UI Roboto 4-bit).
   Dịch vụ `tools/catalog_server.py` là Python 3 nên **không có** trong ảnh
-  Alpine; khi thiếu dịch vụ ở `127.0.0.1:8099`, app hiển thị
-  "Không kết nối được dịch vụ cửa hàng (mã …)" và cài/gỡ thật chờ dịch vụ.
+  Alpine; khi thiếu dịch vụ ở `127.0.0.1:8099`, app hiển thị banner/màn hình
+  chẩn đoán nêu địa chỉ, mã lỗi (`refused`/`timeout`/`bad-response`/`config`) và
+  gợi ý sửa; cài/gỡ thật chờ dịch vụ. Trỏ tới PC cùng Wi-Fi theo hướng dẫn
+  `catalog_server.py --host 0.0.0.0` ở trên.
 
 ## Build, chạy, kiểm thử
 
@@ -276,6 +357,16 @@ Kiểm thử:
 python -m unittest discover -s tests -v
 ```
 
+Bộ test gồm `tests/test_project.py` (build arm64 thật), `tests/test_sync.py`,
+`tests/test_catalog_server.py` (endpoint `/health`, catalog, cài/gỡ, giao thức
+installer), `tests/test_store_config.py` (unit parse/validate địa chỉ bằng C
+host compiler + kiểm tra `VQEAF_CFLAGS`), và `tests/test_store_service.py`
+(integration chạy headless với server thật ở port tạm: `/health`, catalog, cài
+đặt, `VQEAF_STORE_ADDR`, lỗi `refused`/`timeout`/`bad-response`/`config`, màn
+hình Dịch vụ cửa hàng). Trên POSIX cần trỏ runtime host qua
+`QEAF_HOST_RUNNER=/duong/dan/qeaf-run-host`; trên Windows test dùng sẵn
+`sdk/simulator/win32/build/qeaf-run-host.exe`.
+
 ## Giao diện
 
 Bố cục theo phong cách **Google Play Store** (nền trắng, thẻ thương hiệu nhiều màu,
@@ -336,8 +427,12 @@ dải ảnh chụp để cuộn ảnh, kéo ngang trên thẻ nổi bật để 
 
 - Cài/gỡ thật chỉ hoạt động khi app nói được với dịch vụ cửa hàng (ABI v9, có
   mạng tới `catalog_server.py`). Không có dịch vụ thì app vẫn duyệt catalog nhúng
-  và báo lỗi kết nối trên snackbar; trạng thái "đã cài" được đọc lại từ dịch vụ
-  mỗi lần mở app, không lưu trong app.
+  và hiển thị banner/màn hình chẩn đoán kèm địa chỉ + mã lỗi + gợi ý; trạng thái
+  "đã cài" được đọc lại từ dịch vụ mỗi lần mở app, không lưu trong app.
+- **Không có dịch vụ Python trên điện thoại**: ảnh Alpine không có Python 3;
+  `catalog_server.py` phải chạy trên PC (`--host 0.0.0.0`) và app trỏ tới IP LAN
+  của PC, hoặc chờ dịch vụ native trong OS tương lai (khi đó giữ mặc định
+  `127.0.0.1:8099`).
 - **Không có TLS trong ABI v9** → app không gọi được Airtable trực tiếp;
   chỉ tải được catalog và yêu cầu cài qua HTTP thuần từ dịch vụ cửa hàng.
 - Tải `.qeapp` do dịch vụ cửa hàng thực hiện trên host (dùng `urllib`, có

@@ -156,6 +156,27 @@ class CatalogServerTests(unittest.TestCase):
         self.assertEqual(job, "VQSTORE-JOB 1\nstate=downloading\npercent=42\n"
                               "message=Đang tải ứng dụng…\nEND\n")
 
+    def test_render_health(self):
+        payload = json.loads(self.server.render_health(SAMPLES))
+        self.assertEqual(payload, {"ok": True, "version": "2.0", "apps": 2})
+
+    def test_health_endpoint(self):
+        harness = BridgeHarness(self, SAMPLES).start(self.server)
+        self.addCleanup(harness.close)
+        status, body = harness.get("/health")
+        self.assertEqual(status, 200)
+        payload = json.loads(body)
+        self.assertIs(payload.get("ok"), True)
+        self.assertEqual(payload.get("version"), "2.0")
+        self.assertEqual(payload.get("apps"), len(SAMPLES))
+
+    def test_lan_addresses_are_non_loopback_ipv4(self):
+        addrs = self.server.lan_addresses()
+        self.assertIsInstance(addrs, list)
+        for ip in addrs:
+            self.assertNotEqual(ip, "0.0.0.0")
+            self.assertFalse(ip.startswith("127."))
+
     def test_sanitize(self):
         self.assertEqual(self.server.sanitize(" a|b\n c "), "a/b c")
         self.assertEqual(self.server.sanitize(None), "")

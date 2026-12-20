@@ -98,6 +98,51 @@ int main(void)
     CHECK(grid.h == 324);
     CHECK(grid.y == portrait.safe_y + 20);
 
+    qeaf_resp_rect_t safe_rect = qeaf_resp_safe_rect(&portrait);
+    qeaf_resp_rect_t content = qeaf_resp_content_rect(&portrait, 300);
+    qeaf_resp_rect_t content_full = qeaf_resp_content_rect(&portrait, 840);
+    qeaf_resp_rect_t cell2 = qeaf_resp_grid_cell(&portrait, 2, 5, 160, 12, 100, 20);
+    qeaf_resp_rect_t dialog = qeaf_resp_dialog_rect(&portrait, 300);
+    printf("layout safe=%d,%d %dx%d gutter=%d,%d,%d content=%d,%d %dx%d full=%d,%d %dx%d cell2=%d,%d %dx%d dialog=%d,%d %dx%d modal=%d\n",
+           (int)safe_rect.x, (int)safe_rect.y, (int)safe_rect.w, (int)safe_rect.h,
+           (int)qeaf_resp_gutter_dp(QEAF_RESP_COMPACT),
+           (int)qeaf_resp_gutter_dp(QEAF_RESP_MEDIUM),
+           (int)qeaf_resp_gutter_dp(QEAF_RESP_EXPANDED),
+           (int)content.x, (int)content.y, (int)content.w, (int)content.h,
+           (int)content_full.x, (int)content_full.y, (int)content_full.w, (int)content_full.h,
+           (int)cell2.x, (int)cell2.y, (int)cell2.w, (int)cell2.h,
+           (int)dialog.x, (int)dialog.y, (int)dialog.w, (int)dialog.h,
+           (int)qeaf_resp_modal_width_dp(&portrait));
+    CHECK(safe_rect.x == 0 && safe_rect.y == 25 && safe_rect.w == 429 && safe_rect.h == 548);
+    CHECK(qeaf_resp_gutter_dp(QEAF_RESP_COMPACT) == 16);
+    CHECK(qeaf_resp_gutter_dp(QEAF_RESP_MEDIUM) == 24);
+    CHECK(qeaf_resp_gutter_dp(QEAF_RESP_EXPANDED) == 32);
+    CHECK(content.x == 64 && content.w == 300 && content.h == 548);
+    CHECK(content_full.x == 0 && content_full.w == 429);
+    CHECK(cell2.x == 0 && cell2.y == 157 && cell2.w == 208 && cell2.h == 100);
+    CHECK(dialog.x == 16 && dialog.y == 149 && dialog.w == 397 && dialog.h == 300);
+    CHECK(qeaf_resp_nav_mode(&portrait) == QEAF_RESP_NAV_BOTTOM);
+    CHECK(qeaf_resp_nav_mode(&landscape) == QEAF_RESP_NAV_RAIL);
+    printf("nav portrait=%s landscape=%s bar=%d rail=%d\n",
+           qeaf_resp_nav_mode_name(qeaf_resp_nav_mode(&portrait)),
+           qeaf_resp_nav_mode_name(qeaf_resp_nav_mode(&landscape)),
+           (int)qeaf_resp_nav_bar_height_dp(), (int)qeaf_resp_nav_rail_width_dp());
+    CHECK(qeaf_resp_nav_bar_height_dp() == 56);
+    CHECK(qeaf_resp_nav_rail_width_dp() == 80);
+    printf("ime dp=%d visible=%d\n", (int)qeaf_resp_ime_inset_dp(&portrait),
+           qeaf_resp_ime_visible(&portrait));
+    CHECK(qeaf_resp_ime_inset_dp(&portrait) == 357);
+    CHECK(qeaf_resp_ime_visible(&portrait) == 1);
+    {
+        qeaf_resp_metrics_t none;
+        for(size_t i = 0; i < sizeof(none); i++) ((unsigned char *)&none)[i] = 0;
+        CHECK(qeaf_resp_ime_visible(&none) == 0);
+        CHECK(qeaf_resp_safe_rect(NULL).w == 0);
+        CHECK(qeaf_resp_content_rect(NULL, 0).w == 0);
+        CHECK(qeaf_resp_dialog_rect(NULL, 100).h == 0);
+        CHECK(qeaf_resp_grid_cell(NULL, 0, 1, 10, 10, 10, 0).w == 0);
+    }
+
     qeaf_resp_state_t state;
     state.page = 2;
     state.scroll = 340;

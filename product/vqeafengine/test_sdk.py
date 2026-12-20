@@ -778,7 +778,7 @@ class ManifestValidationTests(unittest.TestCase):
     def test_entry_must_match_the_declared_architecture(self) -> None:
         self.assertIn("SUPPORTED_ABI_VERSIONS",
                       (SDK / "compiler" / "qen.py").read_text(encoding="utf-8"))
-        self.assertIn("abi_version must be 2, 3, 4, 5, 6, 7, 8 or 9",
+        self.assertIn("abi_version must be 2, 3, 4, 5, 6, 7, 8, 9 or 10",
                       CLI.read_text(encoding="utf-8"))
 
     def test_package_ceilings_are_env_driven(self) -> None:

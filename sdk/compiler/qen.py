@@ -8,7 +8,7 @@ Header layout (64 bytes, little-endian)::
 
     0   char[9]  magic "QEAF-QEN1"
     9   u8       module_version (1)
-    10  u8       abi_version (2/3/4/5/6/7/8/9)
+    10  u8       abi_version (2/3/4/5/6/7/8/9/10)
     11  u8       arch (1 = arm64, 2 = x86_64)
     12  u8       flags (0)
     13  u16      header_size (64)
@@ -53,7 +53,8 @@ ARCH_ALIASES = {"arm64": "arm64", "aarch64": "arm64", "x86_64": "x86_64"}
 # draw_text_weighted (typography weight); v5 adds layout_split_weighted
 # (proportional layout weight); v6 adds measured/scalable Material typography
 # and rounded/elevated surfaces; v7 adds storage and now_ms; v8 adds shared
-# clipboard/IME/font scale; v9 adds host-brokered TCP/UDP sockets.
+# clipboard/IME/font scale; v9 adds host-brokered TCP/UDP sockets; v10 adds
+# the OS-owned system overlay notification.
 IMPORT_API_V2 = "qeaf_app_api_v2"
 IMPORT_API_V3 = "qeaf_app_api_v3"
 IMPORT_API_V4 = "qeaf_app_api_v4"
@@ -62,9 +63,10 @@ IMPORT_API_V6 = "qeaf_app_api_v6"
 IMPORT_API_V7 = "qeaf_app_api_v7"
 IMPORT_API_V8 = "qeaf_app_api_v8"
 IMPORT_API_V9 = "qeaf_app_api_v9"
+IMPORT_API_V10 = "qeaf_app_api_v10"
 IMPORT_BY_ABI = {2: IMPORT_API_V2, 3: IMPORT_API_V3, 4: IMPORT_API_V4,
                  5: IMPORT_API_V5, 6: IMPORT_API_V6, 7: IMPORT_API_V7,
-                 8: IMPORT_API_V8, 9: IMPORT_API_V9}
+                 8: IMPORT_API_V8, 9: IMPORT_API_V9, 10: IMPORT_API_V10}
 SUPPORTED_ABI_VERSIONS = tuple(sorted(IMPORT_BY_ABI))
 
 _HEADER = struct.Struct("<9sBBBBHHIIIIIIIIIH9s")
@@ -257,7 +259,7 @@ def validate_module(data, expected_arch=None):
     if module_version != MODULE_VERSION:
         errors.append("module_version must be %d" % MODULE_VERSION)
     if abi_version not in SUPPORTED_ABI_VERSIONS:
-        errors.append("abi_version must be 2, 3, 4, 5, 6, 7, 8 or 9")
+        errors.append("abi_version must be 2, 3, 4, 5, 6, 7, 8, 9 or 10")
     if abi_version in SUPPORTED_ABI_VERSIONS and code_size and min_api != abi_version:
         errors.append("min_api must equal abi_version")
     if abi_version in SUPPORTED_ABI_VERSIONS and imports_size:

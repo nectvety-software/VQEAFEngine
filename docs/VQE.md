@@ -102,7 +102,8 @@ Khác biệt với upstream (VQE format 1, phần mở rộng tương thích ng�
 | `vqeafengine-dynamic-components-0.1.0.vqe` | `org.vqeafengine.dynamic-components` | `header` | qeaf | — | 0.1.0 |
 | `vqeafengine-popup-notify-0.1.0.vqe` | `org.vqeafengine.popup-notify` | `header` | qeaf | — | 0.1.0 |
 | `vqeafengine-radio-0.1.0.vqe` | `org.vqeafengine.radio` | `header` | qeaf | — | 0.1.0 |
-| `vqeafengine-design-materials-0.1.0.vqe` | `org.vqeafengine.design-materials` | `header` | qeaf | — | 0.1.0 |
+| `vqeafengine-design-materials-0.1.0.vqe` | `org.vqeafengine.design-materials` | `header` | qeaf, responsive | — | 0.1.0 |
+| `vqeafengine-responsive-0.1.0.vqe` | `org.vqeafengine.responsive` | `header` | — | — | 0.1.0 |
 | `vqeafengine-floating-view-0.1.0.vqe` | `org.vqeafengine.floating-view` | `header` | qeaf | — | 0.1.0 |
 | `vqeafengine-plyr-0.1.0.vqe` | `org.vqeafengine.plyr` | `header` | qeaf | — | 0.1.0 |
 | `vqeafengine-flubber-0.1.0.vqe` | `org.vqeafengine.flubber` | `header` | qeaf | — | 0.1.0 |
@@ -125,7 +126,7 @@ Khác biệt với upstream (VQE format 1, phần mở rộng tương thích ng�
 
 Thứ tự phụ thuộc: `amber → qeaf → engine`, `vqeabi → qeaf → engine`,
 `vqg → engine`; `material → qeaf`, `button-effects → qeaf`,
-`box-shadow → qeaf`, `http → qeaf`, `dynamic-components → qeaf`, `popup-notify → qeaf`, `radio → qeaf`, `design-materials → qeaf`, `floating-view → qeaf`, `plyr → qeaf`, `flubber → qeaf`,
+`box-shadow → qeaf`, `http → qeaf`, `dynamic-components → qeaf`, `popup-notify → qeaf`, `radio → qeaf`, `design-materials → qeaf, responsive`, `floating-view → qeaf`, `plyr → qeaf`, `flubber → qeaf`,
 `game2d → material → qeaf`,
 `game3d → game2d`, `gamepad-ui → qeaf`, `media → material → qeaf`,
 `net → qeaf`, `os-services → qeaf`, `volume → qeaf`, `fonts → qeaf`.

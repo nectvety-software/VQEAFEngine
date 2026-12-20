@@ -1,5 +1,8 @@
 # ABI v9 — Kết nối internet (socket TCP/UDP do host mở)
 
+> ABI v10 (system overlay) là superset của bảng này; xem
+> [OVERLAY.md](OVERLAY.md).
+
 ABI v9 là phần bổ sung tương thích ngược của bảng ABI v8. Prefix v2–v8 giữ
 nguyên từng byte; module ABI cũ không bị ảnh hưởng. Bảng v9 dài **272 byte**
 trên arm64 (2×u32 header + 33 con trỏ), được kiểm tra bằng hằng số kích thước

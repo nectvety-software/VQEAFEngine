@@ -667,4 +667,100 @@ static inline qeaf_dp_rect_t qeaf_dp_draw(const qeaf_app_api_v6 *api,
     return rect;
 }
 
+/* ---- ABI v10 system overlay bridge --------------------------------------
+ * When the runtime exposes the v10 overlay table, the pill can live in the
+ * OS-owned overlay layer (above the app, below the keyboard) instead of
+ * being drawn by the app. Call qeaf_dp_overlay_sync() from on_tick and keep
+ * qeaf_dp_draw() as the fallback when qeaf_dp_overlay_available() is 0. */
+
+static inline int qeaf_dp_overlay_available(const qeaf_app_api_v6 *api)
+{
+    const qeaf_app_api_v10 *v10 = qeaf_api_v10(api);
+    return v10 != NULL && v10->overlay_show != NULL;
+}
+
+static inline uint8_t qeaf_dp_overlay_state(const qeaf_dp_job_t *job)
+{
+    if (job == NULL) return QEAF_OVERLAY_RUNNING;
+    if (job->state == QEAF_DP_DONE) return QEAF_OVERLAY_DONE;
+    if (job->state == QEAF_DP_FAILED) return QEAF_OVERLAY_FAILED;
+    if (job->state == QEAF_DP_CANCELLED) return QEAF_OVERLAY_CANCELLED;
+    return QEAF_OVERLAY_RUNNING;
+}
+
+static inline void qeaf_dp_overlay_info(const qeaf_dp_pill_t *pill,
+                                        qeaf_overlay_info_t *info)
+{
+    for (size_t i = 0; i < sizeof(*info); i++) ((uint8_t *)info)[i] = 0;
+    info->size = (uint32_t)sizeof(*info);
+    const qeaf_dp_job_t *job = pill ? qeaf_dp_active_job((qeaf_dp_pill_t *)pill)
+                                   : NULL;
+    qeaf_dp_copy(info->title, QEAF_OVERLAY_TITLE_MAX,
+                 job != NULL && job->name[0] ? job->name : "Download");
+    char bytes[24];
+    char *p = info->detail;
+    p = qeaf_dp_put_str(p, qeaf_dp_format_bytes(bytes, sizeof(bytes),
+        job != NULL ? job->done : 0));
+    p = qeaf_dp_put_str(p, " / ");
+    p = qeaf_dp_put_str(p, qeaf_dp_format_bytes(bytes, sizeof(bytes),
+        job != NULL ? job->total : 0));
+    *p = '\0';
+    info->state = qeaf_dp_overlay_state(job);
+    if (info->state == QEAF_OVERLAY_RUNNING) {
+        info->progress = (job != NULL && job->total > 0)
+            ? (uint32_t)(job->done * 1000u / job->total)
+            : QEAF_OVERLAY_PROGRESS_INDETERMINATE;
+        info->flags = QEAF_OVERLAY_CANCELLABLE;
+    } else {
+        info->progress = 1000u;
+    }
+}
+
+static inline int qeaf_dp_overlay_show(const qeaf_app_api_v6 *api,
+                                       const qeaf_dp_pill_t *pill,
+                                       uint32_t *id)
+{
+    const qeaf_app_api_v10 *v10 = qeaf_api_v10(api);
+    if (v10 == NULL || v10->overlay_show == NULL) return QEAF_OVERLAY_ERR_GENERIC;
+    qeaf_overlay_info_t info;
+    qeaf_dp_overlay_info(pill, &info);
+    return v10->overlay_show(&info, id);
+}
+
+static inline int qeaf_dp_overlay_sync(const qeaf_app_api_v6 *api, uint32_t id,
+                                       const qeaf_dp_pill_t *pill)
+{
+    const qeaf_app_api_v10 *v10 = qeaf_api_v10(api);
+    if (v10 == NULL || v10->overlay_update == NULL) return QEAF_OVERLAY_ERR_GENERIC;
+    qeaf_overlay_info_t info;
+    qeaf_dp_overlay_info(pill, &info);
+    return v10->overlay_update(id, &info);
+}
+
+static inline int qeaf_dp_overlay_hide(const qeaf_app_api_v6 *api, uint32_t id)
+{
+    const qeaf_app_api_v10 *v10 = qeaf_api_v10(api);
+    if (v10 == NULL || v10->overlay_hide == NULL) return QEAF_OVERLAY_ERR_GENERIC;
+    return v10->overlay_hide(id);
+}
+
+/* Reads user actions and applies them to the pill queue (cancel the active
+ * job, dismiss the finished one). Returns the raw QEAF_OVERLAY_ACTION_* bits. */
+static inline uint32_t qeaf_dp_overlay_poll(const qeaf_app_api_v6 *api,
+                                            uint32_t id, qeaf_dp_pill_t *pill)
+{
+    const qeaf_app_api_v10 *v10 = qeaf_api_v10(api);
+    uint32_t bits = 0;
+    if (v10 == NULL || v10->overlay_poll == NULL) return 0;
+    if (v10->overlay_poll(id, &bits) != 0) return 0;
+    if (pill != NULL) {
+        qeaf_dp_job_t *job = qeaf_dp_active_job(pill);
+        if (job != NULL && (bits & QEAF_OVERLAY_ACTION_CANCEL))
+            (void)qeaf_dp_cancel_job(pill, job->id);
+        if (job != NULL && (bits & QEAF_OVERLAY_ACTION_DISMISS))
+            (void)qeaf_dp_remove_job(pill, job->id);
+    }
+    return bits;
+}
+
 #endif /* VQEAF_QEAF_DOWNLOAD_PILL_H */
