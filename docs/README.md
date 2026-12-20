@@ -58,6 +58,12 @@ giao diện/installer là tương tự.
 - [Radio styles](RADIO.md) — `qeaf_radio.h` (C, header-only) + `radio.rs`
   (Rust), đóng gói `.vqe` `org.vqeafengine.radio`: 33 mẫu radio CSS từ
   getcssscan, renderer vtable và blend RGB565.
+- [Design Materials](DESIGN_MATERIALS.md) — `qeaf_design_materials.h` (C11
+  header-only) + `design_materials.rs` (Rust `no_std`), đóng gói `.vqe`
+  `org.vqeafengine.design-materials`: token màu/typography/spacing, button/FAB,
+  search bar, navbar, chat row, radio/toggle/segmented, progress, snackbar,
+  dialog, chip, pagination và soft card từ bộ ảnh tham khảo `design-materials`;
+  chữ vẽ qua hook font outline (không nhúng pixel font).
 - [Volume HUD](VOLUME.md) — `qeaf_volume.h` (C11, header-only) + `volume.rs`
   (Rust `no_std`), đóng gói `.vqe` `org.vqeafengine.volume`: port hệ âm lượng
   LinuxViolet (`nv_volume_*` + `volume-set`) — 3 luồng media/call/alarm, phím

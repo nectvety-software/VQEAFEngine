@@ -24,6 +24,7 @@
 #include "vqeabi/vqeabi_app.h"
 #include "qeaf_api.h"
 #include "qeaf_material.h"
+#include "qeaf_design_materials.h"
 #include "qeaf_game.h"
 #include "qeaf_game3d.h"
 #include "qeaf_render.h"
@@ -314,6 +315,22 @@ static int check_framework(void)
     qeaf_time_begin(&clock);
     if(qeaf_time_dt(&clock, 1000, 100) != 0) return 0;
     if(qeaf_time_dt(&clock, 1016, 100) != 16) return 0;
+
+    /* design materials: token scale, button/FAB/nav metrics and hit tests */
+    qeaf_dm_theme_t dm = qeaf_dm_theme_light();
+    qeaf_dm_type_t dm_type = qeaf_dm_type_scaled(150);
+    if(dm.dark) return 0;
+    if(dm_type.headline <= qeaf_dm_type_default().headline) return 0;
+    if(qeaf_dm_button_metrics(QEAF_DM_BTN_MEDIUM).height != 88) return 0;
+    if(qeaf_dm_fab_width(QEAF_DM_FAB_STANDARD, 0) != 112) return 0;
+    if(qeaf_dm_navbar_height(1) != 144) return 0;
+    {
+        qeaf_rect_t seg = { 0, 0, 300, 72 };
+        if(qeaf_dm_segmented_hit(seg, 3, 250, 36) != 2) return 0;
+        if(qeaf_dm_segmented_hit(seg, 3, -1, 36) != -1) return 0;
+    }
+    if(!qeaf_dm_hit_target((qeaf_rect_t){ 100, 100, 104, 56 }, 100, 100, 88))
+        return 0;
     return 1;
 }
 

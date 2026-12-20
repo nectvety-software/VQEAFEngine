@@ -601,6 +601,38 @@ def framework_specs(version):
             ],
         ),
         spec(
+            "design-materials",
+            "QEAF Design Materials",
+            "Design tokens and UI component primitives derived from the "
+            "design-materials reference sheets: typography scale, light/dark/"
+            "neutral themes, buttons and FAB, search bar, bottom navigation, "
+            "chat rows, radios, toggles, segmented controls, progress styles, "
+            "snackbars, confirmation dialogs, chips, pagination and soft "
+            "neumorphic surfaces, with a Rust no_std reference port.",
+            ["qeaf_design_materials.h"],
+            [
+                ("tokens", "qeaf_dm_theme_light", "include/qeaf_design_materials.h",
+                 "Light/dark/neutral themes, palette and type scale"),
+                ("buttons", "qeaf_dm_draw_button", "include/qeaf_design_materials.h",
+                 "Button styles, sizes, states and FAB"),
+                ("navigation", "qeaf_dm_draw_navbar", "include/qeaf_design_materials.h",
+                 "Search bar, bottom navigation and segmented control"),
+                ("rows", "qeaf_dm_draw_chat_row", "include/qeaf_design_materials.h",
+                 "Chat rows, badges and chips"),
+                ("progress", "qeaf_dm_draw_linear_progress",
+                 "include/qeaf_design_materials.h",
+                 "Linear, slider, segmented, ring, dots and inline progress"),
+                ("feedback", "qeaf_dm_draw_snackbar", "include/qeaf_design_materials.h",
+                 "Snackbars, destructive confirmation dialog and pagination"),
+            ],
+            deps=("org.vqeafengine.qeaf",),
+            docs=("docs/DESIGN_MATERIALS.md",),
+            extra_copy=[
+                ("src/design_materials.rs",
+                 ROOT / "libs" / "design-materials" / "rust" / "design_materials.rs"),
+            ],
+        ),
+        spec(
             "floating-view",
             "QEAF floating views",
             "Floating layer model ported from FloatingViewAIX: permission-gated "
@@ -1723,6 +1755,7 @@ def verify_consumers(zig):
                         '#include "vqeabi/vqeabi.h"',
                         '#include "qeaf_api.h"',
                         '#include "qeaf_material.h"',
+                        '#include "qeaf_design_materials.h"',
                         '#include "qeaf_game.h"',
                         '#include "qeaf_game3d.h"',
                         '#include "qeaf_gamepad_ui.h"',

@@ -35,6 +35,7 @@ trong `sdk/rust`; **không** có engine Rust cũ hay `qeaf-engine.exe`.
 | Hợp đồng gói/ABI cho app mới | `prompts/qeaf-app-project-prompt.md` |
 | **Tích hợp SDK/API mới với LinuxViolet (hai chiều)** | `prompts/sdk-os-integration-prompt.md` |
 | **Tạo / cập nhật thư viện Rust + đóng gói `.vqe`** | `docs/RUST_LIBRARIES.md`, `prompts/rust-library-vqe-prompt.md` |
+| **Bộ token & thành phần UI từ ảnh design-materials** | `docs/DESIGN_MATERIALS.md`, `framework/application_api/qeaf_design_materials.h`, `libs/design-materials/rust/design_materials.rs` |
 | Thành phần, khối dựng sẵn, token | `docs/COMPONENTS.md` (sinh tự động) |
 | Công thức triển khai | `skills/qeafengine-agent/SKILLS.md` |
 

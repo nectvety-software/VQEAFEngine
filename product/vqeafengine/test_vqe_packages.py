@@ -5,14 +5,14 @@ modelled on VQGraphies (`D:\\os-system\\LibraryS\\VQGraphies\\docs\\VQE.md`):
 
   * the five VQGraphies layers (engine, vqg, qeaf, amber, vqeabi) rebuilt from
     `libs/vqgraphies` with zig, keeping the upstream ids, file names and layout;
-  * thirty header-only QEAF framework packages (`org.vqeafengine.*`, kind
+  * thirty-one header-only QEAF framework packages (`org.vqeafengine.*`, kind
     `header`) copied from `framework/application_api` and `framework/render`,
     plus the JSON library from `libs/qeafjson`;
-  * the suite bundle `org.vqeafengine` carrying all thirty-five as
+  * the suite bundle `org.vqeafengine` carrying all thirty-six as
     `payload/*.vqe`.
 
 What is covered:
-  * `pack` writes 48 verified packages plus `SHA256SUMS.txt`: the 36 QEAF
+  * `pack` writes 49 verified packages plus `SHA256SUMS.txt`: the 37 QEAF
     packages plus the eleven NovaLinux OS UI/audio/scrolling/home-indicator/
     flashlight component packages synced from LinuxViolet `tools/ui-kit`
     (home-indicator, clipboard, gesture, volume, media-volume, alert, ui,
@@ -59,6 +59,7 @@ HEADER_IDS = [
     "org.vqeafengine.box-shadow",
     "org.vqeafengine.popup-notify",
     "org.vqeafengine.radio",
+    "org.vqeafengine.design-materials",
     "org.vqeafengine.floating-view",
     "org.vqeafengine.plyr",
     "org.vqeafengine.flubber",
@@ -161,13 +162,13 @@ class VqePackTests(unittest.TestCase):
 
     def test_pack_succeeds_and_reports_every_package(self):
         self.assertEqual(self.pack_rc, 0, self.pack_output)
-        self.assertIn("vqe: packed 48 packages into", self.pack_output)
+        self.assertIn("vqe: packed 49 packages into", self.pack_output)
         for pid in LAYER_IDS + HEADER_IDS + OS_IDS + [OS_BUNDLE_ID, BUNDLE_ID]:
             self.assertIn(pid, self.pack_output)
 
-    def test_pack_writes_forty_eight_packages_and_sha256sums(self):
+    def test_pack_writes_forty_nine_packages_and_sha256sums(self):
         files = self._packages()
-        self.assertEqual(len(files), 48)
+        self.assertEqual(len(files), 49)
         expected = {
             "vqgraphies-engine-0.2.0.vqe", "vqgraphies-vqg-0.2.0.vqe",
             "vqgraphies-qeaf-0.2.0.vqe", "vqgraphies-amber-0.2.0.vqe",
@@ -177,6 +178,7 @@ class VqePackTests(unittest.TestCase):
             "vqeafengine-box-shadow-0.1.0.vqe",
             "vqeafengine-popup-notify-0.1.0.vqe",
             "vqeafengine-radio-0.1.0.vqe",
+            "vqeafengine-design-materials-0.1.0.vqe",
             "vqeafengine-floating-view-0.1.0.vqe",
             "vqeafengine-plyr-0.1.0.vqe",
             "vqeafengine-flubber-0.1.0.vqe",
@@ -383,6 +385,30 @@ class VqePackTests(unittest.TestCase):
             (REPO / "framework" / "application_api" / "qeaf_haptic.h").read_bytes())
         self.assertIn("docs/HAPTIC_AUDIO.md", entries)
 
+    def test_design_materials_package_ships_header_rust_source_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-design-materials-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.design-materials")
+        self.assertEqual(manifest["kind"], "header")
+        self.assertEqual(manifest["docs"], ["docs/DESIGN_MATERIALS.md"])
+        self.assertEqual(manifest["headers"], ["include/qeaf_design_materials.h"])
+        self.assertEqual(
+            entries["src/design_materials.rs"],
+            (REPO / "libs" / "design-materials" / "rust" /
+             "design_materials.rs").read_bytes())
+        self.assertEqual(
+            entries["include/qeaf_design_materials.h"],
+            (REPO / "framework" / "application_api" /
+             "qeaf_design_materials.h").read_bytes())
+        self.assertEqual(
+            entries["docs/DESIGN_MATERIALS.md"],
+            (REPO / "docs" / "DESIGN_MATERIALS.md").read_bytes())
+        symbols = {c["symbol"] for c in manifest["components"]}
+        for symbol in ("qeaf_dm_theme_light", "qeaf_dm_draw_button",
+                       "qeaf_dm_draw_navbar", "qeaf_dm_draw_chat_row",
+                       "qeaf_dm_draw_linear_progress", "qeaf_dm_draw_snackbar"):
+            self.assertIn(symbol, symbols)
+
     def test_download_pill_package_ships_header_and_doc(self):
         entries, manifest = vqe.verify_file(
             self.dist / "vqeafengine-download-pill-0.1.0.vqe")
@@ -495,7 +521,7 @@ class VqePackTests(unittest.TestCase):
         members = {m["id"]: m for m in manifest["members"]}
         self.assertEqual(sorted(members),
                          sorted(LAYER_IDS + HEADER_IDS + OS_IDS))
-        self.assertEqual(len(members), 46)
+        self.assertEqual(len(members), 47)
         for pid, mem in members.items():
             self.assertTrue(mem["path"].startswith("payload/"), mem["path"])
             self.assertIn(mem["path"], entries)
@@ -640,12 +666,12 @@ class VqePackTests(unittest.TestCase):
         with contextlib.redirect_stdout(captured):
             rc = vqe.main(["resolve", str(self.dist / BUNDLE_FILE), str(out)])
         self.assertEqual(rc, 0, captured.getvalue())
-        self.assertIn("resolved 46 package(s)", captured.getvalue())
+        self.assertIn("resolved 47 package(s)", captured.getvalue())
 
         lock = json.loads((out / "vqe-resolve.json").read_text(encoding="utf-8"))
         self.assertEqual(lock["root"]["id"], BUNDLE_ID)
         self.assertEqual(lock["root"]["kind"], "bundle")
-        self.assertEqual(len(lock["packages"]), 46)
+        self.assertEqual(len(lock["packages"]), 47)
         self.assertEqual(lock["libs"], OS_LIBS + LIB_ORDER)
         self.assertEqual(lock["system_libs"], ["-lm"])
 
@@ -654,6 +680,7 @@ class VqePackTests(unittest.TestCase):
                     "include/vqeabi/vqeabi.h", "include/qeaf_api.h",
                     "include/qeaf_material.h", "include/qeaf_button_effects.h",
                     "include/qeaf_box_shadow.h", "include/qeaf_popup_notify.h", "include/qeaf_radio.h",
+                    "include/qeaf_design_materials.h",
                     "include/qeaf_floating_view.h", "include/qeaf_plyr.h",
                     "include/qeaf_flubber.h",
                     "include/qeaf_http.h",

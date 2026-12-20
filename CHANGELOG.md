@@ -3,6 +3,46 @@
 Phiên bản SDK hiện tại: **VQEAF SDK 0.1.0** (`qeaf version`). Nhật ký ghi theo
 phiên bản ABI native và các đợt cập nhật SDK/engine.
 
+## Design Materials `.vqe` — bộ token & thành phần UI từ ảnh tham khảo (2026-12-20)
+
+- **Thư viện mới:** `org.vqeafengine.design-materials` (`kind: header`,
+  `0.1.0`, file `vqeafengine-design-materials-0.1.0.vqe`), dựng từ bộ ảnh
+  tham khảo `C:\Users\doxuanhop\Downloads\design-materials` (typography,
+  button types/states/sizes, FAB, search bar, navbar, chat list, radio, toggle,
+  segmented control, progress, snackbar/toast, delete modal, chip/badge,
+  soft/neumorphism, pagination). Gồm `framework/application_api/
+  qeaf_design_materials.h` (C11 header-only), `libs/design-materials/rust/
+  design_materials.rs` (Rust `no_std`), `docs/DESIGN_MATERIALS.md`; phụ thuộc
+  `org.vqeafengine.qeaf`.
+- **API:** theme light/dark/neutral + palette; thang typography
+  display/headline/title/body/label/caption/micro có `qeaf_dm_type_scaled`
+  theo `qeaf_font_scale_percent` (85–150); spacing 4–64, radius, touch 44 dp;
+  button 7 style × 4 state × 3 kích thước (64/88/104), icon button; FAB
+  standard/mini/extended; checkbox; radio classic/background/contained; toggle
+  material/soft; segmented; search bar + hit vùng; navbar standard/center-FAB;
+  chat row + badge; chip; linear/slider/segmented/ring/dots/stepper/inline
+  progress; snackbar 6 kind × 3 variant; dialog xác nhận xoá + hit; soft card;
+  pagination; icon vector 22 glyph. Rust tương ứng `Gfx`/`TextHook`/`Theme`/
+  `TypeScale` và cùng bộ hàm vẽ.
+- **Font rule:** không nhúng/vẽ pixel font; chữ đi qua `qeaf_dm_text_t` /
+  `TextHook` (outline font như `org.vqeafengine.fonts`/VQGraphies), fallback
+  runtime chỉ khi không có hook; nhắc đọc `qeaf_font_scale_percent()` một lần.
+- **Căn giữa text (sửa lỗi lệch dọc):** `qeaf_dm_text_top_center()` /
+  `Gfx::text_top_center()` căn theo **cap-height box** với đúng metric
+  `org.vqeafengine.fonts` (baseline `round(1.19*size)`, cap
+  `round(0.70*size)`); mọi nút, FAB, segmented, search, navbar, radio, chip,
+  badge, progress, snackbar, dialog, pagination dùng helper này nên chữ nằm
+  chính giữa thay vì tụt xuống dưới. Hợp đồng hook trong docs/header ghi rõ
+  metric thay cho quy ước cũ `size * 5/4`.
+- **Đăng ký & kiểm chứng:** thêm spec `design-materials` trong
+  `sdk/tools/vqe.py`; bundle `vqeafengine-libraries-0.1.0.vqe` tự chứa thêm
+  payload (47 member, 49 gói tổng); cập nhật `docs/VQE.md`, `docs/README.md`,
+  `ai/README.md`, `product/vqeafengine/test_vqe_packages.py` (fix `HEADER_IDS`,
+  expected 49 gói/47 member, test riêng cho package) và `vqe_smoke.c`
+  (include + kiểm token/metrics/hit-test). `vqe.py pack` OK 49 gói (gói mới 5
+  entry); `list`/`verify`/`resolve` OK; C header compile `-Wall -Wextra -Werror`
+  OK; Rust module compile với API stub OK.
+
 ## Font & cỡ chữ theo cài đặt OS LinuxViolet — cập nhật tài liệu, prompt & skill (2026-12-20)
 
 - **Khế ước OS:** Cài đặt → Hiển thị → Tùy chỉnh hiển thị (và Trợ năng →
