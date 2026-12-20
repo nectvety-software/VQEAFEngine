@@ -12,11 +12,11 @@ tại:
   `.qeaf-install`);
 - `tools/qeaf/src/qeaf-verify.c` + `qeaf_crypto.c` — xác minh ZIP an toàn,
   HMAC-SHA256, Ed25519 `PUBLISHER.SIG`, manifest/ABI/arch/icon và module `.qen`;
-- `tools/qeaf/src/qeaf-run.c` — chạy app, giải nén `.vqea` trực tiếp, tick v7, chọn bảng v6–v9;
+- `tools/qeaf/src/qeaf-run.c` — chạy app, giải nén `.vqea` trực tiếp, tick v7, chọn bảng v6–v10;
 - `tools/qeaf/src/qen_loader.c` và `qen_loader.h` — kiểm header/module (không
   còn trần 8 MiB);
-- `tools/qeaf/src/qeaf_host.c` — bảng API v6–v9, quyền, storage, vẽ chữ,
-  clipboard, overlay bàn phím và socket TCP/UDP (v9);
+- `tools/qeaf/src/qeaf_host.c` — bảng API v6–v10, quyền, storage, vẽ chữ,
+  clipboard, overlay bàn phím và socket TCP/UDP (v9), system overlay (v10);
 - `tools/launcher/launcher.c` — đọc `/opt/apps/<id>/app.conf`;
 - `docs/qeaf.md` — mô tả runtime của OS.
 

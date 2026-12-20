@@ -3,6 +3,19 @@
 Phiên bản SDK hiện tại: **VQEAF SDK 0.1.0** (`qeaf version`). Nhật ký ghi theo
 phiên bản ABI native và các đợt cập nhật SDK/engine.
 
+## Máy ảo VQEAF: cập nhật ảnh ROM VQE shell từ LinuxViolet (2026-12-19)
+
+- Render lại `tools/shell/preview.sh` từ cây LinuxViolet hiện tại (shell mới có
+  thêm `screens_phone.c` và `keypad_ui.c`); bộ 7 ảnh 720×1560 trong
+  `product/vqeafengine/app_overlay/os_assets/screens/` được thay bằng bản mới
+  (`apps`, `control`, `home`, `lock`, `recents`, `settings` từ PPM render
+  19/12; `power` giữ render cũ vì `preview.sh` không xuất màn hình power).
+- `prepare_app.py` stage đủ 7 PNG qua kiểm tra kích thước 720×1560.
+- Bộ ảnh cũ được backup tại `tmp/rom_screens_backup_launcher_20261219`.
+- Lưu ý: Máy ảo VQEAF hiển thị ảnh render của VQE shell, không boot
+  `boot-novalinux.img`; ảnh boot mới nhất (`out/boot-novalinux.img`, 19/12) là
+  để flash thiết bị.
+
 ## ESP-SDR — bản chuyển `dieron/esp-sdr-lilka` (2026-12-18)
 
 - **`examples/esp-sdr-qeapp-native`** (mới): QEAPP native C freestanding ABI v8

@@ -1087,6 +1087,11 @@ static int run_app(const char *dir)
             for (int i = 0; i < count; i++) {
                 (void)on_tick(handle, base + (uint64_t)(i + 1) * (uint64_t)tick_ms,
                               (uint32_t)tick_ms);
+                /* Let real host-brokered socket I/O make progress while the
+                 * synthetic clock advances; otherwise a 2.5 s network timeout
+                 * can elapse in a few milliseconds of wall time before a
+                 * local test server has answered. Does not affect snapshots. */
+                if ((i & 63) == 63) usleep(1000);
             }
         }
         fprintf(stderr, "qeaf-run: test ticks=%d dt=%d\n", count, tick_ms);

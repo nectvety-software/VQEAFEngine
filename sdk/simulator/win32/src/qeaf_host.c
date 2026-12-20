@@ -348,6 +348,24 @@ static int QEAF_APP_CALL api_read_file(const char *path, void **out, size_t *siz
     *out = NULL;
     *size = 0;
     if (!(g_granted & QEAF_PERM_STORAGE_READ)) return -1;
+    /* Host-side endpoint override for VQEAF Store: with VQEAF_STORE_ADDR set
+     * (tests, LAN/PC server), the packaged assets/store.conf resolves to that
+     * host:port. Device builds without the env var read the package file. */
+    if (path != NULL && strcmp(path, "assets/store.conf") == 0) {
+        const char *addr = getenv("VQEAF_STORE_ADDR");
+        if (addr != NULL && addr[0] != '\0') {
+            size_t n = strlen(addr);
+            char *override = (char *)malloc(n + 7);
+            if (override == NULL) return -1;
+            memcpy(override, "addr=", 5);
+            memcpy(override + 5, addr, n);
+            override[5 + n] = '\n';
+            override[6 + n] = '\0';
+            *out = override;
+            *size = n + 6;
+            return 0;
+        }
+    }
     char real[700];
     if (read_path(path, real, sizeof(real)) != 0) return -1;
     size_t len = 0;

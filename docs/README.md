@@ -12,6 +12,9 @@ giao diện/installer là tương tự.
 - [ABI v9: kết nối internet](ABI_V9.md) — socket TCP/UDP không chặn do host
   mở, quyền `net.internet`, `qeaf_net.h`, bảng 272 byte; runtime LinuxViolet
   `qeaf-run` và `qeaf-sim.exe` (ABI v9, dựng từ `sdk/simulator/win32`) hỗ trợ.
+- [System overlay ABI v10](OVERLAY.md) — pill tải xuống/toast do OS sở hữu trên
+  app và dưới bàn phím, quyền `ui.overlay`, bảng 304 byte; `qeaf-run`
+  LinuxViolet hỗ trợ.
 - [ABI v8: dịch vụ hệ thống dùng chung](ABI_V8.md) — clipboard 4 loại, bàn
   phím hệ thống (IME), cỡ chữ 85–150%; bảng 224 byte; wrapper C/Rust; runtime
   LinuxViolet `qeaf-run` và `qeaf-sim.exe` (ABI v9) hỗ trợ.
@@ -163,7 +166,7 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
   `qeaf-verify`/`qeaf-install`/`qeaf-run`: xác minh chữ ký/arch/module trước
   khi giải nén, `.vqea` chỉ chép payload + `fonts/` + `advanced/`,
   `assets/` ngoài payload bị bỏ, policy cập nhật và màn hình lỗi.
-- [Quyền ứng dụng](PERMISSIONS.md) — `qeaf_permissions.h`: 6 quyền thật của ABI
+- [Quyền ứng dụng](PERMISSIONS.md) — `qeaf_permissions.h`: 7 quyền thật của ABI
   v9, mô hình install-time/runtime/special, catalog camera/mic/vị trí/thông
   báo/… và các helper one-time, privacy indicator, auto-reset.
 - [Audiofy media model](AUDIOFY.md) — `qeaf_audiofy.h`: port model của

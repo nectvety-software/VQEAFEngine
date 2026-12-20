@@ -1,0 +1,26 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 8,
+  "runtime": "native",
+  "id": "org.vqeaf.multiscreen-ui",
+  "name": "Multi-Screen UI",
+  "version": "1.0.0",
+  "description": "Three-screen UI sample: a phone dialer keypad, a VPN/proxy dashboard with Home/Config/More tabs and a working calculator. Uses qeaf_fonts.h for real text and qeaf_visual_feedback.h for touch feedback on ABI v8.",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "orientation": "portrait",
+  "font": "inter",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive"
+  ],
+  "dependencies": [],
+  "signature": null
+}

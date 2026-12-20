@@ -72,6 +72,7 @@ KNOWN_PERMISSIONS = frozenset((
     "input.receive",
     "media.read",
     "net.internet",
+    "ui.overlay",
 ))
 ID_RE = re.compile(r"^[a-z0-9]+(?:[.-][a-z0-9]+)+$")
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
@@ -276,8 +277,8 @@ def _validate_manifest(manifest):
         if runtime != "native":
             _manifest_error("runtime must be native for format_version 2")
         abi = manifest.get("abi_version")
-        if type(abi) is not int or abi not in (2, 3, 4, 5, 6, 7, 8, 9):
-            _manifest_error("abi_version must be integer 2, 3, 4, 5, 6, 7, 8 or 9")
+        if type(abi) is not int or abi not in (2, 3, 4, 5, 6, 7, 8, 9, 10):
+            _manifest_error("abi_version must be integer 2, 3, 4, 5, 6, 7, 8, 9 or 10")
 
     entry = manifest["entry"]
     suffix = ".qe" if version == 1 else ".qen"

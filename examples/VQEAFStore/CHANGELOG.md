@@ -1,5 +1,34 @@
 # Nhật ký thay đổi
 
+## 2026-12-19 - Dịch vụ cửa hàng: cấu hình địa chỉ, /health, chẩn đoán lỗi
+
+- Tách địa chỉ dịch vụ khỏi code: `src/store_config.h` đọc/validate
+  `host`/`port`/`addr` từ `assets/store.conf` rồi `data/store.json`; mặc định
+  `127.0.0.1:8099`; build override `-DSTORE_NET_HOST=\"...\" -DSTORE_NET_PORT=...`
+  qua `VQEAF_CFLAGS`; runtime host override bằng env `VQEAF_STORE_ADDR`.
+  Manifest thêm quyền `storage.read` để đọc file cấu hình.
+- App: health check `GET /health` không chặn (timeout 2,5 s) khi mở app/mở màn
+  hình dịch vụ/Thử lại; banner lỗi và màn hình **Dịch vụ cửa hàng** (chạm avatar
+  hoặc banner) hiển thị địa chỉ hiện tại, trạng thái, mã lỗi
+  `refused`/`timeout`/`bad-response`/`config` và gợi ý sửa; nút **Thử lại**;
+  đổi cấu hình sẽ đóng socket cũ rồi mở lại; vẫn giữ catalog nhúng khi lỗi.
+- `tools/catalog_server.py`: thêm `GET /health` trả JSON
+  `{"ok":true,"version":"2.0","apps":N}`; in URL thực tế khi khởi động; với
+  `--host 0.0.0.0` in gợi ý IP LAN và dòng cấu hình `assets/store.conf`.
+- Test: thêm `tests/test_store_config.c/.py` (parse/validate địa chỉ, JSON,
+  `VQEAF_CFLAGS`) và `tests/test_store_service.py` (integration server thật ở
+  port tạm: health, catalog, cài đặt, env override, refused/timeout/
+  bad-response/config); cập nhật `tests/test_catalog_server.py`.
+- Runtime host (`qeaf_host.c`) hỗ trợ `VQEAF_STORE_ADDR`; vòng test tick của
+  `qeaf-run` nhường CPU định kỳ để socket I/O thật chạy kịp (snapshot không đổi).
+- Tài liệu README: địa chỉ, health check, bảng mã lỗi, hướng dẫn PC
+  `--host 0.0.0.0` + firewall + cấu hình phía điện thoại, giới hạn không TLS /
+  không có Python trên điện thoại.
+- Build/validate: arm64 `vqeaf-store.qeapp` sha256
+  `caa43904d584f0f8f3efbfcc56e30fd6728d8f0a42ee38f4d0f7b34c545b7638`;
+  x86_64 sha256 `6a2dff3ae7a20d0f9ca97b0ebd8711d9227354eb66c035f8b31e6e7dafebdd02`;
+  cả hai `qeaf validate` OK.
+
 ## Chưa phát hành - 2026-12-17 (cài đặt thật lên hệ điều hành + font tiếng Việt)
 
 Nút **Cài đặt** không còn chỉ đổi trạng thái trong phiên chạy: app gửi yêu cầu

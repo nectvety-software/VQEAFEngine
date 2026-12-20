@@ -4,9 +4,12 @@ Thư viện `.vqe` `org.vqeafengine.download-pill`:
 `framework/application_api/qeaf_download_pill.h`, header-only C11 freestanding.
 
 Mục tiêu: báo tiến độ tải file mà **không ngắt quãng** app/game bên dưới.
-Lưu ý trung thực: ABI v9 không có cửa sổ overlay cấp hệ thống. Đây là **overlay
-trong app** — app gọi `qeaf_dp_draw()` sau khung hình của mình; nó không nổi
-trên app khác.
+Lưu ý trung thực: từ ABI v10, runtime có thể đặt pill trong **system overlay**
+do OS sở hữu (`qeaf_app_api_v10.overlay_show/update/hide/poll`, quyền
+`ui.overlay`) — pill nằm trên canvas app và dưới bàn phím, app khác trong cùng
+tiến trình runtime thấy được nhưng app không vẽ pixel. Khi runtime không có
+bảng v10, thư viện vẫn là **overlay trong app**: app gọi `qeaf_dp_draw()` sau
+khung hình của mình.
 
 ## 1. Lớp dựng hình
 
@@ -88,7 +91,8 @@ if(event->type == QEAF_INPUT_TOUCH) {
 
 ## Giới hạn
 
-- Overlay trong app, không phải overlay hệ thống; app khác không thấy.
+- Overlay trong app khi runtime không hỗ trợ v10; có v10 thì pill do OS vẽ,
+  app khác không tự chèn pixel vào đó.
 - Không tải file: app/OS mở socket/file và đẩy số liệu vào.
 - Không có animation theo từng khung ngoài nhịp 16 ms; app phải gọi `tick`.
 - Không đọc được framebuffer nên pill tự vẽ nền của nó (không trong suốt thật).

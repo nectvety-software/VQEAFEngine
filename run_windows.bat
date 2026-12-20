@@ -237,6 +237,9 @@ if errorlevel 1 goto :failed
 echo [TEST] examples/moments-qeapp-native
 "%VENV_PY%" "%ROOT_DIR%examples\moments-qeapp-native\tests\test_project.py"
 if errorlevel 1 goto :failed
+echo [TEST] examples/multiscreen-ui-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\multiscreen-ui-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
 echo [TEST] template_qeapp_native
 "%VENV_PY%" "%ROOT_DIR%template_qeapp_native\tests\test_project.py"
 if errorlevel 1 goto :failed

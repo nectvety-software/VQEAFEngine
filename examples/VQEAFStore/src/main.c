@@ -35,6 +35,7 @@
 #include "qeaf_visual_feedback.h"
 #include "font_data.h"
 #include "store_data.h"
+#include "store_config.h"
 
 #define CANVAS_W 720
 #define CANVAS_H 1560
@@ -157,6 +158,7 @@
 #define REQ_INSTALL 3
 #define REQ_STATUS 4
 #define REQ_UNINSTALL 5
+#define REQ_HEALTH 6
 
 /* Play Store light palette. */
 #define UI_BG QEAF_MD_RGB565(255, 255, 255)
@@ -168,23 +170,31 @@
 #define UI_FAINT QEAF_MD_RGB565(128, 134, 139)
 #define UI_OUTLINE QEAF_MD_RGB565(227, 227, 227)
 #define UI_GREEN QEAF_MD_RGB565(1, 135, 95)
+#define UI_RED QEAF_MD_RGB565(180, 35, 35)
 #define UI_GREEN_INK QEAF_MD_RGB565(0, 79, 58)
 #define UI_GREEN_SOFT QEAF_MD_RGB565(206, 240, 226)
 #define UI_BLUE QEAF_MD_RGB565(11, 87, 208)
 #define UI_SNACK QEAF_MD_RGB565(48, 49, 52)
 
-/* Network bridge defaults. Change these two lines (or pass the matching
- * -D flags) to point at the host running tools/catalog_server.py (the store
- * service that also owns the OS installer). */
-#define STORE_NET_HOST "127.0.0.1"
-#define STORE_NET_PORT 8099
+/* Store service defaults. STORE_NET_HOST / STORE_NET_PORT come from
+ * store_config.h and can be overridden at build time with
+ *   -DSTORE_NET_HOST=\"192.168.1.20\" -DSTORE_NET_PORT=8099
+ * or at runtime by assets/store.conf / data/store.json (and, on the host
+ * runtime, the VQEAF_STORE_ADDR environment variable). */
+#define STORE_HEALTH_PATH "/health"
 #define STORE_NET_PATH "/catalog.txt"
 #define STORE_INSTALLED_PATH "/installed"
 #define STORE_INSTALL_PATH "/install"
 #define STORE_STATUS_PATH "/status"
 #define STORE_UNINSTALL_PATH "/uninstall"
 #define STORE_NET_TIMEOUT_MS 45000
+#define STORE_HEALTH_TIMEOUT_MS 2500
 #define STORE_POLL_MS 250
+
+/* Service health / diagnostics states. */
+#define SVC_CHECKING 0
+#define SVC_OK 1
+#define SVC_ERROR 2
 
 #define NET_IDLE 0
 #define NET_OPENING 1
@@ -263,7 +273,28 @@ static struct {
     uint64_t now;
     uint64_t status_at;
     char net_buf[32768];
-    char status[200];
+    char status[280];
+    /* configured store service endpoint + health diagnostics */
+    store_cfg_t cfg;
+    int cfg_valid;
+    int cfg_loaded;
+    int cfg_has_file;
+    char cfg_source[32];
+    char cfg_error[200];
+    int want_health;
+    int service_state; /* SVC_CHECKING / SVC_OK / SVC_ERROR */
+    char service_code[20];
+    char service_version[24];
+    int service_apps;
+    char service_detail[280];
+    int svc_open; /* service details screen */
+    /* banner/button hit rects recorded during the last draw */
+    int banner_visible;
+    int banner_x, banner_y, banner_w, banner_h;
+    int banner_retry_x, banner_retry_y, banner_retry_w, banner_retry_h;
+    int svc_retry_x, svc_retry_y, svc_retry_w, svc_retry_h;
+    int svc_close_x, svc_close_y, svc_close_w, svc_close_h;
+    int svc_back_x, svc_back_y, svc_back_d;
 } g;
 
 /* Touch feedback at the finger; this app's hit areas are drawn by many
@@ -1055,6 +1086,208 @@ static void net_close_socket(void)
     g.net_sock = 0;
 }
 
+/* ---- service address configuration / health diagnostics ---------------- */
+
+static void addr_url(char *out, int cap)
+{
+    char *p = out;
+    if(cap <= 0) return;
+    p = put_str(p, "http://");
+    p = put_str(p, g.cfg.host[0] ? g.cfg.host : STORE_NET_HOST);
+    *p++ = ':';
+    p = put_int(p, g.cfg.port > 0 ? g.cfg.port : STORE_NET_PORT);
+    *p = '\0';
+}
+
+static int config_read_text(const char *path, char *out, int cap)
+{
+    void *raw = NULL;
+    size_t n = 0;
+    if(g.api == NULL || g.api->read_file == NULL || cap <= 0) return 0;
+    if(g.api->read_file(path, &raw, &n) != 0 || raw == NULL) return 0;
+    int copy = n < (size_t)(cap - 1) ? (int)n : cap - 1;
+    for(int i = 0; i < copy; i++) out[i] = ((const char *)raw)[i];
+    out[copy] = '\0';
+    if(g.api->free != NULL) g.api->free(raw);
+    return 1;
+}
+
+/* Reads assets/store.conf (packaged default) then data/store.json (optional
+ * per-app override). Missing files leave defaults; malformed values return a
+ * STORE_CFG_ERR_* so the UI can tell the user exactly what is wrong. */
+static int config_load(store_cfg_t *cfg, char *source, int src_cap)
+{
+    char buf[1024];
+    sc_defaults(cfg);
+    sc_copy(source, src_cap, "mặc định");
+    if(config_read_text("assets/store.conf", buf, (int)sizeof(buf))) {
+        int rc = sc_parse_conf(buf, sc_len(buf), cfg);
+        sc_copy(source, src_cap, "assets/store.conf");
+        if(rc != STORE_CFG_OK) return rc;
+    }
+    if(config_read_text("data/store.json", buf, (int)sizeof(buf))) {
+        int rc = sc_parse_json(buf, sc_len(buf), cfg);
+        sc_copy(source, src_cap, "data/store.json");
+        if(rc != STORE_CFG_OK) return rc;
+    }
+    return STORE_CFG_OK;
+}
+
+static void reset_network_state(void)
+{
+    net_close_socket();
+    g.net_phase = NET_IDLE;
+    g.net_sent = 0;
+    g.net_len = 0;
+    g.net_started = 0;
+    g.net_buf[0] = '\0';
+    g.req_kind = REQ_NONE;
+    g.req_app = -1;
+    g.want_health = 0;
+    g.want_catalog = 0;
+    g.want_installed = 0;
+    g.pending_install = -1;
+    g.pending_uninstall = -1;
+    g.op_app = -1;
+    if(g.job_app >= 0) {
+        g.job_app = -1;
+        g.job_state = JOB_NONE;
+        g.job_percent = 0;
+    }
+}
+
+static const char *hint_for_code(const char *code)
+{
+    if(str_eq(code, "timeout"))
+        return "Kiểm tra Wi-Fi/firewall và địa chỉ dịch vụ rồi Thử lại.";
+    if(str_eq(code, "bad-response"))
+        return "Server trả lời sai định dạng/phiên bản; kiểm tra catalog_server.py.";
+    if(str_eq(code, "config"))
+        return "Sửa host/port (1..65535) trong assets/store.conf rồi Thử lại.";
+    return "Chạy tools/catalog_server.py (PC: --host 0.0.0.0) rồi Thử lại.";
+}
+
+static void make_error_message(char *out, int cap, const char *code,
+                               const char *hint)
+{
+    char url[96];
+    char *p = out;
+    if(cap <= 0) return;
+    addr_url(url, (int)sizeof(url));
+    p = put_str(p, "Không kết nối được dịch vụ cửa hàng ");
+    p = put_str(p, url);
+    p = put_str(p, " (");
+    p = put_str(p, code);
+    p = put_str(p, "). ");
+    p = put_str(p, hint ? hint : hint_for_code(code));
+    *p = '\0';
+}
+
+static void set_service_error(const char *code, const char *hint)
+{
+    char msg[280];
+    char url[96];
+    char logbuf[220];
+    char *p;
+    if(hint == NULL) hint = hint_for_code(code);
+    make_error_message(msg, (int)sizeof(msg), code, hint);
+    g.service_state = SVC_ERROR;
+    copy_utf8(g.service_code, (int)sizeof(g.service_code), code);
+    copy_utf8(g.service_detail, (int)sizeof(g.service_detail), msg);
+    set_status_text(msg);
+    addr_url(url, (int)sizeof(url));
+    p = logbuf;
+    p = put_str(p, "store: service error addr=");
+    p = put_str(p, url);
+    p = put_str(p, " code=");
+    p = put_str(p, code);
+    *p = '\0';
+    if(g.api != NULL && g.api->log_utf8 != NULL) g.api->log_utf8(logbuf);
+}
+
+static void set_config_error(int err)
+{
+    char msg[280];
+    char logbuf[220];
+    char *p = msg;
+    g.service_state = SVC_ERROR;
+    copy_utf8(g.service_code, (int)sizeof(g.service_code), "config");
+    p = put_str(p, "Cấu hình dịch vụ không hợp lệ (");
+    p = put_str(p, g.cfg_source[0] ? g.cfg_source : "assets/store.conf");
+    p = put_str(p, "): ");
+    p = put_str(p, sc_error_text(err));
+    p = put_str(p, ". Sửa host/port (1..65535) rồi Thử lại.");
+    *p = '\0';
+    copy_utf8(g.cfg_error, (int)sizeof(g.cfg_error), msg);
+    copy_utf8(g.service_detail, (int)sizeof(g.service_detail), msg);
+    set_status_text(msg);
+    p = logbuf;
+    p = put_str(p, "store: config error source=");
+    p = put_str(p, g.cfg_source[0] ? g.cfg_source : "assets/store.conf");
+    p = put_str(p, " reason=");
+    p = put_str(p, sc_error_text(err));
+    p = put_str(p, " code=config");
+    *p = '\0';
+    if(g.api != NULL && g.api->log_utf8 != NULL) g.api->log_utf8(logbuf);
+}
+
+/* Re-reads the endpoint config. Returns 1 when the address changed (and any
+ * in-flight socket was closed); queues nothing itself. */
+static int config_reload(void)
+{
+    store_cfg_t next;
+    char source[32];
+    int rc;
+    int changed;
+    char url[96];
+    char logbuf[240];
+    char *p;
+    sc_defaults(&next);
+    sc_copy(source, (int)sizeof(source), "mặc định");
+    rc = config_load(&next, source, (int)sizeof(source));
+    if(rc != STORE_CFG_OK) {
+        if(g.cfg_loaded) reset_network_state();
+        sc_copy(g.cfg_source, (int)sizeof(g.cfg_source), source);
+        g.cfg_valid = 0;
+        g.cfg_loaded = 1;
+        g.cfg_has_file = (source[0] == 'a' || source[0] == 'd');
+        set_config_error(rc);
+        return 0;
+    }
+    changed = !g.cfg_loaded || !g.cfg_valid ||
+              !str_eq(g.cfg.host, next.host) || g.cfg.port != next.port;
+    if(changed && g.cfg_loaded) {
+        reset_network_state();
+        g.service_state = SVC_CHECKING;
+        g.service_code[0] = '\0';
+        g.service_detail[0] = '\0';
+        g.service_version[0] = '\0';
+        g.service_apps = 0;
+    }
+    sc_copy(g.cfg.host, (int)sizeof(g.cfg.host), next.host);
+    g.cfg.port = next.port;
+    g.cfg_valid = 1;
+    g.cfg_loaded = 1;
+    g.cfg_error[0] = '\0';
+    sc_copy(g.cfg_source, (int)sizeof(g.cfg_source), source);
+    g.cfg_has_file = (source[0] == 'a' || source[0] == 'd');
+    addr_url(url, (int)sizeof(url));
+    p = logbuf;
+    p = put_str(p, changed ? "store: config " : "store: config source=");
+    if(changed) {
+        p = put_str(p, url);
+        p = put_str(p, " source=");
+        p = put_str(p, g.cfg_source);
+    } else {
+        p = put_str(p, g.cfg_source);
+        p = put_str(p, " addr=");
+        p = put_str(p, url);
+    }
+    *p = '\0';
+    if(g.api != NULL && g.api->log_utf8 != NULL) g.api->log_utf8(logbuf);
+    return changed;
+}
+
 static char *url_encode(char *dst, const char *src)
 {
     static const char hex[] = "0123456789ABCDEF";
@@ -1075,16 +1308,31 @@ static char *url_encode(char *dst, const char *src)
     return dst;
 }
 
-/* Failure before a response arrives: report by request kind and drop the
- * state that request was driving. */
+/* Failure before a response arrives: report the configured address, a stable
+ * error code (refused / timeout) and an actionable hint; drop the state that
+ * request was driving. */
 static void start_failed(int kind, int app, int code)
 {
-    char buf[140];
-    char *p = buf;
-    p = put_str(p, "Không kết nối được dịch vụ cửa hàng (mã ");
-    p = put_int(p, code);
-    p = put_str(p, ")");
-    *p = '\0';
+    const char *ecode = (code == QEAF_NET_ERR_TIMEOUT) ? "timeout" : "refused";
+    char logbuf[200];
+    char url[96];
+    char *p = logbuf;
+    if(kind == REQ_HEALTH) {
+        set_service_error(ecode, NULL);
+        g.want_catalog = 0;
+        g.want_installed = 0;
+        addr_url(url, (int)sizeof(url));
+        p = put_str(p, "store: health error addr=");
+        p = put_str(p, url);
+        p = put_str(p, " code=");
+        p = put_str(p, ecode);
+        p = put_str(p, " raw=");
+        p = put_int(p, code);
+        *p = '\0';
+        if(g.api != NULL) g.api->log_utf8(logbuf);
+        return;
+    }
+    set_service_error(ecode, NULL);
     if(kind == REQ_INSTALL || kind == REQ_STATUS) {
         if(g.job_app == app) {
             g.job_app = -1;
@@ -1092,15 +1340,21 @@ static void start_failed(int kind, int app, int code)
             g.job_percent = 0;
         }
         g.op_app = -1;
-        set_status_text(buf);
     } else if(kind == REQ_UNINSTALL) {
         g.op_app = -1;
-        set_status_text(buf);
-    } else if(kind == REQ_CATALOG) {
-        set_status_text(buf);
     }
-    /* REQ_INSTALLED is a silent background refresh. */
-    if(g.api != NULL) g.api->log_utf8("store: net failed");
+    p = logbuf;
+    p = put_str(p, "store: net error kind=");
+    p = put_int(p, kind);
+    p = put_str(p, " addr=");
+    addr_url(url, (int)sizeof(url));
+    p = put_str(p, url);
+    p = put_str(p, " code=");
+    p = put_str(p, ecode);
+    p = put_str(p, " raw=");
+    p = put_int(p, code);
+    *p = '\0';
+    if(g.api != NULL) g.api->log_utf8(logbuf);
 }
 
 static void net_abort(int code)
@@ -1119,7 +1373,7 @@ static void net_abort(int code)
 static int start_request(int kind, int app_index, const char *path, int post,
                          const char *query)
 {
-    if(g.api == NULL || net_busy()) return 0;
+    if(g.api == NULL || net_busy() || !g.cfg_valid) return 0;
     if(qeaf_api_v9(g.api) == NULL) return 0;
     char *p = g.req_buf;
     p = put_str(p, post ? "POST " : "GET ");
@@ -1133,8 +1387,10 @@ static int start_request(int kind, int app_index, const char *path, int post,
             *p = '\0';
         }
     }
-    p = put_str(p, " HTTP/1.1\r\nHost: " STORE_NET_HOST ":");
-    p = put_int(p, STORE_NET_PORT);
+    p = put_str(p, " HTTP/1.1\r\nHost: ");
+    p = put_str(p, g.cfg.host);
+    *p++ = ':';
+    p = put_int(p, g.cfg.port);
     p = put_str(p, "\r\nConnection: close\r\n");
     if(post) p = put_str(p, "Content-Length: 0\r\n");
     p = put_str(p, "\r\n");
@@ -1149,7 +1405,7 @@ static int start_request(int kind, int app_index, const char *path, int post,
     g.net_phase = NET_OPENING;
 
     char ip[32];
-    int resolved = qeaf_net_resolve(g.api, STORE_NET_HOST, ip, sizeof(ip));
+    int resolved = qeaf_net_resolve(g.api, g.cfg.host, ip, sizeof(ip));
     if(resolved <= 0) {
         g.net_phase = NET_IDLE;
         g.req_kind = REQ_NONE;
@@ -1157,7 +1413,7 @@ static int start_request(int kind, int app_index, const char *path, int post,
         start_failed(kind, app_index, resolved);
         return 0;
     }
-    int sock = qeaf_net_open(g.api, QEAF_NET_TCP, ip, STORE_NET_PORT);
+    int sock = qeaf_net_open(g.api, QEAF_NET_TCP, ip, g.cfg.port);
     if(sock <= 0) {
         g.net_phase = NET_IDLE;
         g.req_kind = REQ_NONE;
@@ -1284,7 +1540,9 @@ static void handle_catalog_response(void)
     char *body = find_body(g.net_buf);
     if(!http_status_ok(g.net_buf) || body == 0 ||
        !starts_with(body, "VQSTORE 2")) {
-        set_status_text("Dữ liệu cửa hàng tải về không hợp lệ");
+        set_service_error("bad-response",
+                          "Dữ liệu danh mục sai định dạng (bad-response); kiểm tra catalog_server.py.");
+        if(g.api != NULL) g.api->log_utf8("store: catalog error code=bad-response");
         return;
     }
     int count = parse_catalog(body);
@@ -1320,7 +1578,12 @@ static void handle_installed_response(void)
 {
     char *body = find_body(g.net_buf);
     if(!http_status_ok(g.net_buf) || body == 0 ||
-       !starts_with(body, "VQSTORE-INSTALLED 1")) return;
+       !starts_with(body, "VQSTORE-INSTALLED 1")) {
+        set_service_error("bad-response",
+                          "Dữ liệu danh sách cài đặt sai định dạng (bad-response).");
+        if(g.api != NULL) g.api->log_utf8("store: installed error code=bad-response");
+        return;
+    }
     g.os_installed_count = 0;
     char *cur = body;
     (void)line_next(&cur);
@@ -1486,6 +1749,150 @@ static void handle_uninstall_response(int app)
     }
 }
 
+/* ---- GET /health response -------------------------------------------------
+ * {"ok":true,"version":"2.0","apps":N} — lets the app distinguish "no service
+ * listening" (refused/timeout) from "wrong or broken service" (bad-response). */
+static const char *json_value(const char *body, const char *key)
+{
+    char pat[32];
+    char *pp = pat;
+    pp = put_str(pp, "\"");
+    pp = put_str(pp, key);
+    pp = put_str(pp, "\"");
+    *pp = '\0';
+    const char *p = body;
+    while(*p != '\0') {
+        if(starts_with(p, pat)) {
+            p += slen(pat);
+            while(*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+            if(*p != ':') continue;
+            p++;
+            while(*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+            return p;
+        }
+        p++;
+    }
+    return 0;
+}
+
+static int json_bool_at(const char *p, int *out)
+{
+    if(p == 0 || out == 0) return 0;
+    if(starts_with(p, "true")) {
+        *out = 1;
+        return 1;
+    }
+    if(starts_with(p, "false")) {
+        *out = 0;
+        return 1;
+    }
+    return 0;
+}
+
+static int json_string_at(const char *p, char *out, int cap)
+{
+    int n = 0;
+    if(p == 0 || *p != '"' || cap <= 0) return 0;
+    p++;
+    while(*p != '\0' && *p != '"') {
+        if(*p == '\\') return 0;
+        if(n + 1 < cap) out[n++] = *p;
+        p++;
+    }
+    if(*p != '"') return 0;
+    out[n] = '\0';
+    return 1;
+}
+
+static void health_log_error(const char *code)
+{
+    char url[96];
+    char logbuf[200];
+    char *p = logbuf;
+    addr_url(url, (int)sizeof(url));
+    p = put_str(p, "store: health error addr=");
+    p = put_str(p, url);
+    p = put_str(p, " code=");
+    p = put_str(p, code);
+    *p = '\0';
+    if(g.api != NULL) g.api->log_utf8(logbuf);
+}
+
+static void health_bad_response(const char *why)
+{
+    (void)why;
+    set_service_error("bad-response", NULL);
+    g.want_catalog = 0;
+    g.want_installed = 0;
+    health_log_error("bad-response");
+}
+
+static void handle_health_response(void)
+{
+    char *body = find_body(g.net_buf);
+    int ok = 0;
+    int apps = 0;
+    char ver[24];
+    ver[0] = '\0';
+    if(!http_status_ok(g.net_buf) || body == 0) {
+        health_bad_response("status/body");
+        return;
+    }
+    const char *pv = json_value(body, "ok");
+    const char *pver = json_value(body, "version");
+    const char *papps = json_value(body, "apps");
+    if(pv == 0 || !json_bool_at(pv, &ok) || !ok) {
+        health_bad_response("ok");
+        return;
+    }
+    if(pver != 0) {
+        if(*pver == '"') {
+            if(!json_string_at(pver, ver, (int)sizeof(ver))) ver[0] = '\0';
+        } else {
+            int n = 0;
+            while(*pver >= '0' && *pver <= '9' && n + 1 < (int)sizeof(ver))
+                ver[n++] = *pver++;
+            ver[n] = '\0';
+        }
+    }
+    if(ver[0] != '\0' && !starts_with(ver, "2") && to_int(ver) < 2) {
+        set_service_error("bad-response",
+                          "Server sai phiên bản (bad-response); cập nhật catalog_server.py.");
+        g.want_catalog = 0;
+        g.want_installed = 0;
+        health_log_error("bad-response");
+        return;
+    }
+    if(papps != 0) {
+        int sign = 1;
+        if(*papps == '-') {
+            sign = -1;
+            papps++;
+        }
+        apps = sign * to_int(papps);
+        if(apps < 0) apps = 0;
+    }
+    if(ver[0] == '\0') sc_copy(ver, (int)sizeof(ver), "?");
+    g.service_state = SVC_OK;
+    g.service_code[0] = '\0';
+    g.service_detail[0] = '\0';
+    g.cfg_error[0] = '\0';
+    copy_utf8(g.service_version, (int)sizeof(g.service_version), ver);
+    g.service_apps = apps;
+    if(starts_with(g.status, "Không kết nối được dịch vụ cửa hàng") ||
+       starts_with(g.status, "Cấu hình dịch vụ không hợp lệ"))
+        g.status[0] = '\0';
+    char logbuf[160];
+    char *p = logbuf;
+    p = put_str(p, "store: health ok version=");
+    p = put_str(p, ver);
+    p = put_str(p, " apps=");
+    p = put_int(p, apps);
+    *p = '\0';
+    if(g.api != NULL) g.api->log_utf8(logbuf);
+    g.want_installed = 1;
+}
+
 static void net_finish(void)
 {
     net_close_socket();
@@ -1494,7 +1901,8 @@ static void net_finish(void)
     int app = g.req_app;
     g.req_kind = REQ_NONE;
     g.req_app = -1;
-    if(kind == REQ_CATALOG) handle_catalog_response();
+    if(kind == REQ_HEALTH) handle_health_response();
+    else if(kind == REQ_CATALOG) handle_catalog_response();
     else if(kind == REQ_INSTALLED) handle_installed_response();
     else if(kind == REQ_INSTALL || kind == REQ_STATUS) handle_job_response(app);
     else if(kind == REQ_UNINSTALL) handle_uninstall_response(app);
@@ -1504,7 +1912,10 @@ static void net_finish(void)
 static int net_poll(uint64_t now_ms)
 {
     if(g.net_sock <= 0) return 0;
-    if(now_ms > g.net_started + (uint64_t)STORE_NET_TIMEOUT_MS) {
+    uint64_t limit = (g.req_kind == REQ_HEALTH)
+                         ? (uint64_t)STORE_HEALTH_TIMEOUT_MS
+                         : (uint64_t)STORE_NET_TIMEOUT_MS;
+    if(now_ms > g.net_started + limit) {
         net_abort(QEAF_NET_ERR_TIMEOUT);
         return 1;
     }
@@ -1659,15 +2070,37 @@ static void refresh_installed(void)
     if(g.api != NULL && qeaf_api_v9(g.api) != NULL) g.want_installed = 1;
 }
 
+static void request_health_refresh(void)
+{
+    if(g.api == NULL || qeaf_api_v9(g.api) == NULL || !g.cfg_valid) return;
+    g.want_health = 1;
+    g.service_state = SVC_CHECKING;
+    g.service_code[0] = '\0';
+    g.service_detail[0] = '\0';
+}
+
 static void request_refresh(void)
 {
     if(g.api == NULL || qeaf_api_v9(g.api) == NULL) {
         set_status_text("Cần ABI v9 để kết nối dịch vụ cửa hàng");
         return;
     }
+    (void)config_reload();
+    if(!g.cfg_valid) return;
+    g.want_health = 1;
     g.want_catalog = 1;
     g.want_installed = 1;
-    set_status_text("Đang làm mới danh mục…");
+    g.service_state = SVC_CHECKING;
+    g.service_code[0] = '\0';
+    g.service_detail[0] = '\0';
+    set_status_text("Đang kiểm tra dịch vụ và làm mới danh mục…");
+}
+
+static void open_service_screen(void)
+{
+    g.svc_open = 1;
+    (void)config_reload();
+    request_health_refresh();
 }
 
 /* Ask the store service to download the package and install it on the OS. */
@@ -1690,6 +2123,10 @@ static void request_install(int app_index)
     if(g.api == NULL || qeaf_api_v9(g.api) == NULL) {
         set_status_text("Cần ABI v9 để cài đặt ứng dụng");
         if(g.api != NULL) g.api->log_utf8("store: install needs abi v9");
+        return;
+    }
+    if(!g.cfg_valid) {
+        if(g.cfg_error[0] != '\0') set_status_text(g.cfg_error);
         return;
     }
     if(g.pending_install >= 0) return;
@@ -1724,6 +2161,10 @@ static void request_uninstall(int app_index)
         set_status_text("Cần ABI v9 để gỡ cài đặt");
         return;
     }
+    if(!g.cfg_valid) {
+        if(g.cfg_error[0] != '\0') set_status_text(g.cfg_error);
+        return;
+    }
     g.pending_uninstall = app_index;
     g.op_app = app_index;
     set_status_app("Đang gỡ cài đặt ", catalog_name(app_index));
@@ -1755,16 +2196,18 @@ static int install_button_label(int app_index, char *buf, int cap, int compact)
     return 1;
 }
 
-/* Issues queued requests one at a time whenever the socket is free. */
-static void schedule_requests(void)
+/* Issues queued requests one at a time whenever the socket is free. Returns 1
+ * when a request failed immediately (so the caller repaints the error UI). */
+static int schedule_requests(void)
 {
-    if(g.api == NULL || g.net_phase != NET_IDLE) return;
-    if(qeaf_api_v9(g.api) == NULL) {
+    if(g.api == NULL || g.net_phase != NET_IDLE) return 0;
+    if(qeaf_api_v9(g.api) == NULL || !g.cfg_valid) {
+        g.want_health = 0;
         g.want_catalog = 0;
         g.want_installed = 0;
         g.pending_install = -1;
         g.pending_uninstall = -1;
-        return;
+        return 0;
     }
     if(g.pending_install >= 0) {
         int app = g.pending_install;
@@ -1777,8 +2220,9 @@ static void schedule_requests(void)
                 g.job_state = JOB_NONE;
             }
             g.op_app = -1;
+            return 1;
         }
-        return;
+        return 0;
     }
     if(g.pending_uninstall >= 0) {
         int app = g.pending_uninstall;
@@ -1787,15 +2231,24 @@ static void schedule_requests(void)
            !start_request(REQ_UNINSTALL, app, STORE_UNINSTALL_PATH, 1,
                           request_key(app))) {
             g.op_app = -1;
+            return 1;
         }
-        return;
+        return 0;
+    }
+    if(g.want_health) {
+        g.want_health = 0;
+        if(!start_request(REQ_HEALTH, -1, STORE_HEALTH_PATH, 0, 0)) {
+            /* start_failed() already classified and displayed the error */
+            return 1;
+        }
+        return 0;
     }
     if(g.job_app >= 0 && g.job_state != JOB_NONE && g.now >= g.next_poll) {
         int app = g.job_app;
         if(app >= catalog_count()) {
             g.job_app = -1;
             g.job_state = JOB_NONE;
-            return;
+            return 0;
         }
         if(!start_request(REQ_STATUS, app, STORE_STATUS_PATH, 0,
                           request_key(app))) {
@@ -1803,19 +2256,22 @@ static void schedule_requests(void)
                 g.job_app = -1;
                 g.job_state = JOB_NONE;
             }
+            return 1;
         }
-        return;
+        return 0;
     }
     if(g.want_catalog) {
         g.want_catalog = 0;
-        (void)start_request(REQ_CATALOG, -1, STORE_NET_PATH, 0, 0);
-        return;
+        if(!start_request(REQ_CATALOG, -1, STORE_NET_PATH, 0, 0)) return 1;
+        return 0;
     }
     if(g.want_installed) {
         g.want_installed = 0;
-        (void)start_request(REQ_INSTALLED, -1, STORE_INSTALLED_PATH, 0, 0);
-        return;
+        if(!start_request(REQ_INSTALLED, -1, STORE_INSTALLED_PATH, 0, 0))
+            return 1;
+        return 0;
     }
+    return 0;
 }
 
 static void open_detail(int app_index)
@@ -2163,6 +2619,162 @@ static void draw_featured(void)
     draw_pager_dots();
 }
 
+/* Persistent error banner with address, code and a Retry button. */
+static const char *banner_hint_for(const char *code)
+{
+    if(str_eq(code, "timeout")) return "Kiểm tra Wi-Fi/firewall rồi thử lại";
+    if(str_eq(code, "bad-response")) return "Server sai định dạng/phiên bản";
+    if(str_eq(code, "config")) return "Sửa host/port trong assets/store.conf";
+    return "Chạy catalog_server.py rồi thử lại";
+}
+
+static void draw_service_banner(int y)
+{
+    if(g.service_state != SVC_ERROR || g.service_detail[0] == '\0') return;
+    int x = 24;
+    int w = 672;
+    int h = 108;
+    fill(x, y, w, h, 20, UI_SNACK);
+    char title[96];
+    char line[128];
+    char url[96];
+    char *p = title;
+    p = put_str(p, "Dịch vụ cửa hàng · ");
+    p = put_str(p, g.service_code[0] ? g.service_code : "lỗi");
+    *p = '\0';
+    fit_text(line, (int)sizeof(line), title, QEAF_TEXT_SIZE_BODY,
+             QEAF_TEXT_WEIGHT_BOLD, 460);
+    text(x + 20, y + 12, line, QEAF_TEXT_SIZE_BODY, QEAF_TEXT_WEIGHT_BOLD,
+         UI_SURFACE, UI_SNACK);
+    addr_url(url, (int)sizeof(url));
+    fit_text(line, (int)sizeof(line), url, QEAF_TEXT_SIZE_BODY,
+             QEAF_TEXT_WEIGHT_REGULAR, 460);
+    text(x + 20, y + 42, line, QEAF_TEXT_SIZE_BODY, QEAF_TEXT_WEIGHT_REGULAR,
+         UI_GREEN_SOFT, UI_SNACK);
+    fit_text(line, (int)sizeof(line), banner_hint_for(g.service_code),
+             QEAF_TEXT_SIZE_BODY, QEAF_TEXT_WEIGHT_REGULAR, 460);
+    text(x + 20, y + 72, line, QEAF_TEXT_SIZE_BODY, QEAF_TEXT_WEIGHT_REGULAR,
+         UI_SURFACE, UI_SNACK);
+
+    int bw = 136;
+    int bh = 48;
+    int bx = x + w - 20 - bw;
+    int by = y + (h - bh) / 2;
+    fill(bx, by, bw, bh, bh / 2, UI_GREEN);
+    text_center(bx, by, bw, bh, "Thử lại", QEAF_TEXT_SIZE_BODY,
+                QEAF_TEXT_WEIGHT_BOLD, UI_SURFACE, UI_GREEN);
+    g.banner_visible = 1;
+    g.banner_x = x;
+    g.banner_y = y;
+    g.banner_w = w;
+    g.banner_h = h;
+    g.banner_retry_x = bx;
+    g.banner_retry_y = by;
+    g.banner_retry_w = bw;
+    g.banner_retry_h = bh;
+}
+
+/* Service details / Settings screen: current address, live /health status,
+ * diagnostic message and a Retry button. Opened from the avatar or banner. */
+static void draw_service_screen(void)
+{
+    if(g.api == NULL) return;
+    fill(0, 0, CANVAS_W, CANVAS_H, 0, UI_BG);
+
+    int bx = 24;
+    int by = 28;
+    int bd = 60;
+    circle(bx, by, bd, UI_SOFT);
+    chevron_left(bx + bd / 2, by + bd / 2, 9, 5, UI_INK);
+    g.svc_back_x = bx;
+    g.svc_back_y = by;
+    g.svc_back_d = bd;
+    text(104, 38, "Dịch vụ cửa hàng", QEAF_TEXT_SIZE_TITLE,
+         QEAF_TEXT_WEIGHT_BOLD, UI_INK, UI_BG);
+
+    int cx = 24;
+    int cw = 672;
+    fill(cx, 124, cw, 132, 20, UI_CARD);
+    text(cx + 24, 144, "Địa chỉ hiện tại", QEAF_TEXT_SIZE_BODY,
+         QEAF_TEXT_WEIGHT_BOLD, UI_MUTED, UI_CARD);
+    char url[96];
+    char line[160];
+    addr_url(url, (int)sizeof(url));
+    fit_text(line, (int)sizeof(line), url, QEAF_TEXT_SIZE_BODY,
+             QEAF_TEXT_WEIGHT_BOLD, cw - 48);
+    text(cx + 24, 178, line, QEAF_TEXT_SIZE_BODY, QEAF_TEXT_WEIGHT_BOLD,
+         UI_INK, UI_CARD);
+    char *p = line;
+    p = put_str(p, "Nguồn: ");
+    p = put_str(p, g.cfg_source[0] ? g.cfg_source : "mặc định");
+    *p = '\0';
+    text(cx + 24, 212, line, QEAF_TEXT_SIZE_BODY, QEAF_TEXT_WEIGHT_REGULAR,
+         UI_MUTED, UI_CARD);
+
+    int sy = 280;
+    int sh = 360;
+    fill(cx, sy, cw, sh, 20, UI_CARD);
+    text(cx + 24, sy + 20, "Trạng thái kết nối", QEAF_TEXT_SIZE_BODY,
+         QEAF_TEXT_WEIGHT_BOLD, UI_MUTED, UI_CARD);
+    char st[120];
+    uint16_t stc = UI_INK;
+    char *q = st;
+    if(g.service_state == SVC_CHECKING) {
+        q = put_str(q, "Đang kiểm tra /health…");
+    } else if(g.service_state == SVC_OK) {
+        q = put_str(q, "Đã kết nối · v");
+        q = put_str(q, g.service_version[0] ? g.service_version : "?");
+        q = put_str(q, " · ");
+        q = put_int(q, g.service_apps);
+        q = put_str(q, " ứng dụng");
+        stc = UI_GREEN_INK;
+    } else {
+        q = put_str(q, "Không kết nối · ");
+        q = put_str(q, g.service_code[0] ? g.service_code : "error");
+        stc = UI_RED;
+    }
+    *q = '\0';
+    char fitted[140];
+    fit_text(fitted, (int)sizeof(fitted), st, QEAF_TEXT_SIZE_BODY,
+             QEAF_TEXT_WEIGHT_BOLD, cw - 48);
+    text(cx + 24, sy + 54, fitted, QEAF_TEXT_SIZE_BODY,
+         QEAF_TEXT_WEIGHT_BOLD, stc, UI_CARD);
+    const char *detail = g.service_detail[0]
+                             ? g.service_detail
+                             : "Dịch vụ cửa hàng cung cấp danh mục và yêu cầu cài đặt/gỡ ứng dụng qua HTTP nội bộ.";
+    wrap_text(cx + 24, sy + 92, cw - 48, 32, detail, QEAF_TEXT_SIZE_BODY,
+              QEAF_TEXT_WEIGHT_REGULAR, UI_INK, UI_CARD, 6, 1);
+
+    const char *tip =
+        "PC: chạy tools/catalog_server.py --host 0.0.0.0, sau đó đặt IP LAN của PC và port 8099 trong assets/store.conf (cùng Wi-Fi, mở firewall). Mặc định 127.0.0.1 dành cho dịch vụ chạy ngay trên thiết bị.";
+    text(cx + 8, 670, "Gợi ý", QEAF_TEXT_SIZE_BODY, QEAF_TEXT_WEIGHT_BOLD,
+         UI_INK, UI_BG);
+    wrap_text(cx + 8, 706, cw - 16, 32, tip, QEAF_TEXT_SIZE_BODY,
+              QEAF_TEXT_WEIGHT_REGULAR, UI_MUTED, UI_BG, 6, 1);
+
+    int by2 = 1320;
+    int bh = 84;
+    int bw = 320;
+    int gap = 16;
+    int rx = cx;
+    int close_x = rx + bw + gap;
+    fill(rx, by2, bw, bh, bh / 2, UI_GREEN);
+    text_center(rx, by2, bw, bh, "Thử lại", QEAF_TEXT_SIZE_BODY,
+                QEAF_TEXT_WEIGHT_BOLD, UI_SURFACE, UI_GREEN);
+    g.svc_retry_x = rx;
+    g.svc_retry_y = by2;
+    g.svc_retry_w = bw;
+    g.svc_retry_h = bh;
+    fill(close_x, by2, bw, bh, bh / 2, UI_GREEN);
+    fill(close_x + 2, by2 + 2, bw - 4, bh - 4, bh / 2 - 2, UI_BG);
+    text_center(close_x, by2, bw, bh, "Đóng", QEAF_TEXT_SIZE_BODY,
+                QEAF_TEXT_WEIGHT_BOLD, UI_GREEN, UI_BG);
+    g.svc_close_x = close_x;
+    g.svc_close_y = by2;
+    g.svc_close_w = bw;
+    g.svc_close_h = bh;
+}
+
 static void draw_home(void)
 {
     if(g.api == NULL) return;
@@ -2173,7 +2785,8 @@ static void draw_home(void)
         draw_chips();
         draw_empty_state("Chưa có ứng dụng",
                          "Đồng bộ Airtable: tools/airtable_sync.py pull");
-        draw_snackbar(SNACK_HOME_Y);
+        draw_service_banner(1320);
+        draw_snackbar(g.banner_visible ? 1244 : SNACK_HOME_Y);
         draw_nav();
         return;
     }
@@ -2200,7 +2813,8 @@ static void draw_home(void)
     if(list_count() == 0)
         draw_empty_state("Không có ứng dụng trong nhóm này",
                          "Chọn 'Tất cả' để xem tất cả.");
-    draw_snackbar(SNACK_HOME_Y);
+    draw_service_banner(1320);
+    draw_snackbar(g.banner_visible ? 1244 : SNACK_HOME_Y);
     draw_nav();
 }
 
@@ -2237,7 +2851,8 @@ static void draw_installed(void)
     if(g.installed_count == 0)
         draw_empty_state("Chưa cài ứng dụng nào",
                          "Mở tab Cửa hàng và chọn 'Cài đặt' cho một ứng dụng.");
-    draw_snackbar(SNACK_HOME_Y);
+    draw_service_banner(1320);
+    draw_snackbar(g.banner_visible ? 1244 : SNACK_HOME_Y);
     draw_nav();
 }
 
@@ -2524,13 +3139,16 @@ static void draw_detail(void)
 
     draw_detail_scroll();
     draw_detail_chrome();
-    draw_snackbar(SNACK_DETAIL_Y);
+    draw_service_banner(1288);
+    draw_snackbar(g.banner_visible ? 1212 : SNACK_DETAIL_Y);
 }
 
 static void draw_all(void)
 {
     if(g.api == NULL) return;
-    if(g.detail >= 0) draw_detail();
+    g.banner_visible = 0;
+    if(g.svc_open) draw_service_screen();
+    else if(g.detail >= 0) draw_detail();
     else if(g.tab == TAB_INSTALLED) draw_installed();
     else draw_home();
     qeaf_vf_touch_paint(g.api, &g_touch);
@@ -2561,8 +3179,32 @@ static int press_region(int x, int y)
     return DRAG_NONE;
 }
 
+static void handle_service_tap(int x, int y)
+{
+    if(inside(x, y, g.svc_back_x, g.svc_back_y, g.svc_back_d, g.svc_back_d) ||
+       inside(x, y, g.svc_close_x, g.svc_close_y, g.svc_close_w,
+              g.svc_close_h)) {
+        g.svc_open = 0;
+        return;
+    }
+    if(inside(x, y, g.svc_retry_x, g.svc_retry_y, g.svc_retry_w,
+              g.svc_retry_h)) {
+        request_refresh();
+        return;
+    }
+}
+
 static void handle_tap(int x, int y)
 {
+    if(g.banner_visible &&
+       inside(x, y, g.banner_x, g.banner_y, g.banner_w, g.banner_h)) {
+        if(inside(x, y, g.banner_retry_x, g.banner_retry_y,
+                  g.banner_retry_w, g.banner_retry_h))
+            request_refresh();
+        else
+            open_service_screen();
+        return;
+    }
     if(g.detail >= 0) {
         if(inside(x, y, DETAIL_BACK_X, DETAIL_BACK_Y, DETAIL_BACK_D,
                   DETAIL_BACK_D)) {
@@ -2589,6 +3231,12 @@ static void handle_tap(int x, int y)
             toggle_favorite(g.detail);
             return;
         }
+        return;
+    }
+
+    /* Avatar opens the service details / diagnostics screen. */
+    if(inside(x, y, AVATAR_X, AVATAR_Y, AVATAR_D, AVATAR_D)) {
+        open_service_screen();
         return;
     }
 
@@ -2735,12 +3383,34 @@ void *create(const qeaf_app_api_v6 *api)
     g.now = 0;
     g.status_at = 0;
     g.status[0] = '\0';
+    sc_defaults(&g.cfg);
+    g.cfg_valid = 1;
+    g.cfg_loaded = 0;
+    g.cfg_has_file = 0;
+    g.cfg_source[0] = '\0';
+    g.cfg_error[0] = '\0';
+    g.want_health = 0;
+    g.service_state = SVC_CHECKING;
+    g.service_code[0] = '\0';
+    g.service_version[0] = '\0';
+    g.service_apps = 0;
+    g.service_detail[0] = '\0';
+    g.svc_open = 0;
+    g.banner_visible = 0;
+    g.banner_x = g.banner_y = g.banner_w = g.banner_h = 0;
+    g.banner_retry_x = g.banner_retry_y = g.banner_retry_w = g.banner_retry_h = 0;
+    g.svc_retry_x = g.svc_retry_y = g.svc_retry_w = g.svc_retry_h = 0;
+    g.svc_close_x = g.svc_close_y = g.svc_close_w = g.svc_close_h = 0;
+    g.svc_back_x = 24;
+    g.svc_back_y = 28;
+    g.svc_back_d = 60;
     char line[40];
     char *p = line;
     p = put_str(p, "store: create abi=");
     p = put_int(p, (int)api->abi_version);
     *p = '\0';
     api->log_utf8(line);
+    (void)config_reload();
     return (void *)api;
 }
 
@@ -2749,9 +3419,13 @@ int start(void *handle)
     (void)handle;
     if(g.api == NULL) return -1;
     g.api->log_utf8("store: start");
-    /* Only queue the refresh: the request needs a real timestamp from the
-     * first on_tick() call or its inactivity timeout would fire at once. */
-    refresh_installed();
+    /* Only queue the health check + refresh: requests need a real timestamp
+     * from the first on_tick() call or their timeout would fire at once. */
+    if(g.cfg_valid) {
+        g.want_health = 1;
+        g.want_installed = 1;
+        g.service_state = SVC_CHECKING;
+    }
     draw_all();
     return 0;
 }
@@ -2771,7 +3445,7 @@ int on_tick(void *handle, uint64_t now_ms, uint32_t dt_ms)
         dirty = 1;
     }
     if(net_poll(now_ms)) dirty = 1;
-    schedule_requests();
+    if(schedule_requests()) dirty = 1;
     qeaf_vf_touch_update(&g_touch, (uint32_t)now_ms);
     if(qeaf_vf_touch_animating(&g_touch)) dirty = 1;
     if(dirty) draw_all();
@@ -2782,6 +3456,27 @@ void on_input(void *handle, const qeaf_input_event_t *event)
 {
     (void)handle;
     if(g.api == NULL || event == NULL || event->type != QEAF_INPUT_TOUCH) return;
+
+    if(g.svc_open) {
+        if(event->pressed) {
+            if(!g.pressed) {
+                g.pressed = 1;
+                g.start_x = event->x;
+                g.start_y = event->y;
+            }
+            draw_all();
+            return;
+        }
+        if(g.pressed) {
+            int tx = event->x - g.start_x;
+            int ty = event->y - g.start_y;
+            g.pressed = 0;
+            if(tx > -24 && tx < 24 && ty > -24 && ty < 24)
+                handle_service_tap(g.start_x, g.start_y);
+            draw_all();
+        }
+        return;
+    }
 
     if(event->pressed) {
         if(!g.pressed) {
@@ -2864,6 +3559,12 @@ int resume(void *handle)
 {
     (void)handle;
     if(g.api) g.api->log_utf8("store: resume");
+    if(config_reload() || g.cfg_valid) {
+        if(g.cfg_valid) {
+            g.want_health = 1;
+            g.want_installed = 1;
+        }
+    }
     draw_all();
     return 0;
 }
@@ -2895,6 +3596,9 @@ void destroy(void *handle)
     g.job_state = JOB_NONE;
     g.pending_install = -1;
     g.pending_uninstall = -1;
+    g.want_health = 0;
     g.want_catalog = 0;
     g.want_installed = 0;
+    g.svc_open = 0;
+    g.banner_visible = 0;
 }
