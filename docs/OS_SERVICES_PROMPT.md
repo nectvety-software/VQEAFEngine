@@ -20,11 +20,18 @@
   `docs/clipboard.md`): 4 loại TEXT/FILE/IMAGE/URI, tối đa 24 mục mới
   nhất, trùng nội dung thì đẩy lên đầu, file legacy `/opt/state/clipboard`
   luôn đồng bộ mục mới nhất.
-- Cỡ chữ hệ thống: Cài đặt → Trợ năng, phần trăm 85–150 lưu ở
-  `/opt/state/font_scale`. App nova-ui tự nhân cỡ trong `nv_text`; shell
-  nhân trong `shell_font`. Với QEAF, runtime cung cấp
-  `qeaf_font_scale_percent()` (ABI v8) và app nhân cỡ chữ Material của mình
-  theo giá trị đó trước khi gọi hàm vẽ chữ (xem mục 3).
+- Cỡ chữ hệ thống: Cài đặt → Trợ năng và Cài đặt → Hiển thị → **Tùy chỉnh
+  hiển thị** (từ 2026-12-19) cho 5 mức 85–150%, lưu ở
+  `/opt/state/font_scale` (kẹp 70..200). Cùng trang Tùy chỉnh hiển thị còn có
+  phông chữ (`/opt/state/font_family`: Roboto/Montserrat/Ubuntu/DejaVu Mono),
+  độ đậm (`/opt/state/font_weight` 0–2), chữ nghiêng (`/opt/state/font_italic`
+  0/1) và thu phóng bố cục shell (`/opt/state/display_scale` 100/110/120).
+  App nova-ui tự nhân cỡ và tự áp family/weight/italic trong
+  `nv_text`/`nv_textw`; shell nhân trong `shell_font` và `SDP()`. Với QEAF,
+  ABI v8 **chỉ** cung cấp `qeaf_font_scale_percent()` (kẹp 85–150) và app nhân
+  cỡ chữ Material của mình theo giá trị đó trước khi gọi hàm vẽ chữ (xem mục
+  3); `font_family`/`font_weight`/`font_italic` **không** có trong ABI v8/v9.
+  Nguồn sự thật đầy đủ: `D:\os-system\LinuxViolet\docs\fonts.md`.
 
 ## Prompt triển khai cho VQEAFEngine (dán nguyên văn khi giao việc)
 
@@ -106,8 +113,16 @@ và cấm app tự làm riêng các phần này:
 - **Không tự giữ clipboard riêng.** Mọi Sao chép/Dán qua `qeaf_clip_*` để
   nội dung dán được ở Files/browser và mọi app khác. Menu nhấn giữ tự vẽ
   được, nhưng hành động phải gọi API dùng chung.
-- **Tôn trọng cỡ chữ hệ thống**: đọc `qeaf_font_scale_percent()` một lần
-  lúc khởi động và nhân cỡ chữ của app theo nó; đừng đoán một hệ số khác.
+- **Tôn trọng cài đặt font của OS**: đọc `qeaf_font_scale_percent()` một lần
+  lúc khởi động và nhân cỡ chữ của app theo nó (ABI v8; runtime kẹp 85–150;
+  v6/v7 trả 100); dùng `qeaf_fonts_scaled_size()`/`fonts::scaled_size` nếu
+  render bằng `org.vqeafengine.fonts`. Đừng đoán một hệ số khác.
+- **Không tuyên bố QEAF theo family/weight/italic của OS:** ABI v8/v9 chưa có
+  API cho `font_family`, `font_weight`, `font_italic` và `.qeapp` không được
+  đọc trực tiếp `/opt/state/font_*`. UI QEAF vẫn dùng font outline riêng theo
+  quy tắc `font-no-pixel-prompt.md`; các cài đặt đó do app native OS
+  (`nv_text`/`nv_textw`, `shell_font`) áp dụng. Xem
+  `D:\os-system\LinuxViolet\docs\fonts.md`.
 - **Không đưa dữ liệu mật vào clipboard**: trường PASSWORD/PIN không có
   nút Sao chép, và `qeaf_clip_set_*` không được gọi với mật khẩu/PIN của
   người dùng. Lịch sử clipboard được lưu bền trên đĩa — chỉ lưu nội dung
@@ -116,4 +131,5 @@ và cấm app tự làm riêng các phần này:
   `/opt/state/clipboard.d` (hoặc `NOVA_STATE_DIR`) dùng chung với hệ điều
   hành; đừng tạo kho riêng trong RAM hay file riêng của app.
 - Tài liệu triển khai đầy đủ: [KEYBOARD.md](KEYBOARD.md),
-  [OS_SERVICES.md](OS_SERVICES.md), [ABI_V8.md](ABI_V8.md).
+  [OS_SERVICES.md](OS_SERVICES.md), [ABI_V8.md](ABI_V8.md); quy tắc font đầy
+  đủ: [font-no-pixel-prompt.md](../ai/prompts/font-no-pixel-prompt.md).

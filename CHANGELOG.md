@@ -3,6 +3,62 @@
 Phiên bản SDK hiện tại: **VQEAF SDK 0.1.0** (`qeaf version`). Nhật ký ghi theo
 phiên bản ABI native và các đợt cập nhật SDK/engine.
 
+## Font & cỡ chữ theo cài đặt OS LinuxViolet — cập nhật tài liệu, prompt & skill (2026-12-20)
+
+- **Khế ước OS:** Cài đặt → Hiển thị → Tùy chỉnh hiển thị (và Trợ năng →
+  Kích thước chữ) ghi `/opt/state/font_family` (0–3 Roboto/Montserrat/Ubuntu/
+  DejaVu Mono), `font_scale` (70–200, preset 85/100/115/130/150),
+  `font_weight` (0–2), `font_italic` (0/1); `display_scale` (85–130, preset
+  100/110/120) chỉ là zoom bố cục shell. Nguồn sự thật:
+  `D:\os-system\LinuxViolet\docs\fonts.md`.
+- **QEAF:** ABI v8 chỉ truyền **cỡ chữ** qua `qeaf_font_scale_percent(api)`
+  (đọc `/opt/state/font_scale`, kẹp 85–150, mặc định 100, v6/v7 trả 100; đọc
+  một lần lúc khởi động); app nhân mọi cỡ chữ bằng
+  `qeaf_fonts_scaled_size`/`fonts::scaled_size` hoặc tương đương. ABI v8/v9
+  **chưa** expose `font_family`/`font_weight`/`font_italic`; `.qeapp` không
+  đọc trực tiếp `/opt/state/font_*` và không tuyên bố đã theo các cài đặt đó.
+  App native dùng `nv_text`/`nv_textw`/`shell_font` để toolkit tự áp scale +
+  family/weight/italic, không nhân đôi, không áp `display_scale`.
+- **Prompt/skill:** `ai/prompts/font-no-pixel-prompt.md` thêm mục “Theo cài đặt
+  hệ điều hành LinuxViolet” (bảng state + QEAF/native + checklist);
+  `.agents/skills/qeafengine-agent/{SKILL.md,PROMPT.md,SKILLS.md,
+  references/font-rule.md,references/troubleshooting.md}` cập nhật rule 8,
+  Recipe 7 (ví dụ `qeaf_fonts_scaled_size`), bảng state và troubleshooting;
+  mirror `ai/skills/qeafengine-agent/` đã sync; đối ứng LinuxViolet
+  `.agents/prompts/font-no-pixel-prompt.md`, `.opencode/skills/novalinux-ui/
+  SKILL.md`, `docs/fonts.md`, `docs/ui-prompt.md`, `docs/ui.md`,
+  `docs/clipboard.md`, `docs/README.md`.
+- **Tài liệu VQEAFEngine:** `docs/FONTS.md` (mục cài đặt font OS + bảng state),
+  `docs/OS_SERVICES_PROMPT.md`, `docs/OS_SERVICES.md` (mục 3 + giới hạn),
+  `docs/FONTS_LIBRARY.md` (font scale là dịch vụ font duy nhất của ABI v8/v9),
+  `docs/ABI_V8.md` (§5 + không thuộc phạm vi API), `docs/KEYBOARD_PROMPT.md`,
+  `docs/README.md`.
+- **Kiểm chứng:** đối chiếu hành vi với mã LinuxViolet (`nova-ui.c`,
+  `shell_core.c`, `screens_system.c`, `screens_chrome.c`, `qeaf_host.c`,
+  `qeaf_os_services.h`); grep 12 file tài liệu/skill; hash mirror skill và
+  prompt hai repo khớp. Chỉ sửa tài liệu/prompt/skill, không đổi runtime,
+  không build/flash; chưa commit/push.
+
+## Quy tắc font mới: không dùng font pixel cho ứng dụng (2026-12-20)
+
+- **Prompt bắt buộc:** `ai/prompts/font-no-pixel-prompt.md` — mặc định dùng font
+  outline/TrueType cho UI ứng dụng; **không dùng font pixel/bitmap/dot-matrix/
+  8×8/8×16 khi thiết kế**, trừ khi nhà phát triển yêu cầu rõ ràng (ghi phạm vi
+  ngoại lệ vào README/changelog app). App phải thực sự render outline qua
+  `org.vqeafengine.fonts` (`qeaf_fonts.h`) hoặc VQGraphies; chỉ đổi
+  `manifest.font` không đủ vì runtime không đọc trường này, và không dùng
+  framebuffer hash để chứng minh font.
+- **Skill cập nhật:** `.agents/skills/qeafengine-agent/SKILL.md` (rule 8 +
+  key reference), `PROMPT.md` (bullet font + quy tắc nghiệm thu font),
+  `references/font-rule.md` (mới); mirror `ai/skills/qeafengine-agent/` đã sync.
+- **Tài liệu:** cảnh báo quy tắc mới đầu `docs/FONTS.md`; index
+  `docs/README.md` trỏ tới prompt.
+- **Đối ứng LinuxViolet:** `.agents/prompts/font-no-pixel-prompt.md`,
+  `.agents/README.md`, `.opencode/skills/novalinux-ui/SKILL.md`,
+  `docs/ui-prompt.md`.
+- **Kiểm chứng:** đọc chéo hai repo, xác nhận mirror; chỉ sửa prompt/tài liệu,
+  không đổi mã runtime, không build/flash.
+
 ## ESP-SDR — bản chuyển `dieron/esp-sdr-lilka` (2026-12-18)
 
 - **`examples/esp-sdr-qeapp-native`** (mới): QEAPP native C freestanding ABI v8

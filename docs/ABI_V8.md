@@ -87,10 +87,16 @@ nên module v8 chạy được cả trên simulator (x86_64) lẫn LinuxViolet.
 
 ## 5. Cỡ chữ hệ thống
 
-- `font_scale_percent()` đọc `/opt/state/font_scale` (Cài đặt → Trợ năng),
-  kẹp **85–150**; mặc định `100`.
+- `font_scale_percent()` đọc `/opt/state/font_scale` (Cài đặt → Trợ năng và
+  Cài đặt → Hiển thị → Tùy chỉnh hiển thị), kẹp **85–150**; mặc định `100`.
 - Trên host/runtime không có bảng v8 (v6/v7), wrapper trả `100` và các thao
   tác khác suy giảm rõ ràng (`-1`/0).
+- **Không thuộc phạm vi API:** các cài đặt `font_family`, `font_weight`,
+  `font_italic` (và zoom bố cục `display_scale` của shell) chưa được truyền
+  xuống QEAF ở ABI v8/v9. Chúng do native OS (`nv_text`/`nv_textw`,
+  `shell_font`) áp dụng; app QEAF dùng font outline riêng và chỉ nhân cỡ theo
+  `font_scale_percent()`. Không đọc trực tiếp `/opt/state/font_*` từ `.qeapp`.
+  Nguồn: `D:\os-system\LinuxViolet\docs\fonts.md`.
 
 ## 6. Wrapper C / Rust
 

@@ -138,6 +138,12 @@ giao diện/installer là tương tự.
 - [Prompt: tích hợp SDK/API với LinuxViolet](../ai/prompts/sdk-os-integration-prompt.md)
   — quy trình hai chiều SDK ↔ OS, audit hợp đồng, ABI v7 timer/storage và ABI v8
 dịch vụ OS, test bắt buộc và định dạng báo cáo.
+- [Prompt: quy tắc font — không dùng font pixel & theo cài đặt OS](../ai/prompts/font-no-pixel-prompt.md)
+  — **bắt buộc (2026-12-20):** mặc định dùng font outline/TrueType cho UI ứng
+  dụng; cấm font pixel/bitmap/8×8 trừ khi nhà phát triển yêu cầu tường minh;
+  UI phải theo cài đặt OS LinuxViolet (`font_family`, `font_scale`,
+  `font_weight`, `font_italic`); QEAF chỉ nhận cỡ chữ qua
+  `qeaf_font_scale_percent()` (85–150), chưa có API family/weight/italic.
 - [Thư viện đồ họa 2D / 3D](GRAPHICS_LIBRARY.md) — `qeaf_game.h`,
   `qeaf_game3d.h`, joystick/particles, sample portrait/landscape, timer v7 và
   giới hạn ABI.
@@ -185,7 +191,8 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
 - [Responsive dimensions](RESPONSIVE.md) — `qeaf_responsive.h`: DPI/xoay/safe
   area/input trong một LayoutMetrics, breakpoint & lưới, reflow giữ state và
   frame pacing/độ trễ chạm.
-- [Font giao diện](FONTS.md) — sáu family, đăng ký Qt, menu và đóng gói.
+- [Font giao diện](FONTS.md) — quy tắc font outline/không pixel, cài đặt font
+  OS LinuxViolet (family/scale/weight/italic), catalog, đăng ký Qt, menu và đóng gói.
 - [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6–v8.
 - [Engine game 2.5D / 3D](GAME_3D.md) — `qeaf_game3d.h`: camera, depth buffer, billboards, iso, SFX.
 - [Render backend](RENDER_BACKEND.md) — `qeaf_render.h`, `backend_soft.h` (bọc rasterizer RGB565) và `backend_gpu.h` (stub lỗi sạch khi thiếu `qeaf_gpu_api`).

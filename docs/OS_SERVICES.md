@@ -82,9 +82,20 @@ int percent = qeaf_font_scale_percent(api); /* 85..150, mặc định 100 */
 - Đọc một lần lúc khởi động, nhân mọi cỡ chữ Material trước khi gọi
   `draw_text_ex` / `qeaf_md_text*`. Runtime làm tròn xuống bội số 8 px; nên
   quy đổi theo ô 8 px (ví dụ `cells = base/8; cells = (cells*percent+50)/100`).
-- Giá trị lưu ở `/opt/state/font_scale` (Cài đặt → Trợ năng). Đổi mức có
-  hiệu lực lần chạy app sau; không poll giữa chừng.
-- Không hard-code hệ số zoom khác.
+  Nếu dùng `org.vqeafengine.fonts`, dùng
+  `qeaf_fonts_scaled_size(logical, percent)` / `fonts::scaled_size` (xem
+  [FONTS_LIBRARY.md](FONTS_LIBRARY.md)).
+- Giá trị lưu ở `/opt/state/font_scale` (Cài đặt → Trợ năng và Cài đặt →
+  Hiển thị → Tùy chỉnh hiển thị; 5 preset 85/100/115/130/150, file chấp nhận
+  70..200). Runtime LinuxViolet đọc và kẹp **85–150**; trên ABI v6/v7 hoặc
+  runtime không có bảng v8 wrapper trả `100`. Đổi mức có hiệu lực lần chạy app
+  sau; không poll giữa chừng. Không hard-code hệ số zoom khác.
+- **Giới hạn phạm vi:** ABI v8/v9 chỉ ánh xạ **cỡ chữ** xuống QEAF. Các cài
+  đặt `font_family`, `font_weight`, `font_italic` và zoom bố cục
+  `display_scale` của shell chỉ dành cho native OS (`nv_text`/`nv_textw`,
+  `shell_font`, `SDP()`); `.qeapp` không có API cho chúng, không được đọc trực
+  tiếp `/opt/state/font_*` và không được tuyên bố đã theo cài đặt đó. Nguồn sự
+  thật đầy đủ: `D:\os-system\LinuxViolet\docs\fonts.md`.
 
 Ví dụ:
 

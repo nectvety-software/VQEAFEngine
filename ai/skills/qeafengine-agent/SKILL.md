@@ -1,6 +1,6 @@
 ---
 name: qeafengine-agent
-description: Develop, inspect, validate, run and document VQEAFEngine QEAPP native apps (C and Rust), the Python QEAF SDK, the Rust tooling crates (vqeaf), and the header-only game layers. Use for .qeapp/.qen ABI v6 (default), v7 (timer/storage on LinuxViolet) v8 (system keyboard IME, shared clipboard history, font scale) and v9 (host-brokered TCP/UDP internet sockets, net.internet), Material UI, per-app font selection from fonts/font_catalog.json, 720x1560 canvas, qeaf-sim v6 runtime, package signatures, touch input, framebuffer proof, .vqea bundles, and the VQEAF virtual device. Never use MRE/VXP/VXPEmu.
+description: Develop, inspect, validate, run and document VQEAFEngine QEAPP native apps (C and Rust), the Python QEAF SDK, the Rust tooling crates (vqeaf), and the header-only game layers. Use for .qeapp/.qen ABI v6 (default), v7 (timer/storage on LinuxViolet) v8 (system keyboard IME, shared clipboard history, font scale) and v9 (host-brokered TCP/UDP internet sockets, net.internet), Material UI, outline-font UI rule (never pixel/bitmap fonts unless the developer explicitly requests), LinuxViolet OS font settings (font scale via ABI v8; family/weight/italic native-only), per-app font selection from fonts/font_catalog.json, 720x1560 canvas, qeaf-sim v6 runtime, package signatures, touch input, framebuffer proof, .vqea bundles, and the VQEAF virtual device. Never use MRE/VXP/VXPEmu.
 ---
 
 # QEAFEngine Agent
@@ -41,12 +41,26 @@ for VQEAFEngine-specific behaviour.
    `on_input()` receives **canvas** coordinates (720×1560). Panel = canvas × 1.5.
 7. Prove UI work with a real `.qeapp` run: lifecycle log, pixel hash and a
    screenshot or raw framebuffer. A static code review is not a runtime PASS.
-8. `manifest.font` is **design/SDK metadata**, not a runtime font selector:
-   LinuxViolet and `qeaf-sim` render the built-in 8×8 ASCII face and never read
-   it. Never hardcode a `.ttf` path and never assume the IDE font equals the app
-   font. The SDK validates the id; an app that needs a TTF must ship it and
-   render it itself (VQGraphies). Do not use a host hash change to prove font
-   selection.
+8. **Font rule (2026-12-20): default to outline/TrueType fonts for every app UI;
+   never design with pixel/bitmap/dot-matrix/8×8/8×16 fonts unless the developer
+   explicitly requests it; and UI text must follow LinuxViolet OS font settings.**
+   Use bundled outline families (`roboto`, `be-vietnam-pro`, `inter`, ...) through
+   `org.vqeafengine.fonts` (`qeaf_fonts.h`, docs/FONTS_LIBRARY.md) or VQGraphies;
+   the runtime's 8×8 ASCII face is a technical fallback only. `manifest.font` is
+   **design/SDK metadata**, not a runtime font selector: LinuxViolet and
+   `qeaf-sim` never read it, so do not claim it changes app text and do not use a
+   host hash change to prove font selection. Never hardcode a `.ttf` path. OS
+   settings contract: QEAF gets only **font size** via
+   `qeaf_font_scale_percent(api)` (ABI v8; read once at startup, runtime clamps
+   85–150, returns 100 on v6/v7) and must scale every text size with
+   `qeaf_fonts_scaled_size`/`fonts::scaled_size` or equivalent; ABI v8/v9 does
+   **not** expose `font_family`/`font_weight`/`font_italic` — never claim they
+   apply or read `/opt/state/font_*` directly. Native OS apps use
+   `nv_text`/`nv_textw`, which apply scale + family/weight/italic automatically
+   (`D:\os-system\LinuxViolet\docs\fonts.md`). If the developer explicitly asks
+   for a pixel font, record the exception scope in the app README/changelog.
+   Full rule: `ai/prompts/font-no-pixel-prompt.md` and
+   `references/font-rule.md`.
 9. There is no `rust/` engine and no `qeaf-engine.exe`/`qeaf-sdk.exe`. Runtime is
    `qeaf-sim`; Python SDK is `sdk/cli/qeaf.py`; Rust tooling is `crates/`.
 10. Keep hot paths bounded; the app runtime is immediate-mode and
@@ -89,6 +103,11 @@ for VQEAFEngine-specific behaviour.
 - `docs/VM.md` — virtual device, simulator, touch bridge, screenshots.
 - `docs/UI_DESIGNER.md` — designer and live sync.
 - `docs/FONTS.md` — font catalog, `manifest.font`, per-app selection, licensing.
+- `references/font-rule.md` — **font rule (2026-12-20): outline/TrueType by
+  default, no pixel/bitmap/8×8 fonts unless the developer explicitly requests;
+  follow LinuxViolet OS font settings (QEAF only gets `qeaf_font_scale_percent`,
+  85–150)**; canonical prompt `ai/prompts/font-no-pixel-prompt.md`; OS settings
+  source of truth `D:\os-system\LinuxViolet\docs\fonts.md`.
 - `docs/GAME_ENGINE.md` — `qeaf_game.h` 2D layer.
 - `docs/GAME_3D.md` — `qeaf_game3d.h` 2.5D/3D layer.
 - `docs/VQGRAPHIES.md` — bundled VQGraphies/VQEABI, `libraries: ["vqgraphies"]`, ABI v9 net helpers.

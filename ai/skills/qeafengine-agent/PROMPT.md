@@ -69,14 +69,29 @@ nếu có thể đặt trong overlay.
   SHA-256 payload. SDK/IDE vẫn là cổng kiểm/quản lý trust.
 - Không được đổi thứ tự field của bảng API. Nếu cần mở rộng, tạo revision mới
   và giữ prefix cũ byte-identical.
-- **Font của app** là `manifest.font`, một id trong `fonts/font_catalog.json`:
-  `roboto` (mặc định), `google-sans-flex`, `ubuntu`, `kanit`, `prompt`,
-  `bitcount-single`. Bỏ trống = mặc định. Id lạ bị **Python SDK** từ chối khi
-  build/validate (`font must be one of: …`). Gói `.qeapp` không mang theo file
-  `.ttf`. **Giới hạn đã kiểm 14/12/2026:** cả `qeaf-sim` **và LinuxViolet**
-  không đọc `manifest.font`; runtime vẽ face 8×8 ASCII. Đừng dùng hash trên
-  host/thiết bị để chứng minh đổi font; app muốn TTF phải tự mang font và tự
-  render (VQGraphies).
+- **Font của app — quy tắc mới (2026-12-20):** mặc định dùng font
+  outline/TrueType cho mọi giao diện ứng dụng; **không dùng font
+  pixel/bitmap/dot-matrix/8×8/8×16 khi thiết kế, trừ khi nhà phát triển yêu cầu
+  rõ ràng**. Dùng family trong `fonts/font_catalog.json` (`roboto` fallback,
+  `be-vietnam-pro`, `inter`, ...) qua thư viện `org.vqeafengine.fonts`
+  (`qeaf_fonts.h`, docs/FONTS_LIBRARY.md) hoặc VQGraphies; face 8×8 ASCII của
+  runtime chỉ là fallback kỹ thuật, không phải lựa chọn thiết kế. `manifest.font`
+  là **metadata thiết kế/SDK**, không phải runtime selector: **cả `qeaf-sim` và
+  LinuxViolet đều không đọc** trường này, nên đừng dùng nó để tuyên bố đã đổi
+  font và đừng dùng hash framebuffer để chứng minh chọn font. Không hardcode
+  đường dẫn `.ttf`. **Cài đặt font của OS LinuxViolet:** UI phải theo phông
+  chữ/cỡ chữ/độ đậm/chữ nghiêng của hệ thống (`/opt/state/font_family`,
+  `font_scale`, `font_weight`, `font_italic`; nguồn sự thật:
+  `D:\os-system\LinuxViolet\docs\fonts.md`). App QEAF **chỉ** nhận cỡ chữ qua
+  `qeaf_font_scale_percent(api)` (ABI v8, đọc một lần lúc khởi động, runtime
+  kẹp 85–150, v6/v7 trả 100) và phải nhân mọi cỡ chữ bằng
+  `qeaf_fonts_scaled_size`/`fonts::scaled_size` hoặc tương đương; ABI v8/v9
+  **chưa** có API cho `font_family`/`font_weight`/`font_italic` nên không được
+  tuyên bố đã áp dụng, không đọc trực tiếp `/opt/state/font_*`. App native
+  dùng `nv_text`/`nv_textw` (tự áp scale + family/weight/italic; không nhân
+  đôi, không áp thêm `display_scale` của shell). Nếu developer yêu cầu ngoại lệ
+  pixel font, ghi rõ phạm vi vào README/changelog của app. Chi tiết:
+  `ai/prompts/font-no-pixel-prompt.md` và `references/font-rule.md`.
 - **Run phải hiện đúng thiết kế.** `template_qeapp_native/src/main.c` không được
   vẽ UI bằng tay; nó chỉ gọi `vqeaf_design_draw()` từ `ui_design.h` do designer
   sinh. Sửa `design/ui.json` rồi build lại là khung máy ảo đổi theo. Điều kiện
@@ -170,7 +185,14 @@ tooling `crates/` và test host của `sdk/rust`.
 - Với thay đổi font: `qeaf.py build/validate` phải chấp nhận id hợp lệ và từ
   chối id lạ. Cả host và LinuxViolet đều **không** đọc `manifest.font`, nên
   không có framebuffer hash nào để chứng minh; ghi rõ giới hạn này thay vì báo
-  PASS giả. Font TTF chỉ đổi được khi app tự mang font và tự render.
+  PASS giả. Font outline chỉ đổi được khi app tự mang font và tự render
+  (`org.vqeafengine.fonts`/VQGraphies); nghiệm thu bằng code gọi renderer
+  outline + ảnh chụp có glyph outline tiếng Việt, không phải bằng hash. Mặc
+  định **không** chấp nhận font pixel/bitmap trừ khi có yêu cầu tường minh của
+  developer (`ai/prompts/font-no-pixel-prompt.md`). Với cài đặt OS: kiểm
+  `qeaf_font_scale_percent()` trả 85/150 theo `/opt/state/font_scale` (và 100
+  trên v6/v7), mọi cỡ chữ nhân theo; ở 85/100/150% không tràn/cắt; không kiểm
+  hay tuyên bố family/weight/italic của OS cho QEAF vì ABI v8/v9 không cung cấp.
 - Với game header: chạy `python -m unittest product.vqeafengine.test_game` và
   `product.vqeafengine.test_game3d`, cộng test demo tương ứng; header phải không
   sinh undefined symbol.

@@ -29,8 +29,13 @@ cargo run --locked -p qeaf-cli -- inspect  MyApp\build\releases\MyApp.qeapp --js
 cargo run --locked -p qeaf-cli -- validate MyApp\build\releases\MyApp.qeapp
 ```
 
-Đổi font app: sửa `manifest.json` → `"font": "kanit"` (hoặc dùng combo **Font**
-trong UI Designer). Danh mục: `fonts/font_catalog.json`. Xem Recipe 7.
+Chọn font app (mặc định **outline/TrueType**, không dùng pixel/bitmap font trừ
+khi developer yêu cầu rõ ràng; phải theo cài đặt font/cỡ chữ của OS LinuxViolet
+— xem Recipe 7): khai báo `manifest.json` → `"font": "kanit"` (hoặc combo
+**Font** trong UI Designer) và **render outline thật** trong app
+(`org.vqeafengine.fonts`/VQGraphies). `manifest.font` chỉ là metadata; cỡ chữ
+app QEAF nhân theo `qeaf_font_scale_percent()`; xem
+`ai/prompts/font-no-pixel-prompt.md` và `D:\os-system\LinuxViolet\docs\fonts.md`.
 
 ---
 
@@ -329,6 +334,29 @@ dòng chữ; không vẽ thêm nền riêng bên dưới.
 
 ## Recipe 7 — Chọn font cho ứng dụng (catalog 15 family)
 
+> **Quy tắc font mới (2026-12-20):** thiết kế UI mặc định dùng **font
+> outline/TrueType**; **không dùng font pixel/bitmap/8×8/8×16**, kể cả
+> `bitcount-single` hay face 8×8 runtime, **trừ khi nhà phát triển yêu cầu rõ
+> ràng**. Chỉ đổi `manifest.font` **không** làm app đổi font; app phải render
+> outline qua `org.vqeafengine.fonts` (`qeaf_fonts.h`) hoặc VQGraphies. Prompt
+> đầy đủ: `ai/prompts/font-no-pixel-prompt.md`; rule ngắn:
+> `references/font-rule.md`.
+>
+> **Theo cài đặt font của OS LinuxViolet (bắt buộc):**
+> - **Cỡ chữ:** đọc `qeaf_font_scale_percent(api)` **một lần lúc khởi động**
+>   (ABI v8; runtime đọc `/opt/state/font_scale`, mặc định 100, **kẹp
+>   85–150**; ABI v6/v7 hoặc thiếu v8 trả `100`). Nhân mọi cỡ chữ Material
+>   qua `qeaf_fonts_scaled_size(logical, percent)` / `fonts::scaled_size`
+>   hoặc quy đổi ô 8 px tương đương. Không hard-code zoom riêng, không poll.
+> - **Phông/độ đậm/nghiêng:** ABI v8/v9 **chưa** có API cho `font_family`,
+>   `font_weight`, `font_italic`; `.qeapp` không được đọc trực tiếp
+>   `/opt/state/font_*` và không được tuyên bố các cài đặt đó đã áp dụng —
+>   dùng font outline riêng của app (`org.vqeafengine.fonts`/VQGraphies).
+> - App native OS (nova-ui) dùng `nv_text`/`nv_textw` để toolkit tự áp scale
+>   + family/weight/italic; không nhân đôi và không áp thêm `display_scale`
+>   (zoom bố cục shell). Nguồn sự thật:
+>   `D:\os-system\LinuxViolet\docs\fonts.md`.
+
 Font của app **không** phải font của IDE. Nguồn sự thật duy nhất là
 `fonts/font_catalog.json`; các nơi đọc nó:
 
@@ -340,7 +368,7 @@ Font của app **không** phải font của IDE. Nguồn sự thật duy nhất 
 
 15 id, mặc định là `ubuntu`; `roboto` là fallback tiếng Việt. Sáu id gốc:
 `google-sans-flex` · `roboto` · `ubuntu` · `kanit` · `prompt` ·
-`bitcount-single`; sau đó `montserrat` · `tiktok-sans` · `noto-sans-cuneiform` ·
+`bitcount-single` (pixel-style, **không dùng cho UI mặc định**); sau đó `montserrat` · `tiktok-sans` · `noto-sans-cuneiform` ·
 `be-vietnam-pro` · `inter` · `open-sans` · `noto-sans` · `oswald` ·
 `playfair-display`.
 
@@ -349,6 +377,23 @@ Cách chọn, theo thứ tự ưu tiên:
 1. **UI Designer** → combo **Font** ở header. Ghi ngay `design/ui.json`,
    `manifest.json` và `src/ui_design.h` (`#define VQEAF_DESIGN_FONT`).
 2. **Bằng tay**: thêm `"font": "kanit"` vào `manifest.json`.
+
+Áp cỡ chữ OS khi vẽ outline (ví dụ C):
+
+```c
+#include "qeaf_os_services.h"
+#include "qeaf_fonts.h"
+
+int pct = qeaf_font_scale_percent(api); /* đọc một lần lúc khởi động: 85..150 */
+qeaf_fonts_style_t st = qeaf_fonts_style(
+    QEAF_FONTS_FAMILY_ROBOTO, QEAF_FONTS_REGULAR,
+    qeaf_fonts_scaled_size(24, pct), 0xFFFF, 0x0000);
+int w = qeaf_fonts_measure(&st, "Xin chào");
+```
+
+Kiểm tra trên runtime: đặt `/opt/state/font_scale` = 85/150, gọi
+`qeaf_font_scale_percent()` (hoặc chạy app trên `qeaf-run-host`) và xem cỡ chữ
+nhân đúng; ở 85/100/150% bố cục không cắt chữ quan trọng.
 
 Verify metadata và validation (host không đổi render):
 

@@ -93,6 +93,20 @@ Hai nơi phải khớp: `app/font_manager.py` và `sdk/cli/qeaf.py`.
 LinuxViolet và `qeaf-sim` đều dùng face 8×8, nên không dùng hash host/thiết bị
 để xác nhận đổi font. Font không nằm trong gói `.qeapp`; muốn TTF phải tự render.
 
+**Quy tắc font mới (2026-12-20):** mặc định dùng font **outline/TrueType** cho
+UI; **không dùng font pixel/bitmap/8×8/8×16 khi thiết kế**, trừ khi developer
+yêu cầu rõ ràng (ghi phạm vi ngoại lệ). Dùng `org.vqeafengine.fonts`
+(`qeaf_fonts.h`) hoặc VQGraphies; xem `ai/prompts/font-no-pixel-prompt.md` và
+`references/font-rule.md`.
+
+**Cỡ chữ theo OS LinuxViolet:** `qeaf_font_scale_percent(api)` (ABI v8) đọc
+`/opt/state/font_scale`, kẹp 85–150, trả 100 trên v6/v7; đọc một lần lúc khởi
+động và nhân mọi cỡ chữ (`qeaf_fonts_scaled_size`/`fonts::scaled_size`). Nếu
+cỡ chữ không đổi: kiểm app có gọi hàm này không, app đã chạy lại sau khi đổi
+Cài đặt chưa, và có hard-code hệ số zoom khác không. ABI v8/v9 **không** cung
+cấp `font_family`/`font_weight`/`font_italic` cho `.qeapp` — đừng tìm cách đọc
+`/opt/state/font_*`; đó là cài đặt native OS (`nv_text`/`nv_textw`).
+
 ## 6. Thiết kế → Run
 
 | Triệu chứng | Nguyên nhân |

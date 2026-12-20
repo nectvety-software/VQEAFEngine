@@ -1,5 +1,22 @@
 # Font trong VQEAFEngine
 
+> **Quy tắc font mới (2026-12-20) — bắt buộc cho AI Agent và mọi thiết kế UI:**
+> mặc định dùng **font outline/TrueType** (Roboto, Be Vietnam Pro, Inter,
+> Ubuntu, Google Sans Flex, ...) cho giao diện ứng dụng. **Không dùng font
+> pixel/bitmap/dot-matrix/8×8/8×16 khi thiết kế**, kể cả face 8×8 mặc định của
+> runtime hay `bitcount-single`, **trừ khi nhà phát triển yêu cầu rõ ràng**
+> (khi đó ghi phạm vi ngoại lệ vào README/changelog app). Chỉ đổi
+> `manifest.font` **không** đủ vì runtime không đọc trường này; app phải thực
+> sự render outline qua `org.vqeafengine.fonts` (`qeaf_fonts.h`,
+> [FONTS_LIBRARY.md](FONTS_LIBRARY.md)) hoặc VQGraphies. **UI cũng phải theo
+> cài đặt font của OS LinuxViolet:** app QEAF chỉ nhận cỡ chữ qua
+> `qeaf_font_scale_percent()` (ABI v8, kẹp 85–150, v6/v7 trả 100) và nhân mọi
+> cỡ chữ theo giá trị đó; `font_family`/`font_weight`/`font_italic` là cài đặt
+> native OS, chưa có trong ABI v8/v9. Prompt đầy đủ:
+> [`ai/prompts/font-no-pixel-prompt.md`](../ai/prompts/font-no-pixel-prompt.md);
+> rule rút gọn cho skill: `.agents/skills/qeafengine-agent/references/font-rule.md`;
+> nguồn sự thật cài đặt OS: `D:\os-system\LinuxViolet\docs\fonts.md`.
+
 Có **hai** nơi dùng font, không được lẫn:
 
 | Nơi | Font | Ai quản lý |
@@ -22,6 +39,34 @@ các TTF trong `fonts/`.
 
 Font của IDE **không** ảnh hưởng tới chữ bên trong ứng dụng QEAPP. Muốn đổi chữ
 của ứng dụng thì đổi font của **dự án**, không phải font của IDE.
+
+## Cài đặt font của OS LinuxViolet (nguồn: `LinuxViolet/docs/fonts.md`)
+
+Cài đặt → Hiển thị → **Tùy chỉnh hiển thị** và Cài đặt → Trợ năng → **Kích
+thước chữ** ghi vào `/opt/state/`:
+
+| File | Giá trị | Mặc định | Ý nghĩa |
+| --- | --- | --- | --- |
+| `font_family` | `0..3` | `0` Roboto | Roboto / Montserrat / Ubuntu / DejaVu Mono |
+| `font_scale` | `70..200`, preset `85/100/115/130/150` | `100` | Cỡ chữ toàn hệ thống |
+| `font_weight` | `0..2` | `0` | Chuẩn / Đậm vừa / Đậm (synthetic ink) |
+| `font_italic` | `0/1` | `0` | Chữ nghiêng (synthetic shear ~22%) |
+| `display_scale` | `85..130`, preset `100/110/120` | `100` | Zoom bố cục chỉ của shell, không phải cỡ chữ app |
+
+- **App native OS (nova-ui/shell VQE):** `nv_text`/`nv_textw`/`shell_font` tự
+  áp dụng cả bốn cài đặt family/scale/weight/italic; app truyền cỡ `s` gốc và
+  không tự nhân thêm hay áp `display_scale`.
+- **App QEAF:** ABI v8 chỉ ánh xạ **cỡ chữ**: `qeaf_font_scale_percent(api)`
+  đọc `/opt/state/font_scale`, kẹp **85–150**, mặc định 100 (v6/v7 cũng trả
+  100). Đọc một lần lúc khởi động, nhân mọi cỡ chữ theo
+  `qeaf_fonts_scaled_size()`/`fonts::scaled_size`; đổi cài đặt có hiệu lực ở
+  lần chạy app sau.
+- **Chưa có API QEAF cho `font_family`/`font_weight`/`font_italic`** trong ABI
+  v8/v9: `.qeapp` không đọc trực tiếp `/opt/state/font_*`, không tuyên bố đã
+  theo family/weight/italic của OS; font UI vẫn do app chọn theo thiết kế
+  (outline/TrueType, không pixel font).
+- “Đặt lại mặc định” xoá `font_family`/`font_weight`/`font_italic` và trả
+  `font_scale` về 100%; `display_scale` của shell không bị đặt lại.
 
 ## Nguồn sự thật duy nhất: `fonts/font_catalog.json`
 
@@ -71,7 +116,7 @@ mới). Ubuntu thiếu phần lớn glyph tiếng Việt có dấu nên preview/
 | `ubuntu` | Ubuntu | Regular / SemiBold (= Bold) / Bold | **mặc định của dự án**; thiếu nhiều glyph tiếng Việt |
 | `kanit` | Kanit | Regular / SemiBold / Bold | tiêu đề, nhãn nút, badge |
 | `prompt` | Prompt | Regular / SemiBold / Bold | nội dung dài, phụ đề |
-| `bitcount-single` | Bitcount Single | Regular / SemiBold / Bold | **chỉ** tiêu đề/trang trí; dưới 20 px rất khó đọc |
+| `bitcount-single` | Bitcount Single | Regular / SemiBold / Bold | **pixel-style, không dùng cho UI mặc định**; chỉ tiêu đề/trang trí khi developer yêu cầu tường minh; dưới 20 px rất khó đọc |
 | `montserrat` | Montserrat | Regular / SemiBold / Bold | sans hình học, tiêu đề/thương hiệu |
 | `tiktok-sans` | TikTok Sans | Regular / SemiBold / Bold | sans hiện đại, tiêu đề/nút |
 | `noto-sans-cuneiform` | Noto Sans Cuneiform | Regular (cả 3 weight) | chữ hình nêm `U+12000..U+1254F`; không có tiếng Việt |
