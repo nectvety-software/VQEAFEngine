@@ -1,0 +1,19 @@
+{
+  "format": "VQEAF QEAPP Project",
+  "format_version": 1,
+  "kind": "qeapp",
+  "engine_version": "1.0.0",
+  "name": "Night Racer",
+  "app_name": "night_racer",
+  "app_id": "7502829",
+  "template": "qeapp-native",
+  "package_name": "org.vqeaf.night-racer",
+  "created_at": "2026-12-20T14:45:30.348380+00:00",
+  "modified_at": "2026-12-20T14:45:30.348380+00:00",
+  "qeapp": {
+    "id": "org.vqeaf.night-racer",
+    "entry": "native/arm64/app.qen",
+    "format_version": 2,
+    "package_basename": "night-racer"
+  }
+}

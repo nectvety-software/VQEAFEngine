@@ -181,6 +181,12 @@ if errorlevel 1 goto :failed
 echo [TEST] test_menu.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_menu.py"
 if errorlevel 1 goto :failed
+echo [TEST] test_shore.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_shore.py"
+if errorlevel 1 goto :failed
+echo [TEST] test_aa.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_aa.py"
+if errorlevel 1 goto :failed
 echo [TEST] test_sim_arena_bound.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_sim_arena_bound.py"
 if errorlevel 1 goto :failed
@@ -248,6 +254,12 @@ echo [TEST] examples/moments-qeapp-native
 if errorlevel 1 goto :failed
 echo [TEST] examples/multiscreen-ui-qeapp-native
 "%VENV_PY%" "%ROOT_DIR%examples\multiscreen-ui-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/night-racer-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\night-racer-qeapp-native\tests\test_project.py"
+if errorlevel 1 goto :failed
+echo [TEST] examples/shore-ui-qeapp-native
+"%VENV_PY%" "%ROOT_DIR%examples\shore-ui-qeapp-native\tests\test_project.py"
 if errorlevel 1 goto :failed
 echo [TEST] template_qeapp_native
 "%VENV_PY%" "%ROOT_DIR%template_qeapp_native\tests\test_project.py"

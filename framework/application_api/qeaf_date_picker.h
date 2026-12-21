@@ -19,6 +19,7 @@
 
 #include "qeaf_api.h"
 #include "qeaf_fonts.h"
+#include "qeaf_os_services.h"
 
 #define QEAF_DPICK_COLUMNS 7
 #define QEAF_DPICK_ROWS 6
@@ -66,6 +67,8 @@ typedef struct {
     qeaf_cal_theme_t theme;
     qeaf_cal_hit_t press;
     int32_t expanded;     /* month menu open */
+    int32_t editing;      /* system IME active */
+    char edit_text[24];
 } qeaf_date_picker_t;
 
 /* Layout derived from the dialog rect, in canvas pixels. */
@@ -120,6 +123,19 @@ static inline char *qeaf_cal_put_str(char *p, const char *s)
 {
     while(*s != '\0') *p++ = *s++;
     return p;
+}
+
+static inline void qeaf_cal_copy(char *dst, size_t cap, const char *src)
+{
+    size_t i = 0;
+    if(dst == NULL || cap == 0) return;
+    if(src != NULL) {
+        while(src[i] != '\0' && i + 1 < cap) {
+            dst[i] = src[i];
+            i++;
+        }
+    }
+    dst[i] = '\0';
 }
 
 static inline char *qeaf_cal_put_int(char *p, int32_t v)
@@ -307,6 +323,61 @@ static inline char *qeaf_date_format_month(char *out, size_t cap,
     return out;
 }
 
+/* "2026-08-17" */
+static inline char *qeaf_date_format_iso(char *out, size_t cap, qeaf_date_t date)
+{
+    char buf[16];
+    char *p = buf;
+    if(out == NULL || cap == 0) return out;
+    p = qeaf_cal_put_int(p, date.year);
+    *p++ = '-';
+    *p++ = (char)('0' + (date.month / 10) % 10);
+    *p++ = (char)('0' + date.month % 10);
+    *p++ = '-';
+    *p++ = (char)('0' + (date.day / 10) % 10);
+    *p++ = (char)('0' + date.day % 10);
+    *p = '\0';
+    qeaf_cal_copy(out, cap, buf);
+    return out;
+}
+
+/* Accepts YYYY-MM-DD, YYYY/MM/DD, DD-MM-YYYY, YYYYMMDD and an ISO datetime
+ * prefix. Returns 1 when the parsed date is valid. */
+static inline int qeaf_date_parse(const char *text, qeaf_date_t *out)
+{
+    int32_t v[3] = { 0, 0, 0 };
+    int32_t n = 0;
+    int32_t digits = 0;
+    qeaf_date_t date;
+    if(text == NULL || out == NULL) return 0;
+    for(const char *p = text; *p != '\0'; p++) {
+        if(*p >= '0' && *p <= '9') {
+            if(digits >= 8) return 0;
+            v[n] = v[n] * 10 + (*p - '0');
+            digits++;
+        } else if(*p == '-' || *p == '/' || *p == ' ' || *p == '.') {
+            if(digits == 0 || n >= 2) return 0;
+            n++;
+            digits = 0;
+        } else if(*p == 'T') {
+            break;
+        } else {
+            return 0;
+        }
+    }
+    if(n == 2) {
+        if(v[0] > 31) date = qeaf_date_make(v[0], v[1], v[2]);
+        else date = qeaf_date_make(v[2], v[1], v[0]);
+    } else if(n == 0 && digits == 8) {
+        date = qeaf_date_make(v[0] / 10000, (v[0] / 100) % 100, v[0] % 100);
+    } else {
+        return 0;
+    }
+    if(!qeaf_date_valid(date)) return 0;
+    *out = date;
+    return 1;
+}
+
 /* ---- layout ------------------------------------------------------------ */
 static inline int qeaf_cal_inside(int32_t x, int32_t y, int32_t rx, int32_t ry,
                                  int32_t rw, int32_t rh)
@@ -324,10 +395,10 @@ static inline qeaf_cal_layout_t qeaf_cal_layout(const qeaf_date_picker_t *picker
     l.pad = w * 30 / 672;
     l.header_y = picker->y + h * 38 / 1000;
     l.title_y = picker->y + h * 95 / 1000;
-    l.title_size = w * 44 / 672;
+    l.title_size = w * 50 / 672;
     l.divider_y = picker->y + h * 180 / 1000;
     l.month_y = picker->y + h * 212 / 1000;
-    l.month_size = w * 26 / 672;
+    l.month_size = w * 30 / 672;
     l.weekday_y = picker->y + h * 282 / 1000;
     l.grid_y = picker->y + h * 330 / 1000;
     l.cell_w = (w - 2 * l.pad) / QEAF_DPICK_COLUMNS;
@@ -452,8 +523,8 @@ static inline qeaf_cal_hit_t qeaf_cal_hit_test(qeaf_date_picker_t *picker,
         return hit;
     }
 
-    int32_t ok_w = qeaf_cal_text_w("OK", 22);
-    int32_t cancel_w = qeaf_cal_text_w("Cancel", 22);
+    int32_t ok_w = qeaf_cal_text_w("OK", 24);
+    int32_t cancel_w = qeaf_cal_text_w("Cancel", 24);
     int32_t ok_x = picker->x + picker->w - l.pad - ok_w;
     int32_t cancel_x = ok_x - 44 - cancel_w;
     if(qeaf_cal_inside(x, y, cancel_x - 8, l.footer_y - 14, cancel_w + 16, 48)) {
@@ -516,6 +587,69 @@ static inline int32_t qeaf_cal_touch(qeaf_date_picker_t *picker, int32_t x,
     }
 }
 
+/* ---- system IME editing ------------------------------------------------ */
+/* Starts the OS keyboard with the selected date. Returns the IME request id,
+ * or -1 when ABI v8 / the system IME is unavailable. */
+static inline int qeaf_cal_edit_begin(const qeaf_app_api_v6 *api,
+                                      qeaf_date_picker_t *picker)
+{
+    char initial[24];
+    if(api == NULL || picker == NULL || picker->editing) return -1;
+    qeaf_date_format_iso(initial, sizeof(initial), picker->selected);
+    int request = qeaf_ime_request(api, QEAF_IME_TEXT, initial);
+    if(request < 0) return -1;
+    picker->editing = 1;
+    qeaf_cal_copy(picker->edit_text, sizeof(picker->edit_text), initial);
+    return request;
+}
+
+/* Call from on_tick. 0 waiting, 1 committed, -1 cancelled; a committed
+ * YYYY-MM-DD / DD-MM-YYYY / YYYYMMDD text updates selected + shown. */
+static inline int qeaf_cal_edit_poll(const qeaf_app_api_v6 *api,
+                                     qeaf_date_picker_t *picker)
+{
+    char out[24];
+    if(api == NULL || picker == NULL || !picker->editing) return 0;
+    int state = qeaf_ime_poll(api, out, sizeof(out));
+    if(state == 1) {
+        qeaf_date_t parsed;
+        if(qeaf_date_parse(out, &parsed)) {
+            picker->selected = parsed;
+            picker->shown = parsed;
+            picker->focused = parsed;
+        }
+        picker->editing = 0;
+        return 1;
+    }
+    if(state < 0) {
+        picker->editing = 0;
+        return -1;
+    }
+    return 0;
+}
+
+static inline void qeaf_cal_edit_cancel(const qeaf_app_api_v6 *api,
+                                        qeaf_date_picker_t *picker)
+{
+    if(api != NULL && picker != NULL && picker->editing) qeaf_ime_cancel(api);
+    if(picker != NULL) picker->editing = 0;
+}
+
+/* qeaf_cal_touch plus the IME side effects: the pencil opens the OS keyboard,
+ * Cancel closes it. */
+static inline int32_t qeaf_cal_touch_api(const qeaf_app_api_v6 *api,
+                                         qeaf_date_picker_t *picker, int32_t x,
+                                         int32_t y, int pressed)
+{
+    int32_t action = qeaf_cal_touch(picker, x, y, pressed);
+    if(action == QEAF_DPICK_EDIT) {
+        if(qeaf_cal_edit_begin(api, picker) < 0) return QEAF_DPICK_NONE;
+    } else if(action == QEAF_DPICK_CANCEL) {
+        qeaf_cal_edit_cancel(api, picker);
+    }
+    return action;
+}
+
 /* ---- painting ---------------------------------------------------------- */
 static inline void qeaf_cal_line(const qeaf_app_api_v6 *api, int32_t x0,
                                int32_t y0, int32_t x1, int32_t y1,
@@ -552,21 +686,31 @@ static inline void qeaf_cal_draw(const qeaf_app_api_v6 *api,
     int32_t x = picker->x, y = picker->y, w = picker->w, h = picker->h;
 
     (void)api->fill_rounded_rect(x, y, w, h, w * 28 / 672, th->surface);
-    qeaf_cal_text(api, x + l.pad, l.header_y, "Select date", 16, th->muted,
+    qeaf_cal_text(api, x + l.pad, l.header_y, "Select date", 18, th->muted,
                  th->surface);
 
-    char title[32];
-    qeaf_date_format_short(title, sizeof(title), picker->selected);
-    qeaf_cal_text(api, x + l.pad, l.title_y, title, l.title_size, th->on_surface,
-                 th->surface);
+    char title[48];
+    if(picker->editing) {
+        char *p = qeaf_cal_put_str(title, picker->edit_text);
+        p = qeaf_cal_put_str(p, "_");
+        *p = '\0';
+    } else {
+        qeaf_date_format_short(title, sizeof(title), picker->selected);
+    }
+    qeaf_cal_text(api, x + l.pad, l.title_y, title, l.title_size,
+                  picker->editing ? th->accent : th->on_surface, th->surface);
     /* pencil */
     {
         int32_t px = x + w - l.pad - 22;
         int32_t py = l.title_y + l.title_size / 2;
-        qeaf_cal_line(api, px - 10, py + 10, px + 10, py - 10, 6,
-                     picker->press.region == QEAF_DPICK_EDIT
-                         ? th->accent : th->muted);
-        (void)api->fill_rounded_rect(px - 14, py + 8, 6, 6, 2, th->muted);
+        uint16_t pencil = (picker->editing ||
+                           picker->press.region == QEAF_DPICK_EDIT)
+                          ? th->accent : th->muted;
+        qeaf_cal_line(api, px - 7, py + 7, px + 8, py - 8, 6, pencil);
+        for(int32_t i = 0; i < 5; i++)
+            (void)api->fill_rounded_rect(px - 12 + i, py + 10 - i, 4 - i / 2, 1,
+                                        0, pencil);
+        (void)api->fill_rounded_rect(px + 6, py - 13, 6, 6, 2, pencil);
     }
 
     (void)api->fill_rounded_rect(x + l.pad, l.divider_y, w - 2 * l.pad, 1, 0,
@@ -585,7 +729,7 @@ static inline void qeaf_cal_draw(const qeaf_app_api_v6 *api,
 
     for(int32_t col = 0; col < QEAF_DPICK_COLUMNS; col++) {
         qeaf_cal_text_center(api, x + l.pad + col * l.cell_w + l.cell_w / 2,
-                            l.weekday_y, QEAF_DPICK_WEEKDAY_LETTER[col], 16,
+                            l.weekday_y, QEAF_DPICK_WEEKDAY_LETTER[col], 18,
                             th->muted, th->surface);
     }
 
@@ -613,7 +757,7 @@ static inline void qeaf_cal_draw(const qeaf_app_api_v6 *api,
         char number[8];
         char *p = qeaf_cal_put_int(number, day);
         *p = '\0';
-        int32_t size = 20;
+        int32_t size = 22;
         int32_t tw = qeaf_cal_text_w(number, size);
         int32_t text_h = qeaf_fonts_line_height(size);
         qeaf_cal_text(api, cx - tw / 2, cy - text_h / 2, number, size,
@@ -626,13 +770,13 @@ static inline void qeaf_cal_draw(const qeaf_app_api_v6 *api,
     }
 
     {
-        int32_t ok_w = qeaf_cal_text_w("OK", 22);
-        int32_t cancel_w = qeaf_cal_text_w("Cancel", 22);
+        int32_t ok_w = qeaf_cal_text_w("OK", 24);
+        int32_t cancel_w = qeaf_cal_text_w("Cancel", 24);
         int32_t ok_x = x + w - l.pad - ok_w;
         int32_t cancel_x = ok_x - 44 - cancel_w;
-        qeaf_cal_text(api, cancel_x, l.footer_y, "Cancel", 22, th->accent,
+        qeaf_cal_text(api, cancel_x, l.footer_y, "Cancel", 24, th->accent,
                      th->surface);
-        qeaf_cal_text(api, ok_x, l.footer_y, "OK", 22, th->accent, th->surface);
+        qeaf_cal_text(api, ok_x, l.footer_y, "OK", 24, th->accent, th->surface);
     }
 
     if(picker->expanded) {
@@ -645,8 +789,8 @@ static inline void qeaf_cal_draw(const qeaf_app_api_v6 *api,
             int active = picker->shown.month == m + 1;
             qeaf_cal_text_center(api, mx + l.menu_cell_w / 2,
                                 my + (l.menu_cell_h -
-                                      qeaf_fonts_line_height(18)) / 2,
-                                QEAF_DPICK_MONTH_SHORT[m], 18,
+                                      qeaf_fonts_line_height(20)) / 2,
+                                QEAF_DPICK_MONTH_SHORT[m], 20,
                                 active ? th->accent : th->on_surface,
                                 th->surface_alt);
         }

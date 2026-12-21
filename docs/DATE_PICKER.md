@@ -90,6 +90,27 @@ if(action == QEAF_DPICK_CANCEL) { /* đóng dialog */ }
 qeaf_cal_draw(g_api, &g_picker);
 ```
 
+## Nhập bằng bàn phím hệ thống
+
+Nút bút chì mở **system IME** (ABI v8):
+
+```c
+if(qeaf_cal_touch_api(api, &picker, event->x, event->y, event->pressed)
+   == QEAF_DPICK_EDIT) { /* IME đã mở */ }
+
+/* on_tick */
+qeaf_cal_edit_poll(api, &picker);
+```
+
+- `qeaf_cal_edit_begin()` mở IME với text `YYYY-MM-DD`, lưu vào
+  `picker->edit_text` và bật `picker->editing`.
+- `qeaf_cal_edit_poll()` trả `0` đang chờ, `1` đã nhập xong, `-1` bị huỷ. Text
+  chấp nhận `YYYY-MM-DD`, `YYYY/MM/DD`, `DD-MM-YYYY`, `YYYYMMDD` (và prefix
+  ISO datetime); ngày hợp lệ cập nhật `selected`, `shown`, `focused`.
+- `qeaf_cal_edit_cancel()` đóng IME.
+- Trong lúc nhập, tiêu đề hiển thị text đang gõ + con trỏ `_`, bút chì đổi màu
+  accent.
+
 ## Giới hạn
 
 - Component tự vẽ dialog; app quyết định vị trí/kích thước và vòng đời.

@@ -1,0 +1,19 @@
+{
+  "format": "VQEAF QEAPP Project",
+  "format_version": 1,
+  "kind": "qeapp",
+  "engine_version": "1.0.0",
+  "name": "Shore Lab",
+  "app_name": "shore_lab",
+  "app_id": "2511467",
+  "template": "qeapp-native",
+  "package_name": "org.vqeaf.shore-lab",
+  "created_at": "2026-12-21T00:49:51.056960+00:00",
+  "modified_at": "2026-12-21T00:49:51.056960+00:00",
+  "qeapp": {
+    "id": "org.vqeaf.shore-lab",
+    "entry": "native/arm64/app.qen",
+    "format_version": 2,
+    "package_basename": "shore-lab"
+  }
+}

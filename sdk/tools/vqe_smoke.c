@@ -39,9 +39,11 @@
 #include "qeaf_moments.h"
 #include "qeaf_motion.h"
 #include "qeaf_responsive.h"
+#include "qeaf_aa.h"
 #include "qeaf_date_picker.h"
 #include "qeaf_time_picker.h"
 #include "qeaf_menu.h"
+#include "qeaf_shore.h"
 #include "qeaf_gamepad_ui.h"
 #include "qeaf_videoplayer.h"
 #include "qeaf_musicplayer.h"
@@ -300,6 +302,16 @@ static int check_framework(void)
     if(qeaf_resp_columns(&resp_metrics, 160, 12) != 2) return 0;
     if(qeaf_resp_touch_target_dp(QEAF_RESP_INPUT_TOUCH) != 48) return 0;
 
+    /* anti-aliasing canvas: centre solid, edge partially covered */
+    static uint16_t aa_pixels[24 * 24];
+    qeaf_aa_canvas_t aa = qeaf_aa_canvas(aa_pixels, 24, 24, 24);
+    qeaf_aa_clear(&aa, 0);
+    qeaf_aa_disc(&aa, 12, 12, 6, 0xFFFF);
+    if(aa_pixels[12 * 24 + 12] != 0xFFFF) return 0;
+    if(aa_pixels[16 * 24 + 16] == 0xFFFF) return 0;
+    if(aa_pixels[16 * 24 + 16] == 0) return 0;
+    if(aa_pixels[18 * 24 + 18] != 0) return 0;
+
     /* date picker: leap year, weekday, month clamp and grid offset */
     if(qeaf_date_leap(2024) != 1) return 0;
     if(qeaf_date_days_in_month(2025, 2) != 28) return 0;
@@ -335,6 +347,31 @@ static int check_framework(void)
     test_menu.open = 1;
     qeaf_menu_layout(&test_menu, 0, 0, 200, 48, 200, 720, 1560);
     if(qeaf_menu_hit(&test_menu, 20, 80) != 0) return 0;
+
+    /* shore-ui model: tide, timeline, feed, light, keypad, layout, palette */
+    if(qeaf_shore_sin(256) != 256) return 0;
+    qeaf_shore_tide_t shore_tide = qeaf_shore_tide(0, 0);
+    if(shore_tide.level < 0 || shore_tide.level > 1000) return 0;
+    static const uint16_t shore_samples[3] = { 10, 20, 30 };
+    qeaf_shore_timeline_t shore_timeline;
+    if(qeaf_shore_timeline_init(&shore_timeline, shore_samples, 3) != 0) return 0;
+    if(qeaf_shore_timeline_value(&shore_timeline) != 1000) return 0;
+    qeaf_shore_feed_t shore_feed;
+    qeaf_shore_feed_init(&shore_feed);
+    if(qeaf_shore_feed_push(&shore_feed, 1, 10, 1) != 1) return 0;
+    if(qeaf_shore_feed_push(&shore_feed, 1, 10, 1) != 0) return 0;
+    qeaf_shore_light_t shore_light = qeaf_shore_light_init();
+    qeaf_shore_light_brightness(&shore_light, 100);
+    qeaf_shore_light_temperature(&shore_light, 0);
+    if(qeaf_shore_light_warm(&shore_light) != 1000) return 0;
+    qeaf_shore_keypad_t shore_keypad;
+    qeaf_shore_keypad_init(&shore_keypad, 0, 100, 5, 0, 50);
+    int32_t shore_out = 0;
+    if(qeaf_shore_keypad_commit(&shore_keypad, &shore_out) != 1) return 0;
+    qeaf_shore_layout_t shore_layout = qeaf_shore_layout(480, 240,
+                                                          QEAF_SHORE_SHAPE_RECT);
+    if(shore_layout.columns != 2) return 0;
+    if(qeaf_shore_theme(0).bg == qeaf_shore_theme(1).bg) return 0;
 
     /* gamepad UI: an initialised pad is centred with no buttons down */
     qeaf_gamepad_t gp;

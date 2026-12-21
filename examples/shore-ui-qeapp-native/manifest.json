@@ -1,0 +1,26 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 8,
+  "runtime": "native",
+  "id": "org.vqeaf.shore-lab",
+  "name": "Shore Lab",
+  "version": "1.0.0",
+  "description": "ShoreUI model playground on qeaf_shore.h: interactive tide curve with bay switch and scrubbing, normalized timeline, sensor feed with gaps and duplicates, a warm/cool light dimmer, a numeric keypad with range/step validation, responsive layout info and four palette themes.",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "orientation": "portrait",
+  "font": "inter",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive"
+  ],
+  "dependencies": [],
+  "signature": null
+}

@@ -210,6 +210,11 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
   đồng hồ 12 số hoặc bánh xe cuộn, AM/PM, hit-test và kéo snap; chữ Inter outline.
 - [Menus](MENUS.md) — `qeaf_menu.h`: select field floating label, popup/context
   menu, check/separator/submenu, icon callback, keyboard và 2 theme.
+- [ShoreUI](SHORE_UI.md) — `qeaf_shore.h` + `shore_ui.rs`: port model core
+  (tide, timeline, feed, light, keypad, layout, palette) từ ShoreUI (MIT).
+- [Anti-aliasing](AA_GRAPHICS.md) — `qeaf_aa.h`: canvas RGB565 khử răng cưa
+  (disc, rounded rect, Wu line) và rasterizer 3D coverage 2×2 trong
+  `qeaf_game3d.h`.
 - [Font giao diện](FONTS.md) — quy tắc font outline/không pixel, cài đặt font
   OS LinuxViolet (family/scale/weight/italic), catalog, đăng ký Qt, menu và đóng gói.
 - [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6–v8.

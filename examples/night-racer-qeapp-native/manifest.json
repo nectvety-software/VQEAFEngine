@@ -1,0 +1,26 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 8,
+  "runtime": "native",
+  "id": "org.vqeaf.night-racer",
+  "name": "Night Racer",
+  "version": "1.0.0",
+  "description": "3D night city racing game on qeaf_game3d.h: a lit street circuit, rival cars to overtake, speedometer, lap timer and best lap, with on-screen steering, throttle and brake on a 1560x720 landscape canvas.",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "orientation": "landscape",
+  "font": "inter",
+  "min_os": "0.3.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive"
+  ],
+  "dependencies": [],
+  "signature": null
+}

@@ -20,6 +20,7 @@
 
 #include "qeaf_api.h"
 #include "qeaf_fonts.h"
+#include "qeaf_os_services.h"
 
 #define QEAF_TP_HOUR 0
 #define QEAF_TP_MINUTE 1
@@ -39,6 +40,7 @@
 #define QEAF_TP_OK 8
 #define QEAF_TP_WHEEL_HOUR 9
 #define QEAF_TP_WHEEL_MINUTE 10
+#define QEAF_TP_EDIT 11
 
 typedef struct {
     uint16_t surface;
@@ -67,6 +69,8 @@ typedef struct {
     int32_t press_x;
     int32_t press_y;
     int32_t wheel_offset;
+    int32_t editing;      /* system IME active */
+    char edit_text[16];
 } qeaf_time_picker_t;
 
 typedef struct {
@@ -339,6 +343,11 @@ static inline qeaf_tp_hit_t qeaf_tp_hit_test(qeaf_time_picker_t *picker,
     if(picker == NULL) return hit;
     qeaf_tp_layout_t l = qeaf_tp_layout(picker);
 
+    if(qeaf_tp_inside(x, y, picker->x + picker->w - l.pad - 44,
+                      l.header_y - 10, 44, 44)) {
+        hit.region = QEAF_TP_EDIT;
+        return hit;
+    }
     if(qeaf_tp_inside(x, y, l.ampm_x, l.field_y, l.ampm_w, l.ampm_h)) {
         hit.region = QEAF_TP_AM;
         return hit;
@@ -361,8 +370,8 @@ static inline qeaf_tp_hit_t qeaf_tp_hit_test(qeaf_time_picker_t *picker,
         return hit;
     }
     {
-        int32_t ok_w = qeaf_tp_text_w("OK", 22);
-        int32_t cancel_w = qeaf_tp_text_w("Cancel", 22);
+        int32_t ok_w = qeaf_tp_text_w("OK", 24);
+        int32_t cancel_w = qeaf_tp_text_w("Cancel", 24);
         int32_t ok_x = picker->x + picker->w - l.pad - ok_w;
         int32_t cancel_x = ok_x - 44 - cancel_w;
         if(qeaf_tp_inside(x, y, cancel_x - 8, l.footer_y - 14, cancel_w + 16, 48)) {
@@ -499,6 +508,8 @@ static inline int32_t qeaf_tp_touch(qeaf_time_picker_t *picker, int32_t x,
         picker->mode = QEAF_TP_MINUTE;
         qeaf_time_normalize(&picker->hour, &picker->minute);
         return QEAF_TP_WHEEL_MINUTE;
+    case QEAF_TP_EDIT:
+        return QEAF_TP_EDIT;
     case QEAF_TP_CANCEL:
         return QEAF_TP_CANCEL;
     case QEAF_TP_OK:
@@ -506,6 +517,121 @@ static inline int32_t qeaf_tp_touch(qeaf_time_picker_t *picker, int32_t x,
     default:
         return QEAF_TP_NONE;
     }
+}
+
+/* ---- system IME editing ------------------------------------------------ */
+/* Accepts HH:MM, H:MM, HHMM, an optional AM/PM suffix and surrounding
+ * spaces. Returns 1 and writes 0..23 / 0..59 when valid. */
+static inline int qeaf_tp_parse(const char *text, int32_t *hour, int32_t *minute)
+{
+    int32_t values[2] = { 0, 0 };
+    int32_t n = 0;
+    int32_t digits = 0;
+    int am = 0;
+    int pm = 0;
+    int32_t h, m;
+    if(text == NULL) return 0;
+    for(const char *p = text; *p != '\0'; p++) {
+        if(*p >= '0' && *p <= '9') {
+            if(digits >= 4) return 0;
+            values[n] = values[n] * 10 + (*p - '0');
+            digits++;
+        } else if(*p == ':' || *p == ' ' || *p == '.') {
+            if(digits > 0 && n == 0) {
+                n = 1;
+                digits = 0;
+            }
+        } else if(*p == 'A' || *p == 'a') {
+            am = 1;
+        } else if(*p == 'P' || *p == 'p') {
+            pm = 1;
+        } else if(*p == 'M' || *p == 'm') {
+            continue;
+        } else {
+            return 0;
+        }
+    }
+    if(n == 1) {
+        if(digits == 0) return 0;
+        h = values[0];
+        m = values[1];
+    } else if(digits >= 3) {
+        h = values[0] / 100;
+        m = values[0] % 100;
+    } else {
+        h = values[0];
+        m = 0;
+    }
+    if(pm && h < 12) h += 12;
+    if(am && h == 12) h = 0;
+    if(h < 0 || h > 23 || m < 0 || m > 59) return 0;
+    if(hour != NULL) *hour = h;
+    if(minute != NULL) *minute = m;
+    return 1;
+}
+
+/* Opens the OS keyboard with HH:MM. Returns the request id or -1. */
+static inline int qeaf_tp_edit_begin(const qeaf_app_api_v6 *api,
+                                    qeaf_time_picker_t *picker)
+{
+    char initial[8];
+    if(api == NULL || picker == NULL || picker->editing) return -1;
+    initial[0] = (char)('0' + (picker->hour / 10) % 10);
+    initial[1] = (char)('0' + picker->hour % 10);
+    initial[2] = ':';
+    initial[3] = (char)('0' + (picker->minute / 10) % 10);
+    initial[4] = (char)('0' + picker->minute % 10);
+    initial[5] = '\0';
+    int request = qeaf_ime_request(api, QEAF_IME_TEXT, initial);
+    if(request < 0) return -1;
+    picker->editing = 1;
+    for(int i = 0; i < 6; i++) picker->edit_text[i] = initial[i];
+    picker->edit_text[6] = '\0';
+    return request;
+}
+
+/* Call from on_tick: 0 waiting, 1 committed, -1 cancelled. */
+static inline int qeaf_tp_edit_poll(const qeaf_app_api_v6 *api,
+                                   qeaf_time_picker_t *picker)
+{
+    char out[16];
+    if(api == NULL || picker == NULL || !picker->editing) return 0;
+    int state = qeaf_ime_poll(api, out, sizeof(out));
+    if(state == 1) {
+        int32_t h = picker->hour, m = picker->minute;
+        if(qeaf_tp_parse(out, &h, &m)) {
+            picker->hour = h;
+            picker->minute = m;
+        }
+        picker->editing = 0;
+        return 1;
+    }
+    if(state < 0) {
+        picker->editing = 0;
+        return -1;
+    }
+    return 0;
+}
+
+static inline void qeaf_tp_edit_cancel(const qeaf_app_api_v6 *api,
+                                       qeaf_time_picker_t *picker)
+{
+    if(api != NULL && picker != NULL && picker->editing) qeaf_ime_cancel(api);
+    if(picker != NULL) picker->editing = 0;
+}
+
+/* qeaf_tp_touch plus the IME side effects. */
+static inline int32_t qeaf_tp_touch_api(const qeaf_app_api_v6 *api,
+                                        qeaf_time_picker_t *picker, int32_t x,
+                                        int32_t y, int pressed)
+{
+    int32_t action = qeaf_tp_touch(picker, x, y, pressed);
+    if(action == QEAF_TP_EDIT) {
+        if(qeaf_tp_edit_begin(api, picker) < 0) return QEAF_TP_NONE;
+    } else if(action == QEAF_TP_CANCEL) {
+        qeaf_tp_edit_cancel(api, picker);
+    }
+    return action;
 }
 
 /* ---- painting ---------------------------------------------------------- */
@@ -567,14 +693,14 @@ static inline void qeaf_tp_draw_ampm(const qeaf_app_api_v6 *api,
     (void)api->fill_rounded_rect(l.ampm_x, l.field_y, l.ampm_w, l.ampm_h,
                                 l.ampm_h / 2, am_bg);
     qeaf_tp_text_center(api, l.ampm_x + l.ampm_w / 2,
-                        l.field_y + (l.ampm_h - qeaf_fonts_line_height(20)) / 2,
-                        "AM", 20, pm ? th->muted : th->accent, am_bg);
+                        l.field_y + (l.ampm_h - qeaf_fonts_line_height(22)) / 2,
+                        "AM", 22, pm ? th->muted : th->accent, am_bg);
     (void)api->fill_rounded_rect(l.ampm_x, l.field_y + l.ampm_h + 8, l.ampm_w,
                                 l.ampm_h, l.ampm_h / 2, pm_bg);
     qeaf_tp_text_center(api, l.ampm_x + l.ampm_w / 2,
                         l.field_y + l.ampm_h + 8 +
-                        (l.ampm_h - qeaf_fonts_line_height(20)) / 2,
-                        "PM", 20, pm ? th->accent : th->muted, pm_bg);
+                        (l.ampm_h - qeaf_fonts_line_height(22)) / 2,
+                        "PM", 22, pm ? th->accent : th->muted, pm_bg);
 }
 
 static inline void qeaf_tp_draw_dial(const qeaf_app_api_v6 *api,
@@ -592,7 +718,7 @@ static inline void qeaf_tp_draw_dial(const qeaf_app_api_v6 *api,
         char *p = qeaf_tp_put_int(text, n);
         *p = '\0';
         qeaf_tp_text_center(api, cx,
-                            cy - qeaf_fonts_line_height(26) / 2, text, 26,
+                            cy - qeaf_fonts_line_height(26) / 2, text, 30,
                             th->dial_text, th->dial);
     }
     int32_t index = qeaf_tp_hand_index(picker);
@@ -612,10 +738,10 @@ static inline void qeaf_tp_draw_dial(const qeaf_app_api_v6 *api,
         p = selected + 2;
     }
     *p = '\0';
-    int32_t bubble = 30;
+    int32_t bubble = 34;
     qeaf_tp_disc(api, hx, hy, bubble, th->accent);
-    qeaf_tp_text_center(api, hx, hy - qeaf_fonts_line_height(26) / 2, selected,
-                        26, th->surface, th->accent);
+    qeaf_tp_text_center(api, hx, hy - qeaf_fonts_line_height(30) / 2, selected,
+                        30, th->surface, th->accent);
 }
 
 static inline void qeaf_tp_draw_wheel(const qeaf_app_api_v6 *api,
@@ -640,13 +766,23 @@ static inline void qeaf_tp_draw_wheel(const qeaf_app_api_v6 *api,
             char text[8];
             char *p = qeaf_tp_put_int(text, shown);
             *p = '\0';
-            int32_t size = i == 1 ? 52 : 24;
+            int32_t size = i == 1 ? 56 : 26;
             int32_t cy = l.wheel_y + row + (i - 1) * row + picker->wheel_offset;
             qeaf_tp_text_center(api, x + width / 2,
                                 cy - qeaf_fonts_line_height(size) / 2, text,
                                 size, i == 1 ? th->on_surface : th->muted, bg);
         }
     }
+}
+
+static inline void qeaf_tp_pencil(const qeaf_app_api_v6 *api, int32_t cx,
+                                  int32_t cy, uint16_t color)
+{
+    qeaf_tp_line(api, cx - 7, cy + 7, cx + 8, cy - 8, 6, color);
+    for(int32_t i = 0; i < 5; i++)
+        (void)api->fill_rounded_rect(cx - 12 + i, cy + 10 - i, 4 - i / 2, 1, 0,
+                                    color);
+    (void)api->fill_rounded_rect(cx + 6, cy - 13, 6, 6, 2, color);
 }
 
 static inline void qeaf_tp_draw(const qeaf_app_api_v6 *api,
@@ -658,32 +794,55 @@ static inline void qeaf_tp_draw(const qeaf_app_api_v6 *api,
     int32_t x = picker->x, y = picker->y, w = picker->w, h = picker->h;
 
     (void)api->fill_rounded_rect(x, y, w, h, w * 28 / 672, th->surface);
-    qeaf_tp_text(api, x + l.pad, l.header_y, "Select time", 16, th->muted,
+    qeaf_tp_text(api, x + l.pad, l.header_y, "Select time", 18, th->muted,
                  th->surface);
+    qeaf_tp_pencil(api, x + w - l.pad - 16, l.header_y + 10,
+                   picker->editing ? th->accent : th->muted);
 
     char text[8];
-    uint16_t hour_bg = picker->mode == QEAF_TP_HOUR ? th->accent_soft : th->field;
-    uint16_t minute_bg = picker->mode == QEAF_TP_MINUTE ? th->accent_soft : th->field;
-    qeaf_tp_two_digits(text, qeaf_time_hour12(picker->hour));
-    (void)api->fill_rounded_rect(l.hour_x, l.field_y, l.hour_w, l.field_h, 18,
-                                hour_bg);
-    qeaf_tp_text_center(api, l.hour_x + l.hour_w / 2,
-                        l.field_y + (l.field_h - qeaf_fonts_line_height(56)) / 2,
-                        text, 56,
-                        picker->mode == QEAF_TP_HOUR ? th->accent : th->on_surface,
-                        hour_bg);
-    qeaf_tp_disc(api, l.colon_x + 8, l.field_y + l.field_h / 2 - 26, 6,
-                 th->on_surface);
-    qeaf_tp_disc(api, l.colon_x + 8, l.field_y + l.field_h / 2 + 20, 6,
-                 th->on_surface);
-    qeaf_tp_two_digits(text, picker->minute);
-    (void)api->fill_rounded_rect(l.minute_x, l.field_y, l.minute_w, l.field_h, 18,
-                                minute_bg);
-    qeaf_tp_text_center(api, l.minute_x + l.minute_w / 2,
-                        l.field_y + (l.field_h - qeaf_fonts_line_height(56)) / 2,
-                        text, 56,
-                        picker->mode == QEAF_TP_MINUTE ? th->accent : th->on_surface,
-                        minute_bg);
+    if(picker->editing) {
+        char edit[20];
+        char *p = qeaf_tp_put_str(edit, picker->edit_text);
+        p = qeaf_tp_put_str(p, "_");
+        *p = '\0';
+        int32_t left = l.hour_x;
+        int32_t width = l.minute_x + l.minute_w - l.hour_x;
+        (void)api->fill_rounded_rect(left, l.field_y, width, l.field_h, 18,
+                                    th->accent_soft);
+        qeaf_tp_text_center(api, left + width / 2,
+                            l.field_y +
+                            (l.field_h - qeaf_fonts_line_height(52)) / 2,
+                            edit, 52, th->accent, th->accent_soft);
+    } else {
+        uint16_t hour_bg = picker->mode == QEAF_TP_HOUR ? th->accent_soft
+                                                       : th->field;
+        uint16_t minute_bg = picker->mode == QEAF_TP_MINUTE ? th->accent_soft
+                                                           : th->field;
+        qeaf_tp_two_digits(text, qeaf_time_hour12(picker->hour));
+        (void)api->fill_rounded_rect(l.hour_x, l.field_y, l.hour_w, l.field_h,
+                                    18, hour_bg);
+        qeaf_tp_text_center(api, l.hour_x + l.hour_w / 2,
+                            l.field_y +
+                            (l.field_h - qeaf_fonts_line_height(64)) / 2,
+                            text, 64,
+                            picker->mode == QEAF_TP_HOUR ? th->accent
+                                                         : th->on_surface,
+                            hour_bg);
+        qeaf_tp_disc(api, l.colon_x + 8, l.field_y + l.field_h / 2 - 26, 6,
+                     th->on_surface);
+        qeaf_tp_disc(api, l.colon_x + 8, l.field_y + l.field_h / 2 + 20, 6,
+                     th->on_surface);
+        qeaf_tp_two_digits(text, picker->minute);
+        (void)api->fill_rounded_rect(l.minute_x, l.field_y, l.minute_w,
+                                    l.field_h, 18, minute_bg);
+        qeaf_tp_text_center(api, l.minute_x + l.minute_w / 2,
+                            l.field_y +
+                            (l.field_h - qeaf_fonts_line_height(64)) / 2,
+                            text, 64,
+                            picker->mode == QEAF_TP_MINUTE ? th->accent
+                                                           : th->on_surface,
+                            minute_bg);
+    }
     qeaf_tp_draw_ampm(api, picker, l);
 
     if(picker->keyboard == QEAF_TP_WHEEL) qeaf_tp_draw_wheel(api, picker, l);
@@ -697,13 +856,13 @@ static inline void qeaf_tp_draw(const qeaf_app_api_v6 *api,
                               th->surface);
 
     {
-        int32_t ok_w = qeaf_tp_text_w("OK", 22);
-        int32_t cancel_w = qeaf_tp_text_w("Cancel", 22);
+        int32_t ok_w = qeaf_tp_text_w("OK", 24);
+        int32_t cancel_w = qeaf_tp_text_w("Cancel", 24);
         int32_t ok_x = x + w - l.pad - ok_w;
         int32_t cancel_x = ok_x - 44 - cancel_w;
-        qeaf_tp_text(api, cancel_x, l.footer_y, "Cancel", 22, th->accent,
+        qeaf_tp_text(api, cancel_x, l.footer_y, "Cancel", 24, th->accent,
                      th->surface);
-        qeaf_tp_text(api, ok_x, l.footer_y, "OK", 22, th->accent, th->surface);
+        qeaf_tp_text(api, ok_x, l.footer_y, "OK", 24, th->accent, th->surface);
     }
 }
 

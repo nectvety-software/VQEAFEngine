@@ -8,6 +8,34 @@
 
 static int g_failures;
 
+static char g_ime_text[24];
+
+static int QEAF_APP_CALL mock_ime_request(qeaf_ime_kind_t kind,
+                                         const char *initial)
+{
+    (void)kind;
+    (void)initial;
+    return 7;
+}
+
+static int QEAF_APP_CALL mock_ime_poll(char *out, size_t cap)
+{
+    size_t i = 0;
+    if(g_ime_text[0] == '\0') return 0;
+    while(g_ime_text[i] != '\0' && i + 1 < cap) {
+        out[i] = g_ime_text[i];
+        i++;
+    }
+    out[i] = '\0';
+    g_ime_text[0] = '\0';
+    return 1;
+}
+
+static void QEAF_APP_CALL mock_ime_cancel(void)
+{
+    g_ime_text[0] = '\0';
+}
+
 #define CHECK(cond) do {                                                      \
     if(!(cond)) {                                                             \
         printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);                \
@@ -153,6 +181,62 @@ int main(void)
     CHECK(picker.theme.accent != light.accent);
     qeaf_tp_draw(NULL, &picker);
     qeaf_tp_draw(&api, NULL);
+
+    int32_t ph = 0, pm = 0;
+    int p1 = qeaf_tp_parse("07:30", &ph, &pm);
+    printf("parse 07:30=%d:%d\n", (int)ph, (int)pm);
+    int p2 = qeaf_tp_parse("7:30 PM", &ph, &pm);
+    printf("parse 7:30PM=%d:%d\n", (int)ph, (int)pm);
+    int p3 = qeaf_tp_parse("0730", &ph, &pm);
+    printf("parse 0730=%d:%d\n", (int)ph, (int)pm);
+    int pbad = qeaf_tp_parse("99:99", &ph, &pm);
+    printf("parse bad=%d\n", pbad);
+    CHECK(p1 == 1 && p2 == 1 && p3 == 1);
+    CHECK(pbad == 0);
+
+    qeaf_app_api_v8 api8;
+    memset(&api8, 0, sizeof(api8));
+    api8.size = (uint32_t)sizeof(api8);
+    api8.abi_version = 8;
+    api8.ime_request = mock_ime_request;
+    api8.ime_poll = mock_ime_poll;
+    api8.ime_cancel = mock_ime_cancel;
+    const qeaf_app_api_v6 *api_v8 = (const qeaf_app_api_v6 *)&api8;
+
+    qeaf_time_picker_t edit;
+    qeaf_tp_init(&edit, 24, 40, 672, 960, 7, 0, qeaf_tp_theme_soft());
+    int request = qeaf_tp_edit_begin(api_v8, &edit);
+    printf("ime begin=%d editing=%d text=%s\n", request, (int)edit.editing,
+           edit.edit_text);
+    CHECK(request == 7);
+    CHECK(edit.editing == 1);
+    CHECK(strcmp(edit.edit_text, "07:00") == 0);
+    strcpy(g_ime_text, "18:45");
+    int done = qeaf_tp_edit_poll(api_v8, &edit);
+    printf("ime poll=%d hour=%d minute=%d editing=%d\n", done, (int)edit.hour,
+           (int)edit.minute, (int)edit.editing);
+    CHECK(done == 1);
+    CHECK(edit.hour == 18 && edit.minute == 45);
+    CHECK(edit.editing == 0);
+
+    int32_t pencil_x = 24 + 672 - 30 - 16;
+    int32_t pencil_y = l.header_y + 10;
+    qeaf_tp_hit_t pencil = qeaf_tp_hit_test(&edit, pencil_x, pencil_y);
+    printf("pencil region=%d\n", (int)pencil.region);
+    CHECK(pencil.region == QEAF_TP_EDIT);
+    (void)qeaf_tp_touch(&edit, pencil_x, pencil_y, 1);
+    int32_t pencil_action = qeaf_tp_touch_api(api_v8, &edit, pencil_x, pencil_y, 0);
+    printf("pencil action=%d editing=%d\n", (int)pencil_action,
+           (int)edit.editing);
+    CHECK(pencil_action == QEAF_TP_EDIT);
+    CHECK(edit.editing == 1);
+    qeaf_tp_edit_cancel(api_v8, &edit);
+
+    edit.editing = 1;
+    g_fills = g_blits = 0;
+    qeaf_tp_draw(&api, &edit);
+    printf("draw-editing fills=%d blits=%d\n", g_fills, g_blits);
+    CHECK(g_fills > 5);
 
     if(g_failures == 0) {
         printf("ALL PASS\n");

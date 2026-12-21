@@ -80,6 +80,26 @@ if(action == QEAF_TP_CANCEL) { /* đóng */ }
 qeaf_tp_draw(g_api, &g_time);
 ```
 
+## Nhập bằng bàn phím hệ thống
+
+Nút bút chì mở **system IME** (ABI v8):
+
+```c
+if(qeaf_tp_touch_api(api, &picker, event->x, event->y, event->pressed)
+   == QEAF_TP_EDIT) { /* IME đã mở */ }
+
+/* on_tick */
+qeaf_tp_edit_poll(api, &picker);
+```
+
+- `qeaf_tp_edit_begin()` mở IME với text `HH:MM`, lưu vào `picker->edit_text`
+  và bật `picker->editing`.
+- `qeaf_tp_edit_poll()` trả `0` đang chờ, `1` đã nhập xong, `-1` bị huỷ. Text
+  chấp nhận `HH:MM`, `H:MM`, `HHMM`, có thể kèm `AM`/`PM`.
+- `qeaf_tp_edit_cancel()` đóng IME.
+- Trong lúc nhập, vùng giờ/phút hiển thị text đang gõ + con trỏ `_`, bút chì
+  đổi màu accent.
+
 ## Giới hạn
 
 - Không có nhập bàn phím số thật: nút bàn phím chỉ đổi dial ↔ wheel.
