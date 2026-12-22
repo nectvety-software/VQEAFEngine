@@ -87,6 +87,41 @@ signature and limits. It has no relationship to VXPEngine or `.vxp`.
 
 ABI v2-v5 packages continue to build and run unchanged.
 
+## Responsive layout for `.qeapp` and `.vqea`
+
+The scaffold includes `qeaf_responsive.h` and computes its page-switch strip
+from `qeaf_resp_metrics_t` instead of a second hard-coded threshold. Use the
+same metrics for safe-area bounds, content columns, grids, dialogs and touch
+targets:
+
+```c
+qeaf_resp_config_t config = {0};
+config.output.width_px = output_width_px;
+config.output.height_px = output_height_px;
+config.output.physical_w_mm = output_width_mm;
+config.output.physical_h_mm = output_height_mm;
+config.output.transform = output_transform;
+config.output.input = QEAF_RESP_INPUT_TOUCH;
+config.status = (qeaf_resp_insets_t){0, status_height_px, 0, 0};
+config.cutout = cutout_insets_px;
+config.ime = ime_insets_px;
+config.gesture = gesture_insets_px;
+qeaf_resp_metrics_t metrics = qeaf_resp_update(&config);
+qeaf_resp_rect_t content = qeaf_resp_content_rect(&metrics, 840);
+qeaf_resp_grid_t grid = qeaf_resp_grid(&metrics, item_count, 160, 16, 72,
+                                       content.y);
+```
+
+Keep the previous metrics and call `qeaf_resp_reflow()` when they change so an
+app can retain its page, scroll offset and focused item. The Rust scaffold
+exports the matching `qeapp_sdk::responsive` no-std module. A `.vqea` wraps the
+same `.qeapp`; it does not change the app's layout code.
+
+The current native app canvas is fixed at 720×1560 and ABI v2–v10 does not
+provide physical display dimensions or system insets to a module. Apps can use
+the helper with known host metrics today; automatic reflow for every app needs
+the host to expose those values in a future ABI.
+
 ## Module header
 
 `native/<arch>/app.qen` starts with the 64-byte header documented in

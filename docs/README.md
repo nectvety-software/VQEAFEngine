@@ -212,6 +212,10 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
   menu, check/separator/submenu, icon callback, keyboard và 2 theme.
 - [ShoreUI](SHORE_UI.md) — `qeaf_shore.h` + `shore_ui.rs`: port model core
   (tide, timeline, feed, light, keypad, layout, palette) từ ShoreUI (MIT).
+- [SFX](SFX.md) — `qeaf_sfx.h`: tổng hợp hiệu ứng âm thanh game port từ
+  Kawaiiak `sfxEngine.ts` (oscillator, envelope, filter, preset, WAV).
+- [FPS metrics](FPS.md) — `qeaf_fps.h`: cửa sổ frame time, min/avg/max,
+  percentile, jank và pass/fail cho test hiệu năng.
 - [Anti-aliasing](AA_GRAPHICS.md) — `qeaf_aa.h`: canvas RGB565 khử răng cưa
   (disc, rounded rect, Wu line) và rasterizer 3D coverage 2×2 trong
   `qeaf_game3d.h`.
@@ -220,6 +224,7 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
 - [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6–v8.
 - [Engine game 2.5D / 3D](GAME_3D.md) — `qeaf_game3d.h`: camera, depth buffer, billboards, iso, SFX.
 - [Render backend](RENDER_BACKEND.md) — `qeaf_render.h`, `backend_soft.h` (bọc rasterizer RGB565) và `backend_gpu.h` (stub lỗi sạch khi thiếu `qeaf_gpu_api`).
+- [Game performance](PERFORMANCE.md) — trạng thái 10 mục tiêu: backend, ES3/Vulkan, sprite batch/atlas, tilemap, depth 3D, culling/viewport/pool, cache, fixed timestep, dynamic resolution, CPU fallback.
 - [Mục tiêu build arm64](ARM64.md) — chọn `architecture` trong manifest, vì sao
   **không có GOT thật** (loader không áp relocation), cách `qenlink` relax cặp
   `adrp`/`ldr` của aarch64, cái bẫy scale immediate, và cách chuyển gói lên máy

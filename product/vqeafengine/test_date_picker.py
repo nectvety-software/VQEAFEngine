@@ -45,6 +45,9 @@ EXPECTED_LINES = (
     "ime begin=7 editing=1 text=2025-08-17",
     "ime poll=0/1 selected=2026-1-5 editing=0",
     "ime pencil action=5 editing=1",
+    "local date text=2026-03-09 commit=1 selected=2026-3-9",
+    "local invalid=-2",
+    "local cancel=-1 editing=0",
     "ALL PASS",
 )
 

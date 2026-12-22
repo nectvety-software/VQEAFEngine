@@ -3,6 +3,28 @@
 Phiên bản SDK hiện tại: **VQEAF SDK 0.1.0** (`qeaf version`). Nhật ký ghi theo
 phiên bản ABI native và các đợt cập nhật SDK/engine.
 
+## Responsive UI rollout: mẫu C, dự án Rust và presentation (2026-12-21)
+
+- **`qeaf_responsive.h`:** thêm mô hình presentation (`qeaf_resp_present`,
+  `qeaf_resp_present_inset`, `qeaf_resp_fullscreen_canvas`) cho FIT/FILL/STRETCH,
+  và bộ điều khiển **dynamic resolution** (`qeaf_resp_dynamic_resolution`,
+  `qeaf_resp_resolution_step`).
+- **`examples/moments-qeapp-native`:** lưới preset lấy từ `LayoutMetrics`
+  (6 cột, chip 100×80, margin/gap dp→px), page/preset giữ qua `qeaf_resp_reflow`,
+  log metrics khi start.
+- **Dự án `dungeon` (Rust):** thêm `src/responsive.rs` từ
+  `org.vqeafengine.responsive`; framebuffer 180×390 được scale/offset theo canvas
+  720×1560 và toạ độ chạm được map ngược theo scale thay vì hardcode 4×.
+- **LinuxViolet + host Windows `qeaf_host.c`:** `canvas_view()` present
+  full-bleed thay vì trừ status bar/home indicator, nên app 720×1560 phủ đúng
+  1.5× lên panel 1080×2340. Thêm `qeaf_resp_full_rect()` và
+  `qeaf_resp_edge_to_edge_rect()` để app vẽ edge-to-edge như app native
+  (shell, browser, IoT), và `qeaf_resp_canvas_metrics()` để tách canvas px
+  khỏi panel px (dùng panel px làm `dp_to_px` lớn 1.5× và gây tràn UI).
+  Điện thoại cần build lại ROM và flash.
+- Kiểm chứng: `test_responsive.py` 5 test; `dungeon` build x86_64 OK;
+  `vqeafengine-responsive-0.1.0.vqe` verify OK.
+
 ## Responsive UI: content column, modal/nav policy & tích hợp Design Materials (2026-12-20)
 
 - **`org.vqeafengine.responsive` (C + Rust):** `qeaf_responsive.h` thêm

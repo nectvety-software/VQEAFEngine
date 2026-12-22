@@ -46,6 +46,9 @@ EXPECTED_LINES = (
     "pencil region=11",
     "pencil action=11 editing=1",
     "draw-editing fills=",
+    "local time text=18:45 commit=1 time=18:45",
+    "local invalid=-2",
+    "local cancel=-1 editing=0",
     "ALL PASS",
 )
 

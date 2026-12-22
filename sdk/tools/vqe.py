@@ -440,14 +440,17 @@ def framework_specs(version):
         spec(
             "qeaf",
             "QEAF native ABI headers",
-            "QEAF native module ABI headers: app call tables ABI v1..v9, module "
+            "QEAF native module ABI headers: app call tables ABI v1..v11, module "
             "ABI types (input events, permissions, exports) and host drives.",
-            ["qeaf_api.h", "qeaf_native_abi.h", "qeaf_drives_api.h"],
+            ["qeaf_api.h", "qeaf_native_abi.h", "qeaf_audio.h",
+             "qeaf_drives_api.h"],
             [
                 ("app_api", "qeaf_app_api_v6", "include/qeaf_api.h",
-                 "QEAF native call tables ABI v1..v9 and inline helpers"),
+                 "QEAF native call tables ABI v1..v11 and inline helpers"),
                 ("module_abi", "qeaf_input_event_t", "include/qeaf_native_abi.h",
                  "Module ABI types: input events, permissions, exports"),
+                ("audio", "qeaf_audio_open", "include/qeaf_audio.h",
+                 "OS audio service PCM stream/volume/route wrappers"),
                 ("drives", "qeaf_drives_api", "include/qeaf_drives_api.h",
                  "Host drive discovery API"),
             ],
@@ -1201,6 +1204,57 @@ def framework_specs(version):
                  ROOT / "libs" / "shore-ui" / "rust" / "shore_ui.rs"),
             ],
             docs=("docs/SHORE_UI.md",),
+        ),
+        spec(
+            "fps",
+            "QEAF frame-time metrics",
+            "Rolling frame-time window with min/average/max, p50/p95/p99, "
+            "worst frame, jank over a budget, lifetime average, FPS in Q16 "
+            "and a pass/fail helper for performance tests.",
+            ["qeaf_fps.h"],
+            [
+                ("sample", "qeaf_fps_sample", "include/qeaf_fps.h",
+                 "Record a frame duration"),
+                ("push", "qeaf_fps_push", "include/qeaf_fps.h",
+                 "Record from a monotonic timestamp"),
+                ("stats", "qeaf_fps_avg_ms", "include/qeaf_fps.h",
+                 "Min/average/max over the window"),
+                ("percentile", "qeaf_fps_percentile", "include/qeaf_fps.h",
+                 "p50/p95/p99"),
+                ("budget", "qeaf_fps_pass", "include/qeaf_fps.h",
+                 "Pass/fail against average and p99 limits"),
+                ("format", "qeaf_fps_format", "include/qeaf_fps.h",
+                 "HUD string"),
+            ],
+            docs=("docs/FPS.md",),
+        ),
+        spec(
+            "sfx",
+            "QEAF game SFX synthesis",
+            "Fixed-point game sound effects ported from Kawaiiak's "
+            "sfxEngine: square/saw/triangle/sine/noise oscillators, glide, "
+            "envelope, one-pole filter, DC block, soft limiter, layered "
+            "mixer, normalization, preset voices and PCM16 WAV output. "
+            "ABI v9 has no audio sink, so this renders samples.",
+            ["qeaf_sfx.h"],
+            [
+                ("osc", "qeaf_sfx_osc", "include/qeaf_sfx.h",
+                 "Oscillators and seeded noise"),
+                ("filter", "qeaf_sfx_cutoff_q16", "include/qeaf_sfx.h",
+                 "One-pole cutoff coefficient"),
+                ("envelope", "qeaf_sfx_state_init", "include/qeaf_sfx.h",
+                 "Envelope, glide and layer state"),
+                ("render", "qeaf_sfx_render", "include/qeaf_sfx.h",
+                 "Layer mix, normalize and limiter"),
+                ("presets", "qeaf_sfx_preset", "include/qeaf_sfx.h",
+                 "Eight built-in game SFX"),
+                ("wav", "qeaf_sfx_wav", "include/qeaf_sfx.h",
+                 "PCM16 mono WAV"),
+            ],
+            extra_copy=[
+                ("src/sfx.rs", ROOT / "libs" / "sfx" / "rust" / "sfx.rs"),
+            ],
+            docs=("docs/SFX.md",),
         ),
         spec(
             "json",

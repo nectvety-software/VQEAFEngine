@@ -108,6 +108,9 @@ qeaf_cal_edit_poll(api, &picker);
   chấp nhận `YYYY-MM-DD`, `YYYY/MM/DD`, `DD-MM-YYYY`, `YYYYMMDD` (và prefix
   ISO datetime); ngày hợp lệ cập nhật `selected`, `shown`, `focused`.
 - `qeaf_cal_edit_cancel()` đóng IME.
+- Nếu IME không có (host headless), dialog vẫn vào chế độ nhập. App có thể đổ
+  text bằng `qeaf_cal_edit_set_text()` rồi gọi `qeaf_cal_edit_key()` cho từng
+  ký tự (`0-9`, `-`, `/`, `.`), `8` = backspace, `13` = enter, `27` = escape.
 - Trong lúc nhập, tiêu đề hiển thị text đang gõ + con trỏ `_`, bút chì đổi màu
   accent.
 

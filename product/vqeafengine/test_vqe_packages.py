@@ -5,14 +5,14 @@ modelled on VQGraphies (`D:\\os-system\\LibraryS\\VQGraphies\\docs\\VQE.md`):
 
   * the five VQGraphies layers (engine, vqg, qeaf, amber, vqeabi) rebuilt from
     `libs/vqgraphies` with zig, keeping the upstream ids, file names and layout;
-  * thirty-six header-only QEAF framework packages (`org.vqeafengine.*`, kind
+  * thirty-eight header-only QEAF framework packages (`org.vqeafengine.*`, kind
     `header`) copied from `framework/application_api` and `framework/render`,
     plus the JSON library from `libs/qeafjson`;
-  * the suite bundle `org.vqeafengine` carrying all forty-one as
+  * the suite bundle `org.vqeafengine` carrying all forty-three as
     `payload/*.vqe`.
 
 What is covered:
-  * `pack` writes 54 verified packages plus `SHA256SUMS.txt`: the 42 QEAF
+  * `pack` writes 56 verified packages plus `SHA256SUMS.txt`: the 44 QEAF
     packages plus the eleven NovaLinux OS UI/audio/scrolling/home-indicator/
     flashlight component packages synced from LinuxViolet `tools/ui-kit`
     (home-indicator, clipboard, gesture, volume, media-volume, alert, ui,
@@ -65,6 +65,8 @@ HEADER_IDS = [
     "org.vqeafengine.menu",
     "org.vqeafengine.anti-aliasing",
     "org.vqeafengine.shore-ui",
+    "org.vqeafengine.sfx",
+    "org.vqeafengine.fps",
     "org.vqeafengine.floating-view",
     "org.vqeafengine.plyr",
     "org.vqeafengine.flubber",
@@ -167,13 +169,13 @@ class VqePackTests(unittest.TestCase):
 
     def test_pack_succeeds_and_reports_every_package(self):
         self.assertEqual(self.pack_rc, 0, self.pack_output)
-        self.assertIn("vqe: packed 54 packages into", self.pack_output)
+        self.assertIn("vqe: packed 56 packages into", self.pack_output)
         for pid in LAYER_IDS + HEADER_IDS + OS_IDS + [OS_BUNDLE_ID, BUNDLE_ID]:
             self.assertIn(pid, self.pack_output)
 
-    def test_pack_writes_fifty_four_packages_and_sha256sums(self):
+    def test_pack_writes_fifty_six_packages_and_sha256sums(self):
         files = self._packages()
-        self.assertEqual(len(files), 54)
+        self.assertEqual(len(files), 56)
         expected = {
             "vqgraphies-engine-0.2.0.vqe", "vqgraphies-vqg-0.2.0.vqe",
             "vqgraphies-qeaf-0.2.0.vqe", "vqgraphies-amber-0.2.0.vqe",
@@ -189,6 +191,8 @@ class VqePackTests(unittest.TestCase):
             "vqeafengine-menu-0.1.0.vqe",
             "vqeafengine-anti-aliasing-0.1.0.vqe",
             "vqeafengine-shore-ui-0.1.0.vqe",
+            "vqeafengine-sfx-0.1.0.vqe",
+            "vqeafengine-fps-0.1.0.vqe",
             "vqeafengine-floating-view-0.1.0.vqe",
             "vqeafengine-plyr-0.1.0.vqe",
             "vqeafengine-flubber-0.1.0.vqe",
@@ -500,6 +504,33 @@ class VqePackTests(unittest.TestCase):
             (REPO / "framework" / "application_api" / "qeaf_shore.h").read_bytes())
         self.assertIn("docs/SHORE_UI.md", entries)
 
+    def test_sfx_package_ships_header_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-sfx-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.sfx")
+        self.assertEqual(manifest["headers"], ["include/qeaf_sfx.h"])
+        self.assertEqual(
+            entries["include/qeaf_sfx.h"],
+            (REPO / "framework" / "application_api" / "qeaf_sfx.h").read_bytes())
+        self.assertEqual(
+            entries["src/sfx.rs"],
+            (REPO / "libs" / "sfx" / "rust" / "sfx.rs").read_bytes())
+        self.assertIn("docs/SFX.md", entries)
+        symbols = {c["symbol"] for c in manifest["components"]}
+        for symbol in ("qeaf_sfx_osc", "qeaf_sfx_render", "qeaf_sfx_preset",
+                       "qeaf_sfx_wav"):
+            self.assertIn(symbol, symbols)
+
+    def test_fps_package_ships_header_and_doc(self):
+        entries, manifest = vqe.verify_file(
+            self.dist / "vqeafengine-fps-0.1.0.vqe")
+        self.assertEqual(manifest["id"], "org.vqeafengine.fps")
+        self.assertEqual(manifest["headers"], ["include/qeaf_fps.h"])
+        self.assertEqual(
+            entries["include/qeaf_fps.h"],
+            (REPO / "framework" / "application_api" / "qeaf_fps.h").read_bytes())
+        self.assertIn("docs/FPS.md", entries)
+
     def test_download_pill_package_ships_header_and_doc(self):
         entries, manifest = vqe.verify_file(
             self.dist / "vqeafengine-download-pill-0.1.0.vqe")
@@ -589,6 +620,8 @@ class VqePackTests(unittest.TestCase):
         self.assertEqual(direct["org.vqeafengine.anti-aliasing"],
                          ["org.vqeafengine.qeaf"])
         self.assertEqual(direct["org.vqeafengine.shore-ui"], [])
+        self.assertEqual(direct["org.vqeafengine.sfx"], [])
+        self.assertEqual(direct["org.vqeafengine.fps"], [])
         self.assertEqual(direct["org.vqeafengine.qeaf"], [])
         self.assertEqual(direct["org.vqeafengine.json"], [])  # self-contained
         self.assertEqual(direct["org.vqeafengine.audiofy"], [])  # model only
@@ -611,7 +644,8 @@ class VqePackTests(unittest.TestCase):
             if pid in ("org.vqeafengine.qeaf", "org.vqeafengine.json",
                        "org.vqeafengine.audiofy", "org.vqeafengine.cellular",
                        "org.vqeafengine.moments", "org.vqeafengine.motion",
-                       "org.vqeafengine.responsive", "org.vqeafengine.shore-ui"):
+                       "org.vqeafengine.responsive", "org.vqeafengine.shore-ui",
+                       "org.vqeafengine.sfx", "org.vqeafengine.fps"):
                 continue
             seen, stack = set(), list(direct[pid])
             while stack:
@@ -630,7 +664,7 @@ class VqePackTests(unittest.TestCase):
         members = {m["id"]: m for m in manifest["members"]}
         self.assertEqual(sorted(members),
                          sorted(LAYER_IDS + HEADER_IDS + OS_IDS))
-        self.assertEqual(len(members), 52)
+        self.assertEqual(len(members), 54)
         for pid, mem in members.items():
             self.assertTrue(mem["path"].startswith("payload/"), mem["path"])
             self.assertIn(mem["path"], entries)
@@ -775,12 +809,12 @@ class VqePackTests(unittest.TestCase):
         with contextlib.redirect_stdout(captured):
             rc = vqe.main(["resolve", str(self.dist / BUNDLE_FILE), str(out)])
         self.assertEqual(rc, 0, captured.getvalue())
-        self.assertIn("resolved 52 package(s)", captured.getvalue())
+        self.assertIn("resolved 54 package(s)", captured.getvalue())
 
         lock = json.loads((out / "vqe-resolve.json").read_text(encoding="utf-8"))
         self.assertEqual(lock["root"]["id"], BUNDLE_ID)
         self.assertEqual(lock["root"]["kind"], "bundle")
-        self.assertEqual(len(lock["packages"]), 52)
+        self.assertEqual(len(lock["packages"]), 54)
         self.assertEqual(lock["libs"], OS_LIBS + LIB_ORDER)
         self.assertEqual(lock["system_libs"], ["-lm"])
 

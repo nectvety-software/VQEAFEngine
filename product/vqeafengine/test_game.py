@@ -947,6 +947,32 @@ int main(void)
     test_tick();
     test_solids();
     test_paint();
+
+    /* fixed timestep: 16 ms steps, interpolation alpha, clamped stall */
+    qeaf_g_loop_t loop = qeaf_g_loop(16, 100);
+    CHECK_EQ(qeaf_g_loop_begin(&loop, 0), 1);
+    CHECK_EQ(qeaf_g_loop_begin(&loop, 16), 1);
+    CHECK_EQ(qeaf_g_loop_begin(&loop, 24), 0);
+    CHECK_EQ(loop.ticks, 1);
+    CHECK_EQ(qeaf_g_loop_alpha(&loop), QEAF_G_FX_HALF);
+    CHECK_EQ(qeaf_g_loop_begin(&loop, 40), 1);
+    CHECK_EQ(loop.ticks, 2);
+    CHECK_EQ(qeaf_g_loop_begin(&loop, 400), 6);
+    CHECK(loop.dropped > 0);
+
+    /* object pool: fixed capacity free list */
+    qeaf_g_pool_t pool;
+    qeaf_g_pool_init(&pool, 3);
+    int32_t pool_a = qeaf_g_pool_acquire(&pool);
+    int32_t pool_b = qeaf_g_pool_acquire(&pool);
+    CHECK_EQ(pool_a, 0);
+    CHECK_EQ(pool_b, 1);
+    qeaf_g_pool_release(&pool, pool_a);
+    CHECK_EQ(qeaf_g_pool_acquire(&pool), 0);
+    CHECK_EQ(pool.active, 2);
+    qeaf_g_pool_release(&pool, 99);
+    CHECK_EQ(pool.active, 2);
+
     if(g_failures == 0) {
         printf("OK qeaf_game.h: %d assertion groups passed\n", 12);
         return 0;

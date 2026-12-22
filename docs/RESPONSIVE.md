@@ -5,6 +5,12 @@ Thư viện `.vqe` `org.vqeafengine.responsive`:
 kèm bản Rust `no_std` `libs/responsive/rust/responsive.rs` (`src/responsive.rs`
 trong gói). Phụ thuộc: không (toán học thuần, dùng được cho mọi QEAPP C/Rust).
 
+Prompt triển khai cho AI agent:
+[`ai/prompts/responsive-ui-prompt.md`](../ai/prompts/responsive-ui-prompt.md).
+
+Thiết bị tham chiếu: **Redmi Note 7 Pro** (LinuxViolet), panel **1080×2340**;
+canvas QEAPP **720×1560** dọc / **1560×720** ngang, scale đúng **1.5×**.
+
 ## Hai tầng responsive
 
 | Tầng | Việc | API |
@@ -31,6 +37,22 @@ Nó làm lần lượt:
 
 Vì mọi thứ đi qua **một `qeaf_resp_metrics_t`**, hit-test và clip rect không
 thể lệch nhau khi xoay màn hình.
+
+## Canvas ≠ panel
+
+`qeaf_resp_update()` mô tả **bề mặt app đang vẽ**, không phải panel vật lý.
+Với QEAPP, đó là canvas **720×1560** (hoặc **1560×720**), không phải
+1080×2340.
+
+| Cấu hình (68 mm) | dpi | scale | 24 dp |
+| --- | --- | --- | --- |
+| Canvas 720×1560 | 269 | **430** | **40 px** |
+| Panel 1080×2340 | 403 | **644** | **60 px** |
+
+Nếu app dùng panel px rồi gọi `qeaf_resp_dp_to_px`, mọi thứ to thêm 1.5× và
+**tràn ra ngoài canvas**. Hãy dùng `qeaf_resp_canvas_metrics(720, 1560, ...)`
+cho layout app, và `qeaf_resp_present(panel_w, panel_h, canvas_w, canvas_h, ...)`
+cho mapping ra màn hình.
 
 ## Breakpoint & lưới
 
@@ -104,6 +126,58 @@ if(qeaf_resp_should_throttle(&frame)) { /* nhường việc nền */ }
 - `qeaf_resp_frame_overdue()` phát hiện frame trượt nhịp.
 - `qeaf_resp_should_throttle()` khi overlay queue > 2 hoặc background > 8.
 - `dropped` đếm frame trượt.
+
+## Presentation: vì sao app không full màn hình
+
+`qeaf_resp_present(panel_w, panel_h, canvas_w, canvas_h, policy)` mô hình
+cách OS đặt canvas lên panel:
+
+| Policy | Hành vi |
+| --- | --- |
+| `QEAF_RESP_PRESENT_FIT` | contain, letterbox (mặc định cũ) |
+| `QEAF_RESP_PRESENT_FILL` | cover, crop hai mép, không bar |
+| `QEAF_RESP_PRESENT_STRETCH` | phủ cả hai trục, có thể méo |
+
+- `qeaf_resp_present_inset(...)` áp dụng trong vùng còn lại sau system insets
+  (đúng hành vi OS trước đây).
+- `qeaf_resp_fullscreen_canvas(panel_w, panel_h, max_w, max_h, ...)` chọn canvas
+  cùng tỷ lệ panel, để FIT phủ kín.
+
+Với Redmi Note 7 Pro: panel **1080×2340**, canvas **720×1560** = đúng 2/3 →
+scale **1.5×**, FIT **fullscreen** nếu dùng toàn framebuffer. Nếu trừ status bar
+(90 px) và home indicator (48 px), vùng còn 1080×2202 → app chỉ còn
+**1016×2201** và thừa bar 32 px mỗi bên.
+
+Đó là lý do app trông nhỏ hơn app mặc định của OS. `canvas_view()` trong
+LinuxViolet `tools/qeaf/src/qeaf_host.c` đã được sửa để present full-bleed;
+cần build lại ảnh LinuxViolet và flash thiết bị để thấy thay đổi trên máy thật.
+
+## Vì sao app OS như Firefox/IoT full màn hình
+
+`tools/browser` và `tools/iot` là app **native của OS**: chúng đọc
+`nv_fb()->w/h` và vẽ trực tiếp lên framebuffer 1080×2340, không qua sandbox
+QEAPP. QEAPP chỉ có canvas 720×1560 (đúng 2/3 panel) và được runtime present.
+Nếu runtime trừ thanh trạng thái/home indicator trước khi scale thì app nhỏ hơn
+app native.
+
+Hai lớp đã sửa:
+
+1. `canvas_view()` present **full-bleed** ở LinuxViolet và host Windows.
+2. App dùng **edge-to-edge** cho nền/nội dung:
+   - `qeaf_resp_full_rect(metrics)` — toàn bộ surface logic;
+   - `qeaf_resp_edge_to_edge_rect(metrics)` — full trừ IME;
+   - `qeaf_resp_safe_rect(metrics)` chỉ cho control cần tránh thanh hệ thống.
+
+## Rollout trong repo
+
+| Dự án | Cách áp dụng |
+| --- | --- |
+| `examples/moments-qeapp-native` (C) | Lưới preset tính từ `qeaf_resp_metrics_t`: 6 cột, chip 100×80, margin/gap quy từ dp sang px; page và preset giữ qua `qeaf_resp_reflow`; metrics được log khi start. |
+| `C:\Users\doxuanhop\Documents\VQEAF Projects\dungeon` (Rust) | Dùng `responsive.rs` (bản Rust của thư viện) dựng `Metrics` từ canvas 720×1560, tính scale/offset nguyên cho framebuffer 180×390, blit và map toạ độ chạm theo scale/offset thay vì hardcode 4×. |
+| Các sample còn lại | Layout cố định 720×1560; chưa cần reflow. Khi hỗ trợ canvas/orientation khác, áp dụng cùng mẫu. |
+
+Quy trình: dựng metrics một lần → mọi rect/hit-test dùng metrics → breakpoint/lưới →
+reflow giữ state → test snapshot ở ít nhất 2 kích thước.
 
 ## Bảng lỗi thường gặp
 

@@ -69,7 +69,8 @@ typedef struct {
     int32_t press_x;
     int32_t press_y;
     int32_t wheel_offset;
-    int32_t editing;      /* system IME active */
+    int32_t editing;      /* edit field visible */
+    int32_t ime_active;   /* OS keyboard really opened */
     char edit_text[16];
 } qeaf_time_picker_t;
 
@@ -570,24 +571,96 @@ static inline int qeaf_tp_parse(const char *text, int32_t *hour, int32_t *minute
     return 1;
 }
 
-/* Opens the OS keyboard with HH:MM. Returns the request id or -1. */
+/* Opens the OS keyboard with HH:MM. Returns the request id or -1, but still
+ * enables editing so a host without an IME can feed hardware keys. */
 static inline int qeaf_tp_edit_begin(const qeaf_app_api_v6 *api,
                                     qeaf_time_picker_t *picker)
 {
     char initial[8];
-    if(api == NULL || picker == NULL || picker->editing) return -1;
+    if(picker == NULL || picker->editing) return -1;
     initial[0] = (char)('0' + (picker->hour / 10) % 10);
     initial[1] = (char)('0' + picker->hour % 10);
     initial[2] = ':';
     initial[3] = (char)('0' + (picker->minute / 10) % 10);
     initial[4] = (char)('0' + picker->minute % 10);
     initial[5] = '\0';
-    int request = qeaf_ime_request(api, QEAF_IME_TEXT, initial);
-    if(request < 0) return -1;
     picker->editing = 1;
     for(int i = 0; i < 6; i++) picker->edit_text[i] = initial[i];
     picker->edit_text[6] = '\0';
+    if(api == NULL) {
+        picker->ime_active = 0;
+        return -1;
+    }
+    int request = qeaf_ime_request(api, QEAF_IME_TEXT, initial);
+    picker->ime_active = request >= 0 ? 1 : 0;
     return request;
+}
+
+/* Local editing without the OS keyboard (host fallback). */
+static inline void qeaf_tp_edit_start(qeaf_time_picker_t *picker)
+{
+    char initial[8];
+    if(picker == NULL || picker->editing) return;
+    initial[0] = (char)('0' + (picker->hour / 10) % 10);
+    initial[1] = (char)('0' + picker->hour % 10);
+    initial[2] = ':';
+    initial[3] = (char)('0' + (picker->minute / 10) % 10);
+    initial[4] = (char)('0' + picker->minute % 10);
+    initial[5] = '\0';
+    picker->editing = 1;
+    picker->ime_active = 0;
+    for(int i = 0; i < 6; i++) picker->edit_text[i] = initial[i];
+    picker->edit_text[6] = '\0';
+}
+
+/* Replaces the edit buffer, e.g. with text from another input source. */
+static inline void qeaf_tp_edit_set_text(qeaf_time_picker_t *picker,
+                                         const char *text)
+{
+    size_t i = 0;
+    if(picker == NULL) return;
+    if(text != NULL) {
+        while(text[i] != '\0' && i + 1 < sizeof(picker->edit_text)) {
+            picker->edit_text[i] = text[i];
+            i++;
+        }
+    }
+    picker->edit_text[i] = '\0';
+}
+
+/* Hardware-key editing: digits, ':', spaces and AM/PM letters, backspace (8),
+ * enter (13), escape (27). Returns 0 edited, 1 committed, -1 cancelled,
+ * -2 invalid. */
+static inline int qeaf_tp_edit_key(qeaf_time_picker_t *picker, int key)
+{
+    size_t length = 0;
+    if(picker == NULL || !picker->editing) return 0;
+    while(picker->edit_text[length] != '\0') length++;
+    if(key == 8) {
+        if(length > 0) picker->edit_text[length - 1] = '\0';
+        return 0;
+    }
+    if(key == 27) {
+        picker->editing = 0;
+        return -1;
+    }
+    if(key == 13) {
+        int32_t h = picker->hour, m = picker->minute;
+        if(!qeaf_tp_parse(picker->edit_text, &h, &m)) return -2;
+        picker->hour = h;
+        picker->minute = m;
+        picker->editing = 0;
+        return 1;
+    }
+    if((key >= '0' && key <= '9') || key == ':' || key == ' ' ||
+       key == 'A' || key == 'P' || key == 'M' ||
+       key == 'a' || key == 'p' || key == 'm') {
+        if(length + 1 < sizeof(picker->edit_text)) {
+            picker->edit_text[length] = (char)key;
+            picker->edit_text[length + 1] = '\0';
+        }
+    }
+    return 0;
 }
 
 /* Call from on_tick: 0 waiting, 1 committed, -1 cancelled. */
@@ -595,7 +668,8 @@ static inline int qeaf_tp_edit_poll(const qeaf_app_api_v6 *api,
                                    qeaf_time_picker_t *picker)
 {
     char out[16];
-    if(api == NULL || picker == NULL || !picker->editing) return 0;
+    if(api == NULL || picker == NULL || !picker->editing ||
+       !picker->ime_active) return 0;
     int state = qeaf_ime_poll(api, out, sizeof(out));
     if(state == 1) {
         int32_t h = picker->hour, m = picker->minute;
@@ -616,8 +690,12 @@ static inline int qeaf_tp_edit_poll(const qeaf_app_api_v6 *api,
 static inline void qeaf_tp_edit_cancel(const qeaf_app_api_v6 *api,
                                        qeaf_time_picker_t *picker)
 {
-    if(api != NULL && picker != NULL && picker->editing) qeaf_ime_cancel(api);
-    if(picker != NULL) picker->editing = 0;
+    if(api != NULL && picker != NULL && picker->editing && picker->ime_active)
+        qeaf_ime_cancel(api);
+    if(picker != NULL) {
+        picker->editing = 0;
+        picker->ime_active = 0;
+    }
 }
 
 /* qeaf_tp_touch plus the IME side effects. */
@@ -627,7 +705,7 @@ static inline int32_t qeaf_tp_touch_api(const qeaf_app_api_v6 *api,
 {
     int32_t action = qeaf_tp_touch(picker, x, y, pressed);
     if(action == QEAF_TP_EDIT) {
-        if(qeaf_tp_edit_begin(api, picker) < 0) return QEAF_TP_NONE;
+        (void)qeaf_tp_edit_begin(api, picker);
     } else if(action == QEAF_TP_CANCEL) {
         qeaf_tp_edit_cancel(api, picker);
     }
@@ -778,11 +856,17 @@ static inline void qeaf_tp_draw_wheel(const qeaf_app_api_v6 *api,
 static inline void qeaf_tp_pencil(const qeaf_app_api_v6 *api, int32_t cx,
                                   int32_t cy, uint16_t color)
 {
-    qeaf_tp_line(api, cx - 7, cy + 7, cx + 8, cy - 8, 6, color);
-    for(int32_t i = 0; i < 5; i++)
-        (void)api->fill_rounded_rect(cx - 12 + i, cy + 10 - i, 4 - i / 2, 1, 0,
-                                    color);
-    (void)api->fill_rounded_rect(cx + 6, cy - 13, 6, 6, 2, color);
+    int32_t x0 = cx - 9, y0 = cy + 9;
+    int32_t x1 = cx + 8, y1 = cy - 8;
+    int32_t steps = 17;
+    for(int32_t i = 0; i <= steps; i++) {
+        int32_t x = x0 + (x1 - x0) * i / steps;
+        int32_t y = y0 + (y1 - y0) * i / steps;
+        int32_t size = 2 + i * 4 / steps;
+        (void)api->fill_rounded_rect(x - size / 2, y - size / 2, size, size,
+                                    size / 2, color);
+    }
+    (void)api->fill_rounded_rect(x1 - 3, y1 - 3, 7, 7, 2, color);
 }
 
 static inline void qeaf_tp_draw(const qeaf_app_api_v6 *api,

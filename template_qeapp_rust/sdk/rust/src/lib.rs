@@ -6,6 +6,7 @@ extern crate self as qeapp_sdk;
 pub mod api;
 pub mod ffi;
 pub mod prelude;
+pub mod responsive;
 
 #[cfg(qeapp_combined_crate)]
 mod runtime;

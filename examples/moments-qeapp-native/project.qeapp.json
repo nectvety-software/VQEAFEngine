@@ -8,8 +8,8 @@
   "app_id": "3853078",
   "template": "qeapp-native",
   "package_name": "org.vqeaf.moments-lab",
-  "created_at": "2026-12-19T02:42:41.830439+00:00",
-  "modified_at": "2026-12-19T02:42:41.830439+00:00",
+  "created_at": "2026-12-21T11:10:12.947746+00:00",
+  "modified_at": "2026-12-21T11:10:12.947746+00:00",
   "qeapp": {
     "id": "org.vqeaf.moments-lab",
     "entry": "native/arm64/app.qen",

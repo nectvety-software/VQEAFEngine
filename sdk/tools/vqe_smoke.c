@@ -44,6 +44,8 @@
 #include "qeaf_time_picker.h"
 #include "qeaf_menu.h"
 #include "qeaf_shore.h"
+#include "qeaf_fps.h"
+#include "qeaf_sfx.h"
 #include "qeaf_gamepad_ui.h"
 #include "qeaf_videoplayer.h"
 #include "qeaf_musicplayer.h"
@@ -372,6 +374,27 @@ static int check_framework(void)
                                                           QEAF_SHORE_SHAPE_RECT);
     if(shore_layout.columns != 2) return 0;
     if(qeaf_shore_theme(0).bg == qeaf_shore_theme(1).bg) return 0;
+
+    /* fps: window stats, percentiles and budget */
+    qeaf_fps_t fps = qeaf_fps(16);
+    (void)qeaf_fps_push(&fps, 0);
+    (void)qeaf_fps_push(&fps, 10);
+    (void)qeaf_fps_push(&fps, 30);
+    if(qeaf_fps_avg_ms(&fps) != 15) return 0;
+    if(qeaf_fps_max_ms(&fps) != 20) return 0;
+    if(qeaf_fps_jank(&fps) != 1) return 0;
+    if(qeaf_fps_pass(&fps, 16, 20) != 1) return 0;
+
+    /* sfx: oscillator, sine and a rendered preset */
+    uint32_t sfx_rng = 1u;
+    if(qeaf_sfx_osc(QEAF_SFX_OSC_SQUARE, 0, &sfx_rng) != 65536) return 0;
+    if(qeaf_sfx_sine(16384) != 65536) return 0;
+    static int16_t sfx_pcm[256];
+    static int32_t sfx_mix[256];
+    qeaf_sfx_spec_t sfx = qeaf_sfx_click();
+    int32_t sfx_n = qeaf_sfx_render(&sfx, sfx_pcm, 256, sfx_mix);
+    if(sfx_n != 256) return 0;
+    if(sfx_pcm[0] == 0 && sfx_pcm[10] == 0) return 0;
 
     /* gamepad UI: an initialised pad is centred with no buttons down */
     qeaf_gamepad_t gp;

@@ -16,11 +16,25 @@
 #include "qeaf_api.h"
 #include "qeaf_material.h"
 #include "qeaf_native_abi.h"
+#include "qeaf_responsive.h"
 #include "ui_design.h"
 
 /* Bottom strip of the canvas reserved for page switching. Touches above it
  * belong to the design itself and are ignored by the template. */
-#define PAGER_TOP 1040
+#define APP_CANVAS_W 720
+#define APP_CANVAS_H 1560
+
+static int pager_top(void)
+{
+    qeaf_resp_config_t config = {0};
+    config.output.width_px = APP_CANVAS_W;
+    config.output.height_px = APP_CANVAS_H;
+    config.output.input = QEAF_RESP_INPUT_TOUCH;
+    qeaf_resp_metrics_t metrics = qeaf_resp_update(&config);
+    int32_t top_dp = metrics.height_dp - 520;
+    if(top_dp < 0) top_dp = 0;
+    return qeaf_resp_dp_to_px(top_dp, metrics.scale_q8);
+}
 
 static struct {
     const qeaf_app_api_v6 *api;
@@ -79,7 +93,7 @@ void on_input(void *handle, const qeaf_input_event_t *event)
     if(g_app.api == NULL || event == NULL || !g_app.started) return;
     if(event->type != QEAF_INPUT_TOUCH || !event->pressed) return;
     int count = vqeaf_design_screen_count();
-    if(count <= 1 || event->y < PAGER_TOP) return;
+    if(count <= 1 || event->y < pager_top()) return;
     g_app.screen = (event->x < 720 / 2)
                        ? (g_app.screen + count - 1) % count
                        : (g_app.screen + 1) % count;

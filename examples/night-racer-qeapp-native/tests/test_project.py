@@ -150,7 +150,10 @@ class NightRacerTests(unittest.TestCase):
         frames = int(re.search(r"racer frames (\d+)", log).group(1))
         render_ms = int(re.search(r"racer render_ms (\d+)", log).group(1))
         average = render_ms / frames
-        print(f"\nNight Racer: {average:.2f} ms/frame")
+        p95 = int(re.search(r"racer fps p95 (\d+)", log).group(1))
+        self.assertIn("racer fps pass 1", log)
+        self.assertLessEqual(p95, 16)
+        print(f"\nNight Racer: {average:.2f} ms/frame, p95 {p95} ms")
         self.assertLess(average, 8.0, f"render {average:.2f} ms/frame over budget")
 
 

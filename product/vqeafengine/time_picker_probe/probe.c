@@ -238,6 +238,34 @@ int main(void)
     printf("draw-editing fills=%d blits=%d\n", g_fills, g_blits);
     CHECK(g_fills > 5);
 
+    qeaf_time_picker_t local;
+    qeaf_tp_init(&local, 24, 40, 672, 960, 7, 0, qeaf_tp_theme_soft());
+    qeaf_tp_edit_start(&local);
+    qeaf_tp_edit_set_text(&local, "");
+    const char *typing = "18:45";
+    for(int i = 0; typing[i] != '\0'; i++)
+        (void)qeaf_tp_edit_key(&local, typing[i]);
+    int local_commit = qeaf_tp_edit_key(&local, 13);
+    printf("local time text=%s commit=%d time=%d:%d\n", local.edit_text,
+           local_commit, (int)local.hour, (int)local.minute);
+    CHECK(local_commit == 1);
+    CHECK(local.hour == 18 && local.minute == 45);
+
+    qeaf_tp_init(&local, 24, 40, 672, 960, 7, 0, qeaf_tp_theme_soft());
+    qeaf_tp_edit_start(&local);
+    qeaf_tp_edit_set_text(&local, "99:99");
+    int local_invalid = qeaf_tp_edit_key(&local, 13);
+    printf("local invalid=%d\n", local_invalid);
+    CHECK(local_invalid == -2);
+
+    qeaf_tp_init(&local, 24, 40, 672, 960, 7, 0, qeaf_tp_theme_soft());
+    qeaf_tp_edit_start(&local);
+    (void)qeaf_tp_edit_key(&local, 8);
+    int local_cancel = qeaf_tp_edit_key(&local, 27);
+    printf("local cancel=%d editing=%d\n", local_cancel, (int)local.editing);
+    CHECK(local_cancel == -1);
+    CHECK(local.editing == 0);
+
     if(g_failures == 0) {
         printf("ALL PASS\n");
     } else {

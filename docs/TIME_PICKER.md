@@ -97,6 +97,9 @@ qeaf_tp_edit_poll(api, &picker);
 - `qeaf_tp_edit_poll()` trả `0` đang chờ, `1` đã nhập xong, `-1` bị huỷ. Text
   chấp nhận `HH:MM`, `H:MM`, `HHMM`, có thể kèm `AM`/`PM`.
 - `qeaf_tp_edit_cancel()` đóng IME.
+- Nếu IME không có (host headless), dialog vẫn vào chế độ nhập. App có thể đổ
+  text bằng `qeaf_tp_edit_set_text()` rồi gọi `qeaf_tp_edit_key()` cho từng ký
+  tự (`0-9`, `:`, space, `A/P/M`), `8` = backspace, `13` = enter, `27` = escape.
 - Trong lúc nhập, vùng giờ/phút hiển thị text đang gõ + con trỏ `_`, bút chì
   đổi màu accent.
 

@@ -422,6 +422,7 @@ typedef struct {
     int32_t aa;            /* 1 = coverage-blended edges */
     int32_t triangles;     /* frames stats, useful for a HUD */
     int32_t clipped;       /* triangles that needed near-plane clipping */
+    int32_t culled;        /* objects rejected by qeaf_g3_cull_* */
 } qeaf_g3_renderer_t;
 
 /* Prepares a frame. Returns 0, or -1 on a NULL/degenerate target. */
@@ -458,6 +459,7 @@ static inline int qeaf_g3_begin(qeaf_g3_renderer_t *r, uint16_t *color,
     r->aa = 1;
     r->triangles = 0;
     r->clipped = 0;
+    r->culled = 0;
     return 0;
 }
 
@@ -494,6 +496,47 @@ static inline int qeaf_g3_project(qeaf_g3_renderer_t *r, qeaf_g3_vec3 world,
     if(r == NULL) return -1;
     return qeaf_g3_project_view(r, qeaf_g3_mat_point(r->view, world), sx, sy,
                                 inv_z);
+}
+
+/* ===========================================================================
+ * Frustum culling
+ *
+ * Conservative sphere test in view space using the renderer's focal and
+ * target centre, so the side planes match the real projection. The radius is
+ * used un-normalised, which only makes the test more forgiving. Call before
+ * transforming a whole object; qeaf_g3_renderer_t.culled counts rejections.
+ * =========================================================================*/
+static inline int qeaf_g3_cull_sphere(qeaf_g3_renderer_t *r,
+                                      qeaf_g3_vec3 center, qeaf_g_fix radius)
+{
+    if(r == NULL) return 0;
+    if(radius < 0) radius = 0;
+    qeaf_g3_vec3 view = qeaf_g3_mat_point(r->view, center);
+    if(view.z + radius < r->cam.near_z ||
+       view.z - radius > r->cam.far_z) {
+        r->culled++;
+        return 1;
+    }
+    if(view.z <= radius) return 0;   /* eye inside the sphere: keep */
+    qeaf_g_fix tan_h = qeaf_g_fx_div((qeaf_g_fix)r->cx, r->focal);
+    qeaf_g_fix tan_v = qeaf_g_fx_div((qeaf_g_fix)r->cy, r->focal);
+    qeaf_g_fix limit = qeaf_g_fx_mul(view.z, tan_h);
+    if(view.x - radius > limit || -view.x - radius > limit) {
+        r->culled++;
+        return 1;
+    }
+    limit = qeaf_g_fx_mul(view.z, tan_v);
+    if(view.y - radius > limit || -view.y - radius > limit) {
+        r->culled++;
+        return 1;
+    }
+    return 0;
+}
+
+static inline int qeaf_g3_cull_box(qeaf_g3_renderer_t *r, qeaf_g3_vec3 center,
+                                   qeaf_g3_vec3 half)
+{
+    return qeaf_g3_cull_sphere(r, center, qeaf_g3_vec_length(half));
 }
 
 /* ===========================================================================

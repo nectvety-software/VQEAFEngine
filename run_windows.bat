@@ -184,8 +184,17 @@ if errorlevel 1 goto :failed
 echo [TEST] test_shore.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_shore.py"
 if errorlevel 1 goto :failed
+echo [TEST] test_fps.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_fps.py"
+if errorlevel 1 goto :failed
+echo [TEST] test_sfx.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_sfx.py"
+if errorlevel 1 goto :failed
 echo [TEST] test_aa.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_aa.py"
+if errorlevel 1 goto :failed
+echo [TEST] test_vpe_pixel.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_vpe_pixel.py"
 if errorlevel 1 goto :failed
 echo [TEST] test_sim_arena_bound.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_sim_arena_bound.py"

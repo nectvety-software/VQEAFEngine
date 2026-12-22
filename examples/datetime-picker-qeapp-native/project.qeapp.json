@@ -1,0 +1,19 @@
+{
+  "format": "VQEAF QEAPP Project",
+  "format_version": 1,
+  "kind": "qeapp",
+  "engine_version": "1.0.0",
+  "name": "Schedule",
+  "app_name": "schedule",
+  "app_id": "5827998",
+  "template": "qeapp-native",
+  "package_name": "org.vqeaf.schedule",
+  "created_at": "2026-12-21T09:41:06.480673+00:00",
+  "modified_at": "2026-12-21T09:41:06.480673+00:00",
+  "qeapp": {
+    "id": "org.vqeaf.schedule",
+    "entry": "native/arm64/app.qen",
+    "format_version": 2,
+    "package_basename": "schedule"
+  }
+}

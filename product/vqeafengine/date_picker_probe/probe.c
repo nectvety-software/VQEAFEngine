@@ -258,6 +258,42 @@ int main(void)
     CHECK(edit.editing == 1);
     qeaf_cal_edit_cancel(api_v8, &edit);
 
+    qeaf_date_picker_t local;
+    qeaf_cal_init(&local, 24, 40, 672, 960, qeaf_date_make(2025, 8, 17),
+                  qeaf_date_make(2026, 12, 20), qeaf_cal_theme_soft());
+    qeaf_cal_edit_start(&local);
+    qeaf_cal_edit_set_text(&local, "");
+    const char *typing = "2026-03-09";
+    for(int i = 0; typing[i] != '\0'; i++)
+        (void)qeaf_cal_edit_key(&local, typing[i]);
+    int local_commit = qeaf_cal_edit_key(&local, 13);
+    printf("local date text=%s commit=%d selected=%d-%d-%d\n", local.edit_text,
+           local_commit, (int)local.selected.year, (int)local.selected.month,
+           (int)local.selected.day);
+    CHECK(local_commit == 1);
+    CHECK(local.selected.year == 2026 && local.selected.month == 3 &&
+          local.selected.day == 9);
+
+    qeaf_cal_init(&local, 24, 40, 672, 960, qeaf_date_make(2025, 8, 17),
+                  qeaf_date_make(2026, 12, 20), qeaf_cal_theme_soft());
+    qeaf_cal_edit_start(&local);
+    qeaf_cal_edit_set_text(&local, "");
+    const char *invalid = "2026-02-30";
+    for(int i = 0; invalid[i] != '\0'; i++)
+        (void)qeaf_cal_edit_key(&local, invalid[i]);
+    int local_invalid = qeaf_cal_edit_key(&local, 13);
+    printf("local invalid=%d\n", local_invalid);
+    CHECK(local_invalid == -2);
+
+    qeaf_cal_init(&local, 24, 40, 672, 960, qeaf_date_make(2025, 8, 17),
+                  qeaf_date_make(2026, 12, 20), qeaf_cal_theme_soft());
+    qeaf_cal_edit_start(&local);
+    (void)qeaf_cal_edit_key(&local, 8);
+    int local_cancel = qeaf_cal_edit_key(&local, 27);
+    printf("local cancel=%d editing=%d\n", local_cancel, (int)local.editing);
+    CHECK(local_cancel == -1);
+    CHECK(local.editing == 0);
+
     if(g_failures == 0) {
         printf("ALL PASS\n");
     } else {

@@ -756,6 +756,23 @@ static void test_shake_and_flash(void)
     CHECK_EQ(r.color[0], 0x0000);
 }
 
+static void test_frustum_cull(void)
+{
+    qeaf_g3_renderer_t r;
+    renderer(&r, QEAF_G_FX(3));
+    CHECK_EQ(qeaf_g3_cull_sphere(&r, qeaf_g3_vec(0, 0, QEAF_G_FX(10)),
+                                 QEAF_G_FX(1)), 0);
+    CHECK_EQ(qeaf_g3_cull_sphere(&r, qeaf_g3_vec(0, 0, -QEAF_G_FX(10)),
+                                 QEAF_G_FX(1)), 1);
+    CHECK_EQ(qeaf_g3_cull_sphere(&r, qeaf_g3_vec(QEAF_G_FX(40), 0,
+                                                 QEAF_G_FX(10)),
+                                 QEAF_G_FX(1)), 1);
+    CHECK_EQ(qeaf_g3_cull_box(&r, qeaf_g3_vec(0, 0, QEAF_G_FX(10)),
+                              qeaf_g3_vec(QEAF_G_FX(1), QEAF_G_FX(1),
+                                          QEAF_G_FX(1))), 0);
+    CHECK_EQ(r.culled, 2);
+}
+
 int main(void)
 {
     test_sine_table();
@@ -763,6 +780,7 @@ int main(void)
     test_vector_algebra();
     test_matrix_math();
     test_camera_projection();
+    test_frustum_cull();
     test_near_clip();
     test_triangle_raster();
     test_depth_buffer();

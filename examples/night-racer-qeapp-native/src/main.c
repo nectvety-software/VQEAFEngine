@@ -18,6 +18,7 @@
 #include "qeaf_native_abi.h"
 #include "qeaf_fonts.h"
 #include "qeaf_visual_feedback.h"
+#include "qeaf_fps.h"
 
 #define CANVAS_W 1560
 #define CANVAS_H 720
@@ -89,6 +90,7 @@ static int32_t g_last_index;
 static int32_t g_position;
 static int32_t g_render_ms;
 static int32_t g_frames;
+static qeaf_fps_t g_fps;
 
 typedef struct {
     qeaf_g_fix progress;   /* track points, Q16.16 0..TRACK_POINTS */
@@ -755,8 +757,11 @@ static void render(void)
     }
     qeaf_g3_draw_billboards(&g_renderer, g_billboards, g_billboard_count);
     present();
-    if(g_v8 != NULL)
-        g_render_ms += (int32_t)((uint32_t)g_v8->now_ms() - t0);
+    if(g_v8 != NULL) {
+        uint32_t frame_ms = (uint32_t)g_v8->now_ms() - t0;
+        (void)qeaf_fps_sample(&g_fps, frame_ms);
+        g_render_ms += (int32_t)frame_ms;
+    }
     g_frames++;
 }
 
@@ -851,6 +856,15 @@ static void draw_hud(void)
     *p = '\0';
     text_at(1236, 526, line, 28, COL_TEXT, COL_PANEL, 1);
     text_at(1390, 534, "km/h", 18, COL_SOFT, COL_PANEL, 0);
+    {
+        char fps_text[32];
+        char *q = put_int(fps_text, (int)(qeaf_fps_q16(&g_fps) >> 16));
+        q = put_str(q, " fps - ");
+        q = put_int(q, (int)qeaf_fps_avg_ms(&g_fps));
+        q = put_str(q, " ms");
+        *q = '\0';
+        text_at(1236, 570, fps_text, 13, COL_SOFT, COL_PANEL, 0);
+    }
     {
         int bar = (int)((int64_t)g_speed * 280 / MAX_SPEED);
         if(bar > 280) bar = 280;
@@ -985,6 +999,7 @@ int start(void *handle)
     g_controls = 0;
     g_frames = 0;
     g_render_ms = 0;
+    g_fps = qeaf_fps(16);
     log_text("racer: start (ABI v8, night city)");
     render();
     draw_hud();
@@ -1013,6 +1028,11 @@ int stop(void *handle)
     log_int("racer frames ", g_frames);
     log_int("racer render_ms ", g_render_ms);
     log_int("racer lap ", (int)g_lap);
+    log_int("racer fps avg ", (int)qeaf_fps_avg_ms(&g_fps));
+    log_int("racer fps p95 ", (int)qeaf_fps_percentile(&g_fps, 95));
+    log_int("racer fps max ", (int)qeaf_fps_max_ms(&g_fps));
+    log_int("racer fps jank ", (int)qeaf_fps_jank(&g_fps));
+    log_int("racer fps pass ", qeaf_fps_pass(&g_fps, 8, 16));
     log_int("racer static verts ", g_static_mesh.vertex_count);
     log_int("racer static tris ", g_static_mesh.triangle_count);
     log_int("racer drawn tris ", g_renderer.triangles);

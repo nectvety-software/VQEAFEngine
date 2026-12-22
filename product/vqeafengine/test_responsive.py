@@ -27,6 +27,8 @@ EXPECTED_LINES = (
     "dpi 1080/68mm=403 scale=644",
     "portrait 429x930 dpi=403 scale=644 portrait compact touch "
     "insets=0,25,0,357 safe=0,25 429x548",
+    "native full=0,0 429x930 edge=0,0 429x573",
+    "canvas scale=430 dp24=40 panel scale=644 dp24=60",
     "landscape 927x427 dpi=404 landscape expanded",
     "class 599=compact 600=medium 839=medium 840=expanded",
     "target touch=48 mouse=32 key=24 pad=32 slop touch=8 mouse=4",
@@ -39,6 +41,13 @@ EXPECTED_LINES = (
     "frame latency=8 overdue=1 throttle=1 deadline=1016 prio=ui",
     "frame dropped=1",
     "issue 1=Rotated screen clips buttons or the hit-test is offset",
+    "present full 0,0 1080x2340 scale=98304 bars=0/0 screen=1",
+    "present inset 32,90 1016x2201 bars=32/0 screen=0",
+    "present fill 0,21 1080x2340 crop=0/138",
+    "fullscreen-canvas 720x1560",
+    "dynamic slow=90 changes=1",
+    "dynamic fast=100 changes=2",
+    "dynamic min=50",
     "ALL PASS",
 )
 

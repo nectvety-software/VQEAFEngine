@@ -67,7 +67,8 @@ typedef struct {
     qeaf_cal_theme_t theme;
     qeaf_cal_hit_t press;
     int32_t expanded;     /* month menu open */
-    int32_t editing;      /* system IME active */
+    int32_t editing;      /* edit field visible */
+    int32_t ime_active;   /* OS keyboard really opened */
     char edit_text[24];
 } qeaf_date_picker_t;
 
@@ -589,18 +590,75 @@ static inline int32_t qeaf_cal_touch(qeaf_date_picker_t *picker, int32_t x,
 
 /* ---- system IME editing ------------------------------------------------ */
 /* Starts the OS keyboard with the selected date. Returns the IME request id,
- * or -1 when ABI v8 / the system IME is unavailable. */
+ * or -1 when ABI v8 / the system IME is unavailable. Editing is still enabled
+ * in that case, so a host without an IME can feed hardware keys. */
 static inline int qeaf_cal_edit_begin(const qeaf_app_api_v6 *api,
                                       qeaf_date_picker_t *picker)
 {
     char initial[24];
-    if(api == NULL || picker == NULL || picker->editing) return -1;
+    if(picker == NULL || picker->editing) return -1;
     qeaf_date_format_iso(initial, sizeof(initial), picker->selected);
-    int request = qeaf_ime_request(api, QEAF_IME_TEXT, initial);
-    if(request < 0) return -1;
     picker->editing = 1;
     qeaf_cal_copy(picker->edit_text, sizeof(picker->edit_text), initial);
+    if(api == NULL) {
+        picker->ime_active = 0;
+        return -1;
+    }
+    int request = qeaf_ime_request(api, QEAF_IME_TEXT, initial);
+    picker->ime_active = request >= 0 ? 1 : 0;
     return request;
+}
+
+/* Local editing without the OS keyboard (host fallback). */
+static inline void qeaf_cal_edit_start(qeaf_date_picker_t *picker)
+{
+    char initial[24];
+    if(picker == NULL || picker->editing) return;
+    qeaf_date_format_iso(initial, sizeof(initial), picker->selected);
+    picker->editing = 1;
+    picker->ime_active = 0;
+    qeaf_cal_copy(picker->edit_text, sizeof(picker->edit_text), initial);
+}
+
+/* Replaces the edit buffer, e.g. with text from another input source. */
+static inline void qeaf_cal_edit_set_text(qeaf_date_picker_t *picker,
+                                          const char *text)
+{
+    if(picker == NULL) return;
+    qeaf_cal_copy(picker->edit_text, sizeof(picker->edit_text), text);
+}
+
+/* Hardware-key editing: date characters, backspace (8), enter (13), escape
+ * (27). Returns 0 edited, 1 committed, -1 cancelled, -2 invalid. */
+static inline int qeaf_cal_edit_key(qeaf_date_picker_t *picker, int key)
+{
+    size_t length = 0;
+    if(picker == NULL || !picker->editing) return 0;
+    while(picker->edit_text[length] != '\0') length++;
+    if(key == 8) {
+        if(length > 0) picker->edit_text[length - 1] = '\0';
+        return 0;
+    }
+    if(key == 27) {
+        picker->editing = 0;
+        return -1;
+    }
+    if(key == 13) {
+        qeaf_date_t parsed;
+        if(!qeaf_date_parse(picker->edit_text, &parsed)) return -2;
+        picker->selected = parsed;
+        picker->shown = parsed;
+        picker->focused = parsed;
+        picker->editing = 0;
+        return 1;
+    }
+    if((key >= '0' && key <= '9') || key == '-' || key == '/' || key == '.') {
+        if(length + 1 < sizeof(picker->edit_text)) {
+            picker->edit_text[length] = (char)key;
+            picker->edit_text[length + 1] = '\0';
+        }
+    }
+    return 0;
 }
 
 /* Call from on_tick. 0 waiting, 1 committed, -1 cancelled; a committed
@@ -609,7 +667,8 @@ static inline int qeaf_cal_edit_poll(const qeaf_app_api_v6 *api,
                                      qeaf_date_picker_t *picker)
 {
     char out[24];
-    if(api == NULL || picker == NULL || !picker->editing) return 0;
+    if(api == NULL || picker == NULL || !picker->editing ||
+       !picker->ime_active) return 0;
     int state = qeaf_ime_poll(api, out, sizeof(out));
     if(state == 1) {
         qeaf_date_t parsed;
@@ -631,8 +690,12 @@ static inline int qeaf_cal_edit_poll(const qeaf_app_api_v6 *api,
 static inline void qeaf_cal_edit_cancel(const qeaf_app_api_v6 *api,
                                         qeaf_date_picker_t *picker)
 {
-    if(api != NULL && picker != NULL && picker->editing) qeaf_ime_cancel(api);
-    if(picker != NULL) picker->editing = 0;
+    if(api != NULL && picker != NULL && picker->editing && picker->ime_active)
+        qeaf_ime_cancel(api);
+    if(picker != NULL) {
+        picker->editing = 0;
+        picker->ime_active = 0;
+    }
 }
 
 /* qeaf_cal_touch plus the IME side effects: the pencil opens the OS keyboard,
@@ -643,7 +706,7 @@ static inline int32_t qeaf_cal_touch_api(const qeaf_app_api_v6 *api,
 {
     int32_t action = qeaf_cal_touch(picker, x, y, pressed);
     if(action == QEAF_DPICK_EDIT) {
-        if(qeaf_cal_edit_begin(api, picker) < 0) return QEAF_DPICK_NONE;
+        (void)qeaf_cal_edit_begin(api, picker);
     } else if(action == QEAF_DPICK_CANCEL) {
         qeaf_cal_edit_cancel(api, picker);
     }
@@ -651,20 +714,21 @@ static inline int32_t qeaf_cal_touch_api(const qeaf_app_api_v6 *api,
 }
 
 /* ---- painting ---------------------------------------------------------- */
-static inline void qeaf_cal_line(const qeaf_app_api_v6 *api, int32_t x0,
-                               int32_t y0, int32_t x1, int32_t y1,
-                               int32_t thickness, uint16_t color)
+/* A pencil: tapered tip at the lower-left, body, eraser cap at the upper-right. */
+static inline void qeaf_cal_pencil(const qeaf_app_api_v6 *api, int32_t cx,
+                                   int32_t cy, uint16_t color)
 {
-    int32_t dx = x1 - x0, dy = y1 - y0;
-    int32_t steps = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy)
-                    ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy);
-    if(steps <= 0) steps = 1;
-    for(int32_t i = 0; i <= steps; i += 2) {
-        int32_t x = x0 + dx * i / steps;
-        int32_t y = y0 + dy * i / steps;
-        (void)api->fill_rounded_rect(x, y, thickness, thickness,
-                                    thickness / 2, color);
+    int32_t x0 = cx - 9, y0 = cy + 9;
+    int32_t x1 = cx + 8, y1 = cy - 8;
+    int32_t steps = 17;
+    for(int32_t i = 0; i <= steps; i++) {
+        int32_t x = x0 + (x1 - x0) * i / steps;
+        int32_t y = y0 + (y1 - y0) * i / steps;
+        int32_t size = 2 + i * 4 / steps;
+        (void)api->fill_rounded_rect(x - size / 2, y - size / 2, size, size,
+                                    size / 2, color);
     }
+    (void)api->fill_rounded_rect(x1 - 3, y1 - 3, 7, 7, 2, color);
 }
 
 static inline void qeaf_cal_triangle(const qeaf_app_api_v6 *api, int32_t cx,
@@ -706,7 +770,7 @@ static inline void qeaf_cal_draw(const qeaf_app_api_v6 *api,
         uint16_t pencil = (picker->editing ||
                            picker->press.region == QEAF_DPICK_EDIT)
                           ? th->accent : th->muted;
-        qeaf_cal_line(api, px - 7, py + 7, px + 8, py - 8, 6, pencil);
+        qeaf_cal_pencil(api, px, py, pencil);
         for(int32_t i = 0; i < 5; i++)
             (void)api->fill_rounded_rect(px - 12 + i, py + 10 - i, 4 - i / 2, 1,
                                         0, pencil);

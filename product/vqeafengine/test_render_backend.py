@@ -356,6 +356,92 @@ static void test_soft_pools(void)
 }
 
 /* ---- malformed calls are rejected, never dereferenced ----------------- */
+/* ---- sprite batching, atlas, tilemap and viewport ---------------------- */
+static void test_soft_batches(void)
+{
+    static const uint16_t atlas[16] = {
+        0xF800, 0xF800, 0x07E0, 0x07E0,
+        0xF800, 0xF800, 0x07E0, 0x07E0,
+        0x001F, 0x001F, 0xFFE0, 0xFFE0,
+        0x001F, 0x001F, 0xFFE0, 0xFFE0,
+    };
+    static const uint16_t tiles[4] = { 0, 3, 1, 2 };
+
+    memset(g_color, 0, sizeof(g_color));
+    qeaf_soft_backend soft;
+    memset(&soft, 0, sizeof(soft));
+    soft.api = &g_api;
+    soft.color = g_color;
+    soft.depth_format = QEAF_RENDER_DEPTH_NONE;
+    soft.present_row = g_row;
+    soft.scale = 1;
+    qeaf_render_backend backend;
+    qeaf_soft_backend_make(&backend);
+    CHECK_EQ(backend.init(&soft, W, H), QEAF_RENDER_OK);
+    CHECK((backend.capabilities(&soft) & QEAF_RENDER_CAP_CPU) != 0u);
+    CHECK((backend.capabilities(&soft) & QEAF_RENDER_CAP_TILEMAP) != 0u);
+
+    qeaf_render_camera cam = camera_at(0, 0, 0);
+    CHECK_EQ(backend.begin_frame(&soft, &cam), QEAF_RENDER_OK);
+
+    qeaf_texture_desc texture_desc;
+    texture_desc.rgb565 = atlas;
+    texture_desc.width = 4;
+    texture_desc.height = 4;
+    texture_desc.mipmaps = 0;
+    qeaf_texture texture;
+    CHECK_EQ(backend.create_texture(&soft, &texture_desc, &texture),
+             QEAF_RENDER_OK);
+
+    qeaf_render_viewport_t viewport = { 8, 8, 16, 16 };
+    CHECK_EQ(backend.set_viewport(&soft, viewport), QEAF_RENDER_OK);
+    qeaf_sprite_t sprite;
+    sprite.x = 4;
+    sprite.y = 4;
+    sprite.w = 32;
+    sprite.h = 32;
+    sprite.u0 = 0;
+    sprite.v0 = 0;
+    sprite.u1 = 256;
+    sprite.v1 = 256;
+    sprite.color = 0xFFFF;
+    sprite.alpha = 255;
+    sprite.texture = texture;
+    CHECK_EQ(backend.draw_sprites(&soft, &sprite, 1), QEAF_RENDER_OK);
+    printf("sprite in=%04X/%04X out=%04X\n", g_color[10 * W + 10],
+           g_color[21 * W + 21], g_color[4 * W + 4]);
+    CHECK_EQ(g_color[10 * W + 10], 0xF800);
+    CHECK_EQ(g_color[21 * W + 21], 0xFFE0);
+    CHECK_EQ(g_color[4 * W + 4], 0x0000);
+    qeaf_render_stats_t stats = backend.stats(&soft);
+    printf("stats sprites=%u draws=%u\n", (unsigned)stats.sprites,
+           (unsigned)stats.draw_calls);
+    CHECK_EQ(stats.sprites, 1);
+    CHECK_EQ(stats.draw_calls, 1);
+
+    qeaf_render_viewport_t full = { 0, 0, W, H };
+    CHECK_EQ(backend.set_viewport(&soft, full), QEAF_RENDER_OK);
+    qeaf_tilemap_t map;
+    map.texture = texture;
+    map.x = 32;
+    map.y = 0;
+    map.tile_w = 2;
+    map.tile_h = 2;
+    map.atlas_columns = 2;
+    map.map_columns = 2;
+    map.count = 4;
+    map.tiles = tiles;
+    map.color = 0xFFFF;
+    CHECK_EQ(backend.draw_tilemap(&soft, &map), QEAF_RENDER_OK);
+    printf("tilemap t0=%04X t3=%04X tiles=%u\n", g_color[1 * W + 33],
+           g_color[1 * W + 35], (unsigned)backend.stats(&soft).tiles);
+    CHECK_EQ(g_color[1 * W + 33], 0xF800);
+    CHECK_EQ(g_color[1 * W + 35], 0xFFE0);
+    CHECK_EQ(backend.stats(&soft).tiles, 4);
+    CHECK_EQ(backend.end_frame(&soft, 0, 0), QEAF_RENDER_OK);
+    backend.shutdown(&soft);
+}
+
 static void test_soft_rejects_bad_args(void)
 {
     qeaf_soft_backend soft;
@@ -396,6 +482,9 @@ static void test_gpu_stub(void)
     CHECK(backend.name != NULL);
     CHECK(qeaf_render_supports(&backend));
     CHECK(!qeaf_gpu_backend_available(&gpu));
+    printf("gpu caps=%u available=%d\n", (unsigned)backend.capabilities(&gpu),
+           qeaf_gpu_backend_available(&gpu));
+    CHECK_EQ(backend.capabilities(&gpu), 0u);
     CHECK(strcmp(qeaf_render_error_name(QEAF_RENDER_UNSUPPORTED),
                  "unsupported") == 0);
 
@@ -454,6 +543,7 @@ int main(void)
     test_soft_mesh_parity();
     test_soft_u16_mesh_unsupported();
     test_soft_pools();
+    test_soft_batches();
     test_soft_rejects_bad_args();
     test_gpu_stub();
     if(g_failures != 0) {

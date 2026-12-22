@@ -53,6 +53,29 @@ int main(void)
     CHECK(portrait.safe_w == 429);
     CHECK(portrait.safe_h == 548);
 
+    qeaf_resp_metrics_t canvas_metrics = qeaf_resp_canvas_metrics(
+        720, 1560, 68, 147, QEAF_RESP_INPUT_TOUCH);
+    qeaf_resp_metrics_t panel_metrics = qeaf_resp_canvas_metrics(
+        1080, 2340, 68, 147, QEAF_RESP_INPUT_TOUCH);
+    printf("canvas scale=%d dp24=%d panel scale=%d dp24=%d\n",
+           (int)canvas_metrics.scale_q8,
+           (int)qeaf_resp_dp_to_px(24, canvas_metrics.scale_q8),
+           (int)panel_metrics.scale_q8,
+           (int)qeaf_resp_dp_to_px(24, panel_metrics.scale_q8));
+    CHECK(canvas_metrics.scale_q8 == 430);
+    CHECK(qeaf_resp_dp_to_px(24, canvas_metrics.scale_q8) == 40);
+    CHECK(panel_metrics.scale_q8 == 644);
+    CHECK(qeaf_resp_dp_to_px(24, panel_metrics.scale_q8) == 60);
+
+    qeaf_resp_rect_t full_rect = qeaf_resp_full_rect(&portrait);
+    qeaf_resp_rect_t edge = qeaf_resp_edge_to_edge_rect(&portrait);
+    printf("native full=%d,%d %dx%d edge=%d,%d %dx%d\n", (int)full_rect.x,
+           (int)full_rect.y, (int)full_rect.w, (int)full_rect.h, (int)edge.x,
+           (int)edge.y, (int)edge.w, (int)edge.h);
+    CHECK(full_rect.x == 0 && full_rect.y == 0);
+    CHECK(full_rect.w == portrait.width_dp && full_rect.h == portrait.height_dp);
+    CHECK(edge.h == portrait.height_dp - portrait.ime_dp);
+
     config.output.transform = 1;   /* 90 degrees */
     qeaf_resp_metrics_t landscape = qeaf_resp_update(&config);
     printf("landscape %dx%d dpi=%d %s %s\n", (int)landscape.width_dp,
@@ -180,6 +203,54 @@ int main(void)
     CHECK(qeaf_resp_issue(QEAF_RESP_ISSUE_NONE) == NULL);
     CHECK(qeaf_resp_issue(QEAF_RESP_ISSUE_HARD_PX) != NULL);
     CHECK(qeaf_resp_issue(QEAF_RESP_ISSUE_OVERLAY_STALL) != NULL);
+
+    qeaf_resp_presentation_t full = qeaf_resp_present(
+        1080, 2340, 720, 1560, QEAF_RESP_PRESENT_FIT);
+    printf("present full %d,%d %dx%d scale=%d bars=%d/%d screen=%d\n",
+           (int)full.view_x, (int)full.view_y, (int)full.view_w, (int)full.view_h,
+           (int)full.scale_x_q16, (int)full.bar_x, (int)full.bar_y,
+           (int)full.fullscreen);
+    CHECK(full.fullscreen == 1);
+    CHECK(full.scale_x_q16 == 98304);
+    CHECK(full.view_w == 1080 && full.view_h == 2340);
+
+    qeaf_resp_insets_t system = { 0, 90, 0, 48 };
+    qeaf_resp_presentation_t inset = qeaf_resp_present_inset(
+        1080, 2340, system, 720, 1560, QEAF_RESP_PRESENT_FIT);
+    printf("present inset %d,%d %dx%d bars=%d/%d screen=%d\n", (int)inset.view_x,
+           (int)inset.view_y, (int)inset.view_w, (int)inset.view_h,
+           (int)inset.bar_x, (int)inset.bar_y, (int)inset.fullscreen);
+    CHECK(inset.fullscreen == 0);
+    CHECK(inset.bar_x > 0);
+    CHECK(inset.view_w == 1016 && inset.view_h == 2201);
+
+    qeaf_resp_presentation_t cover = qeaf_resp_present_inset(
+        1080, 2340, system, 720, 1560, QEAF_RESP_PRESENT_FILL);
+    printf("present fill %d,%d %dx%d crop=%d/%d\n", (int)cover.view_x,
+           (int)cover.view_y, (int)cover.view_w, (int)cover.view_h,
+           (int)cover.cropped_x, (int)cover.cropped_y);
+    CHECK(cover.view_w >= 1080);
+    CHECK(cover.view_h >= 2340);
+    CHECK(cover.cropped_y == 138);
+
+    int32_t canvas_w = 0, canvas_h = 0;
+    qeaf_resp_fullscreen_canvas(1080, 2340, 720, 1560, &canvas_w, &canvas_h);
+    printf("fullscreen-canvas %dx%d\n", (int)canvas_w, (int)canvas_h);
+    CHECK(canvas_w == 720 && canvas_h == 1560);
+
+    qeaf_resp_dynamic_resolution_t dynamic =
+        qeaf_resp_dynamic_resolution(16, 50, 100);
+    int32_t scale = 100;
+    for(int i = 0; i < 3; i++) scale = qeaf_resp_resolution_step(&dynamic, 24);
+    printf("dynamic slow=%d changes=%d\n", (int)scale, (int)dynamic.changes);
+    CHECK(scale == 90);
+    for(int i = 0; i < 30; i++) scale = qeaf_resp_resolution_step(&dynamic, 4);
+    printf("dynamic fast=%d changes=%d\n", (int)scale, (int)dynamic.changes);
+    CHECK(scale == 100);
+    dynamic.scale_percent = 60;
+    for(int i = 0; i < 3; i++) scale = qeaf_resp_resolution_step(&dynamic, 40);
+    printf("dynamic min=%d\n", (int)scale);
+    CHECK(scale == 50);
 
     if(g_failures == 0) {
         printf("ALL PASS\n");
