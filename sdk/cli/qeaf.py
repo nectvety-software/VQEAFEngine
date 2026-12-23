@@ -103,7 +103,17 @@ def validate_manifest(m):
         errors.append("orientation must be portrait or landscape")
     return errors
 
-def validate_package(package, require_trusted=False):
+def validate_package(package, require_trusted=False, allow_trailerless=False):
+    """Validate either layout: a VQEAF v1.0 container or the legacy signed ZIP."""
+    if is_container_package(package):
+        container = load_container()
+        try:
+            data = Path(package).read_bytes()
+        except OSError as exc:
+            return [str(exc)]
+        return container.validate_container(
+            data, expect_kind=container.kind_for_path(package),
+            allow_trailerless=allow_trailerless)
     errors = []
     try:
         with zipfile.ZipFile(package) as z:
@@ -152,9 +162,176 @@ def validate_package(package, require_trusted=False):
             errors.append(str(exc))
     return errors
 
+def run_container(args):
+    """Write a VQEAF Container Format v1.0 file from a built/signed .qeapp.
+
+    The v1.0 writer is opt-in on purpose: LinuxViolet's loader only learns the
+    VQFA header in Phase 3, so existing packages must keep their ZIP layout
+    until then. `--legacy` writes that old layout (a byte-identical copy) so a
+    compatibility test always has both files side by side.
+    """
+    container = load_container()
+    source = Path(args.package)
+    kind = args.kind or container.kind_for_path(source) or "app"
+    legacy = args.legacy or args.container == "legacy"
+    if legacy:
+        output = Path(args.output) if args.output else source.with_name(
+            source.stem + "-legacy" + source.suffix)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, output)
+        print("legacy: wrote %s (pre-v1.0 ZIP layout, unchanged)" % output)
+        return 0
+    try:
+        try:
+            load_qeapp().preview_package(source)
+        except ValueError as exc:
+            # A development package built without the SDK writer carries no
+            # HMAC. Converting it is still legitimate (the trailer then holds
+            # the only digest), so warn instead of refusing.
+            if not str(getattr(exc, "code", "")).startswith("SIGNATURE"):
+                raise
+            print("warning: %s (unsigned development package; the v1.0 trailer "
+                  "becomes the only archive digest)" % exc, file=sys.stderr)
+        with zipfile.ZipFile(source) as archive:
+            entries = {name: archive.read(name) for name in archive.namelist()}
+        manifest = json.loads(entries["manifest.json"].decode("utf-8"))
+    except KeyError:
+        print("ERROR: package has no manifest.json", file=sys.stderr)
+        return 1
+    except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError) as exc:
+        print("ERROR: %s" % exc, file=sys.stderr)
+        return 1
+    secret = None
+    if args.sign_key:
+        try:
+            secret = load_publisher().read_key(args.sign_key).secret
+        except (OSError, ValueError) as exc:
+            print("ERROR: %s" % exc, file=sys.stderr)
+            return 1
+    base_bytes = None
+    if args.delta_from:
+        try:
+            base_bytes = container_bytes(container, Path(args.delta_from), kind)
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile,
+                json.JSONDecodeError, container.ContainerError) as exc:
+            print("ERROR: --delta-from %s: %s" % (args.delta_from, exc), file=sys.stderr)
+            return 1
+    try:
+        built_manifest, payload = container.from_zip_entries(entries, manifest, kind=kind)
+        if base_bytes is None:
+            data = container.build_container(kind, built_manifest, payload,
+                                            trailer=not args.no_trailer,
+                                            sign_secret=secret)
+        else:
+            target = container.build_container(kind, built_manifest, payload,
+                                              trailer=not args.no_trailer)
+            data = container.build_delta_container(
+                kind, built_manifest, target, base_bytes,
+                trailer=not args.no_trailer, sign_secret=secret)
+    except container.ContainerError as exc:
+        print("ERROR [%s]: %s" % (exc.code, exc.message), file=sys.stderr)
+        return 1
+    problems = container.validate_container(data)
+    if problems:
+        print("\n".join("ERROR: "+problem for problem in problems), file=sys.stderr)
+        return 1
+    output = Path(args.output) if args.output else source.with_name(
+        source.stem + "-vqeaf1" + source.suffix)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(data)
+    info = container.read_container(data)
+    marks = []
+    if info["signature"]:
+        marks.append("signed %s" % info["signature"]["fingerprint"])
+    if info["delta"]:
+        marks.append("delta from %s" % info["delta"]["base_sha256"][:16])
+    print("vqeaf/1.0: wrote %s (%d bytes, %d entries, %s%s)" % (
+        output, len(data), len(info["entries"]), info["trust"],
+        ", " + ", ".join(marks) if marks else ""))
+    return 0
+
+
+def inspect_container(path, as_json=False):
+    """Report for a VQEAF Container Format v1.0 package."""
+    container = load_container()
+    try:
+        data = path.read_bytes()
+        info = container.read_container(data,
+                                       expect_kind=container.kind_for_path(path))
+    except OSError as exc:
+        print("ERROR [PACKAGE_READ_ERROR]: %s" % exc, file=sys.stderr)
+        return 1
+    except container.ContainerError as exc:
+        print("ERROR [%s]: %s" % (exc.code, exc.message), file=sys.stderr)
+        return 1
+    manifest = info["manifest"]
+    trailer = info["trailer"]
+    report = {
+        "package": str(path),
+        "container": "vqeaf/1.0",
+        "kind": info["kind"],
+        "spec": info["spec"],
+        "id": manifest.get("id"),
+        "name": manifest.get("name"),
+        "version": manifest.get("version"),
+        "min_runtime": manifest.get("min_runtime"),
+        "entry": manifest.get("entry"),
+        "trust": info["trust"],
+        "signed": bool(info["flags"] & container.FLAG_SIGNED),
+        "signature": info["signature"],
+        "delta": info["delta"],
+        "manifest_encoding": "cbor" if info["manifest_encoding"] else "json",
+        "payload_offset": info["payload_offset"],
+        "payload_size": info["payload_size"],
+        "package_size": info["file_size"],
+        "archive_sha256": trailer["archive_sha256"].hex() if trailer else None,
+        "payload_crc32": "%08x" % trailer["payload_crc32"] if trailer else None,
+        "entries": [{"path": entry["path"], "offset": entry["offset"],
+                     "size": entry["size"], "sha256": entry["sha256"],
+                     "profile": entry["profile"], "stream": entry["stream"]}
+                    for entry in info["entries"]],
+    }
+    if as_json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+        return 0
+    print("package: %s" % report["package"])
+    print("container: %s (%s manifest)" % (report["container"], report["manifest_encoding"]))
+    print("kind: %s (%d)" % (report["kind"], info["type_id"]))
+    print("id: %s" % report["id"])
+    print("name: %s" % report["name"])
+    print("version: %s" % report["version"])
+    print("min_runtime: %s" % report["min_runtime"])
+    print("entry: %s" % report["entry"])
+    print("trust: %s%s" % (report["trust"],
+                           " (SIGNED)" if report["signed"] else ""))
+    if report["signature"]:
+        print("signature: %s %s verified=%s" % (
+            report["signature"]["scheme"], report["signature"]["path"],
+            report["signature"]["verified"]))
+        print("  key: %s" % report["signature"]["fingerprint"])
+    if report["delta"]:
+        print("delta: %s base=%s" % (report["delta"]["algorithm"],
+                                     report["delta"]["base_sha256"]))
+        print("  target: %d bytes sha256=%s" % (report["delta"]["target_size"],
+                                                report["delta"]["target_sha256"]))
+    print("payload: offset=%d size=%d" % (report["payload_offset"],
+                                          report["payload_size"]))
+    for entry in report["entries"]:
+        print("  entry: %s (%d bytes, offset %d%s)" % (
+            entry["path"], entry["size"], entry["offset"],
+            ", stream" if entry["stream"] else ""))
+    if report["archive_sha256"]:
+        print("archive sha256: %s" % report["archive_sha256"])
+        print("payload crc32: %s" % report["payload_crc32"])
+    print("size: %d bytes" % report["package_size"])
+    return 0
+
+
 def inspect_package(package, as_json=False):
     """Print manifest + native module header without installing or executing."""
     path = Path(package)
+    if is_container_package(path):
+        return inspect_container(path, as_json=as_json)
     qeapp = load_qeapp()
     try:
         metadata = qeapp.preview_package(path)
@@ -262,6 +439,46 @@ def load_qeapp():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@lru_cache(maxsize=1)
+def load_container():
+    """VQEAF Container Format v1.0 writer/validator (sdk/qeapp/container.py)."""
+    source = Path(__file__).resolve().parents[1] / "qeapp" / "container.py"
+    spec = importlib.util.spec_from_file_location("qeapp_container", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_publisher():
+    """Ed25519 publisher keys (sdk/qeapp/publisher.py)."""
+    source = Path(__file__).resolve().parents[1] / "qeapp" / "publisher.py"
+    spec = importlib.util.spec_from_file_location("qeapp_publisher", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def container_bytes(container, path: Path, kind: str) -> bytes:
+    """The v1.0 byte stream for `path`, converting a legacy ZIP in memory."""
+    data = path.read_bytes()
+    if data[:4] == b"VQFA":
+        return data
+    with zipfile.ZipFile(path) as archive:
+        entries = {name: archive.read(name) for name in archive.namelist()}
+    legacy_manifest = json.loads(entries["manifest.json"].decode("utf-8"))
+    built_manifest, payload = container.from_zip_entries(entries, legacy_manifest, kind=kind)
+    return container.build_container(kind, built_manifest, payload)
+
+
+def is_container_package(package):
+    """True when the path is a VQFA v1.0 container rather than a legacy ZIP."""
+    try:
+        with open(package, "rb") as stream:
+            return stream.read(4) == b"VQFA"
+    except OSError:
+        return False
 
 
 def load_qen():
@@ -662,6 +879,24 @@ def main():
                           help="Fail unless a trusted publisher signed the package")
     validate.add_argument("--device", nargs="?", const="violet", default=None,
                           help="Also check the NovaLinux device rules (default: violet)")
+    validate.add_argument("--allow-trailerless", action="store_true",
+                          help="Accept a v1.0 container without the integrity trailer")
+    container_cmd = sub.add_parser(
+        "container", help="Write a VQEAF Container Format v1.0 file from a .qeapp")
+    container_cmd.add_argument("package")
+    container_cmd.add_argument("--output", help="Output path (default: <name>-vqeaf1<ext>)")
+    container_cmd.add_argument("--container", choices=("v1", "legacy"), default="v1",
+                               help="v1 writes the VQFA layout; legacy keeps the old ZIP")
+    container_cmd.add_argument("--legacy", action="store_true",
+                               help="Alias for --container legacy (pre-v1.0 layout)")
+    container_cmd.add_argument("--kind", choices=("app", "asset", "module"),
+                               help="Container kind (default: from the file extension)")
+    container_cmd.add_argument("--no-trailer", action="store_true",
+                               help="Omit the trailer (legacy trust level)")
+    container_cmd.add_argument("--sign-key", metavar="PATH",
+                               help="Sign the container with this Ed25519 publisher key")
+    container_cmd.add_argument("--delta-from", metavar="BASE",
+                               help="Write a delta container that patches BASE into this package")
     inspect = sub.add_parser("inspect", help="Print a package manifest and .qen module header")
     inspect.add_argument("package")
     inspect.add_argument("--json", action="store_true", help="Machine-readable output")
@@ -859,17 +1094,26 @@ def main():
                             screenshot=args.screenshot, ui=args.ui)
     if args.command == "inspect":
         return inspect_package(args.package, as_json=args.json)
+    if args.command == "container":
+        return run_container(args)
     if args.command == "validate":
+        container_package = is_container_package(Path(args.package))
         errors = validate_package(Path(args.package),
-                                  require_trusted=args.require_trusted)
+                                  require_trusted=args.require_trusted,
+                                  allow_trailerless=args.allow_trailerless)
         if errors:
             print("\n".join("ERROR: "+e for e in errors)); return 1
-        print("QEAPP package valid")
+        print("VQEAF container valid" if container_package else "QEAPP package valid")
         if args.device:
-            device_errors = load_device_rules().check_package(Path(args.package))
-            if device_errors:
-                print("\n".join("ERROR: "+e for e in device_errors)); return 1
-            print("device: installable on %s" % args.device)
+            if container_package:
+                # The device rules describe the ZIP layout qeaf-install reads
+                # today; the v1.0 loader arrives with Phase 3.
+                print("device: rules cover the legacy ZIP layout, skipped for v1.0")
+            else:
+                device_errors = load_device_rules().check_package(Path(args.package))
+                if device_errors:
+                    print("\n".join("ERROR: "+e for e in device_errors)); return 1
+                print("device: installable on %s" % args.device)
         return 0
     compiler_args = ["--project", args.project, "--config", args.config,
                      "--sdk", str(Path(__file__).resolve())]

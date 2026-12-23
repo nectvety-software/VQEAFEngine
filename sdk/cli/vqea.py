@@ -566,12 +566,145 @@ def validate_bundle(path: Path, limits: dict[str, int | None] | None = None) -> 
     return manifest
 
 
+# Profile-named folders inside a bundle carry device-specific variants of the
+# same asset (spec 7.4): assets/<profile>/..., advanced/<profile>/....
+KNOWN_PROFILES = ("hdpi", "xhdpi", "xxhdpi", "arm64", "aarch64", "x86_64",
+                  "gles", "vulkan")
+
+
+def entry_profile(path: str) -> tuple[str, str]:
+    """(profile, variant_of) for one bundle entry, or ("", "") when neutral."""
+    parts = path.split("/")
+    if len(parts) < 2 or parts[0] not in ("assets", "advanced"):
+        return "", ""
+    candidate = parts[1]
+    if candidate not in KNOWN_PROFILES:
+        return "", ""
+    return candidate, "/".join([parts[0], "*"] + parts[2:])
+
+
+def _load_container():
+    """The VQEAF Container Format v1.0 writer/validator (sdk/qeapp/container.py)."""
+    source = Path(__file__).resolve().parents[1] / "qeapp" / "container.py"
+    spec = importlib.util.spec_from_file_location("qeapp_container", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def is_container(path: Path) -> bool:
+    """True when the file is a VQEAF v1.0 container rather than a ZIP bundle."""
+    try:
+        with Path(path).open("rb") as stream:
+            return stream.read(4) == b"VQFA"
+    except OSError:
+        return False
+
+
+def write_container_bundle(entries: dict[str, bytes], metainfo: dict,
+                           output: Path, profiles=None) -> tuple[Path, int]:
+    """Write the same bundle as a VQEAF Container Format v1.0 asset package.
+
+    The legacy entries (including `manifest.vqea.json` and `SIGNATURE`) become
+    payload entries, so a v1.0 `.vqea` still carries the development HMAC while
+    the v1.0 trailer adds the archive digest. The device installer reads the new
+    layout from Phase 3 onwards.
+    """
+    container = _load_container()
+    architectures = metainfo.get("architecture") or []
+    arch = "x86_64" if "x86_64" in architectures else "aarch64"
+
+    # Tag profile assets and drop the ones this install target cannot use.
+    wanted = {item.strip() for item in (profiles or ()) if item.strip()}
+    kept: dict[str, bytes] = {}
+    entry_meta: dict[str, dict] = {}
+    found: list[str] = []
+    skipped = 0
+    for path, data in entries.items():
+        profile, variant_of = entry_profile(path)
+        if profile:
+            if profile not in found:
+                found.append(profile)
+            if wanted and profile not in wanted:
+                skipped += len(data)
+                continue
+            entry_meta[path] = {"profile": profile, "variant_of": variant_of}
+        kept[path] = data
+    included = [name for name in found if not wanted or name in wanted]
+
+    manifest = container.build_manifest(
+        kind="asset",
+        app_id=str(metainfo["id"]),
+        name=str(metainfo["name"]),
+        version=str(metainfo["version"]),
+        min_runtime="0.3.0",
+        entry=metainfo["entry"],
+        target=container.target_block(
+            arch=arch,
+            network="net.internet" in (metainfo.get("permissions") or [])),
+        variants=[container.variant(kind="payload", path=metainfo["entry"],
+                                    priority=100, arch=arch)],
+        profiles=sorted(set(included) | {arch}),
+        extra={"legacy_bundle": {"format": FORMAT, "format_version": FORMAT_VERSION}},
+    )
+    data = container.build_container("asset", manifest, kept, entry_meta=entry_meta)
+    problems = container.validate_container(data)
+    if problems:
+        raise VQEAError("CONTAINER_INVALID", "; ".join(problems))
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(data)
+    return output, skipped
+
+
+def container_preview(path: Path) -> dict:
+    """JSON-safe summary of a v1.0 package, for `validate`/`preview`."""
+    container = _load_container()
+    data = Path(path).read_bytes()
+    info = container.read_container(data, expect_kind=container.kind_for_path(path))
+    trailer = info["trailer"]
+    return {
+        "container": "vqeaf/1.0",
+        "kind": info["kind"],
+        "spec": info["spec"],
+        "id": info["manifest"].get("id"),
+        "name": info["manifest"].get("name"),
+        "version": info["manifest"].get("version"),
+        "entry": info["manifest"].get("entry"),
+        "trust": info["trust"],
+        "encoding": "cbor" if info["manifest_encoding"] else "json",
+        "payload_offset": info["payload_offset"],
+        "payload_size": info["payload_size"],
+        "size": info["file_size"],
+        "archive_sha256": trailer["archive_sha256"].hex() if trailer else None,
+        "payload_crc32": "%08x" % trailer["payload_crc32"] if trailer else None,
+        "entries": [
+            {"path": entry["path"], "offset": entry["offset"], "size": entry["size"],
+             "sha256": entry["sha256"], "profile": entry["profile"]}
+            for entry in info["entries"]
+        ],
+    }
+
+
+def validate_container_bundle(path: Path) -> dict:
+    container = _load_container()
+    data = Path(path).read_bytes()
+    problems = container.validate_container(
+        data, expect_kind=container.kind_for_path(path))
+    if problems:
+        code, _, message = problems[0].partition(": ")
+        raise VQEAError(code or "CONTAINER_INVALID", message or problems[0])
+    return container_preview(path)
+
+
 def build_bundle(project: Path, config: str, *,
                  sdk_cli: Path | None = None, python: str | None = None,
                  fonts: tuple[Path, ...] = (), advanced_dir: Path | None = None,
                  library_dir: Path | None = None,
                  output: Path | None = None, no_build: bool = False,
                  skip_package_check: bool = False,
+                 container_format: bool = False,
+                 profiles: tuple[str, ...] = (),
                  limits: dict[str, int | None] | None = None) -> tuple[Path, dict]:
     project = project.expanduser().resolve()
     if not (project / "manifest.json").is_file():
@@ -594,8 +727,13 @@ def build_bundle(project: Path, config: str, *,
         advanced_dir=advanced_dir, library_dir=library_dir,
     )
     target = output or (project / "build" / folder / f"{package_name}.vqea")
-    write_bundle(entries, target, limits)
-    validate_bundle(target, limits)
+    if container_format:
+        _, skipped = write_container_bundle(entries, metainfo, target, profiles=profiles)
+        metainfo["profile_filter"] = {"profiles": list(profiles), "skipped_bytes": skipped}
+        validate_container_bundle(target)
+    else:
+        write_bundle(entries, target, limits)
+        validate_bundle(target, limits)
     return target, metainfo
 
 
@@ -679,6 +817,16 @@ def _parser() -> argparse.ArgumentParser:
     build.add_argument("--output", help="output .vqea path (single config only)")
     build.add_argument("--no-build", action="store_true", help="reuse the existing .qeapp")
     build.add_argument("--skip-package-check", action="store_true")
+    build.add_argument("--container", choices=("zip", "v1"), default="zip",
+                       help="zip writes the legacy bundle (what the device installer "
+                            "reads today); v1 writes a VQEAF Container Format v1.0 "
+                            "file; --legacy is an alias for zip")
+    build.add_argument("--legacy", action="store_true",
+                       help="Alias for --container zip (pre-v1.0 layout)")
+    build.add_argument("--profiles",
+                       help="Comma-separated profile filter for --container v1 "
+                            "(assets/<profile>/ and advanced/<profile>/ trees), "
+                            "e.g. hdpi,gles")
     limits = build.add_argument_group("size limits (0 or --unlimited lifts a ceiling)")
     limits.add_argument("--max-bundle", type=int,
                         help="max bundle bytes (default: %d)" % MAX_BUNDLE_SIZE)
@@ -739,6 +887,9 @@ def main(argv: list[str] | None = None) -> int:
                     raise VQEAError("LIBRARY_NOT_FOUND", str(library))
             else:
                 library = default_library_dir()
+            build_profiles = tuple(
+                item.strip() for item in (getattr(args, "profiles", None) or "").split(",")
+                if item.strip())
             for config in configs:
                 try:
                     target, meta = build_bundle(
@@ -749,6 +900,8 @@ def main(argv: list[str] | None = None) -> int:
                         output=Path(args.output) if args.output else None,
                         no_build=args.no_build,
                         skip_package_check=args.skip_package_check,
+                        container_format=args.container == "v1",
+                        profiles=build_profiles,
                         limits=limits,
                     )
                 except VQEAError as exc:
@@ -771,6 +924,8 @@ def main(argv: list[str] | None = None) -> int:
                         output=Path(args.output) if args.output else None,
                         no_build=True,
                         skip_package_check=args.skip_package_check,
+                        container_format=args.container == "v1",
+                        profiles=build_profiles,
                         limits=limits,
                     )
                 print(f"VQEA {target}")
@@ -779,11 +934,30 @@ def main(argv: list[str] | None = None) -> int:
                 assets = meta.get("asset_library") or {}
                 print(f"  library {assets.get('file_count', 0)} files "
                       f"({assets.get('size', 0)} bytes) from {library or 'none'}")
-                print(f"  bundle {target.stat().st_size} bytes, "
-                      f"{sum(1 for _ in zipfile.ZipFile(target).infolist())} entries")
+                chosen = meta.get("profile_filter") or {}
+                if chosen.get("profiles"):
+                    print(f"  profiles {','.join(chosen['profiles'])} "
+                          f"(dropped {chosen.get('skipped_bytes', 0)} bytes)")
+                if is_container(target):
+                    info = container_preview(target)
+                    print(f"  bundle vqeaf/1.0 {target.stat().st_size} bytes, "
+                          f"{len(info['entries'])} entries, trust {info['trust']}")
+                else:
+                    print(f"  bundle {target.stat().st_size} bytes, "
+                          f"{sum(1 for _ in zipfile.ZipFile(target).infolist())} entries")
                 for note in device_warnings(target):
                     print(f"  WARNING: {note}", file=sys.stderr)
         elif args.command == "validate":
+            if is_container(Path(args.bundle)):
+                meta = validate_container_bundle(Path(args.bundle))
+                print(f"VQEAF container valid: {meta['id']} {meta['version']}")
+                print(f"  kind {meta['kind']}  trust {meta['trust']}  "
+                      f"{len(meta['entries'])} entries  {meta['size']} bytes")
+                assets = meta.get("entries") or []
+                print(f"  archive sha256 {meta['archive_sha256']}")
+                for entry in assets:
+                    print(f"    {entry['path']} ({entry['size']} bytes)")
+                return 0
             meta = validate_bundle(Path(args.bundle), limits)
             print(f"VQEA valid: {meta['id']} {meta['version']}")
             print(f"  entries {meta['container']['entries']}  size {meta['container']['size']} bytes")
@@ -793,6 +967,10 @@ def main(argv: list[str] | None = None) -> int:
                 for root in assets.get("roots", []):
                     print(f"    {root}")
         elif args.command == "preview":
+            if is_container(Path(args.bundle)):
+                print(json.dumps(validate_container_bundle(Path(args.bundle)),
+                                 indent=2, sort_keys=True, ensure_ascii=False))
+                return 0
             print(json.dumps(validate_bundle(Path(args.bundle), limits), indent=2,
                              sort_keys=True, ensure_ascii=False))
         elif args.command == "extract":

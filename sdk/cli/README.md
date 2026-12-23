@@ -34,6 +34,28 @@ The shared compiler is `sdk/compiler/qecompile.py`. Each generated project's
 delegates to it. Builds already use ZIP_STORED and add the development HMAC
 signature. No separate `--stored` or `sign` step is needed.
 
+## VQEAF Container Format v1.0
+
+`.qeapp`, `.vqea` and `.vqe` share one container layout (64-byte header, JSON or
+CBOR manifest, payload, optional 64-byte trailer) defined in
+`docs/VQEAF_CONTAINER_FORMAT.md`. The SDK writes it on request and keeps the old
+ZIP layout for the device loader, which learns the new header in Phase 3:
+
+```text
+python sdk/cli/qeaf.py container build/releases/hello-qeapp.qeapp
+python sdk/cli/qeaf.py container build/releases/hello-qeapp.qeapp --legacy
+python sdk/cli/qeaf.py inspect build/releases/hello-qeapp-vqeaf1.qeapp
+python sdk/cli/qeaf.py validate build/releases/hello-qeapp-vqeaf1.qeapp
+python sdk/cli/vqea.py build my-app --container v1
+```
+
+`container <pkg>` writes `<name>-vqeaf1<ext>` from a built package; `--legacy`
+(or `--container legacy`) writes the pre-v1.0 ZIP unchanged, so a compatibility
+test always has both files. `vqea build --container v1` writes the asset bundle
+as a v1.0 container instead of a ZIP; the default stays `zip` and `--legacy` is
+an alias for it. `validate`, `inspect` and `vqea validate`/`preview` detect the
+`VQFA` magic, so both layouts are accepted by the same command.
+
 ## Rust native apps
 
 Install a stable Rust toolchain and both bare-metal targets used by the native
