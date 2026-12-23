@@ -1,0 +1,190 @@
+{
+  "assets": {
+    "archive_sha256": "461c3c39d3feb65e974ed1750ec1f7ada1548415f67a3414ffb0daab07fcc83d",
+    "encoding": "cbor",
+    "entry_offsets": {
+      "data/blob.bin": 4096
+    },
+    "entry_order": [
+      "data/blob.bin"
+    ],
+    "entry_sha256": {
+      "data/blob.bin": "f3a25aa93aa2fbba28d79260535bbd6a5eb0fc1c24a8b0f04e12b484c1dfe363"
+    },
+    "file": "container_assets.vqea",
+    "file_size": 4928,
+    "flags": 1,
+    "header_crc32": 154454514,
+    "manifest_len": 476,
+    "payload_crc32": 2965430058,
+    "payload_offset": 4096,
+    "payload_size": 768,
+    "trailer_crc32": 848120879,
+    "type_id": 2
+  },
+  "delta": {
+    "archive_sha256": "38b8cfb1ba4f253082d2c43573c39b2459c6016912405056309463c2b1109e36",
+    "delta": {
+      "base_file": "container_delta_base.vqea",
+      "base_sha256": "7dd8f77260b37dd50260ac69a0bfc700a7e05f3598abda6ee8abf5b296176e88",
+      "patch_size": 544,
+      "target_file": "container_delta_target.vqea",
+      "target_sha256": "fef1353d45ade3addb179f77a983dc027f73ae1054dfe90f08516f3e54984585",
+      "target_size": 5568
+    },
+    "encoding": "json",
+    "entry_offsets": {
+      "delta/patch.bin": 4096
+    },
+    "entry_order": [
+      "delta/patch.bin"
+    ],
+    "entry_sha256": {
+      "delta/patch.bin": "8b738c3629c53ce727508b73ec9949ebddda06400330f27954fee455607e57dd"
+    },
+    "file": "container_delta.vqea",
+    "file_size": 4704,
+    "flags": 5,
+    "header_crc32": 2856360955,
+    "manifest_len": 1011,
+    "payload_crc32": 3781838254,
+    "payload_offset": 4096,
+    "payload_size": 544,
+    "trailer_crc32": 3413710807,
+    "type_id": 2
+  },
+  "delta_base": {
+    "archive_sha256": "c48e78b77b5d92deca1d59934a236b4a06640c1b7133ee04b6b146e28f6814a0",
+    "encoding": "json",
+    "entry_offsets": {
+      "data/blob.bin": 4096,
+      "data/icon.rgba": 4864
+    },
+    "entry_order": [
+      "data/blob.bin",
+      "data/icon.rgba"
+    ],
+    "entry_sha256": {
+      "data/blob.bin": "f3a25aa93aa2fbba28d79260535bbd6a5eb0fc1c24a8b0f04e12b484c1dfe363",
+      "data/icon.rgba": "1e63aa0db03a96f5bfe6d93f64673ca519080f2abaf6a77a59b34b7071f6b47a"
+    },
+    "file": "container_delta_base.vqea",
+    "file_size": 5440,
+    "flags": 1,
+    "header_crc32": 1242310929,
+    "manifest_len": 929,
+    "payload_crc32": 2488677330,
+    "payload_offset": 4096,
+    "payload_size": 1280,
+    "trailer_crc32": 1258601550,
+    "type_id": 2
+  },
+  "delta_target": {
+    "archive_sha256": "e740b32d7c7c07970f47ac1fa0301f38d93736ed8f33d42cfd2ee2a575bcaa67",
+    "encoding": "json",
+    "entry_offsets": {
+      "data/blob.bin": 4096,
+      "data/extra.rgba": 5376,
+      "data/icon.rgba": 4864
+    },
+    "entry_order": [
+      "data/blob.bin",
+      "data/icon.rgba",
+      "data/extra.rgba"
+    ],
+    "entry_sha256": {
+      "data/blob.bin": "f3a25aa93aa2fbba28d79260535bbd6a5eb0fc1c24a8b0f04e12b484c1dfe363",
+      "data/extra.rgba": "cfd2edd7f0273dde1ccdf312c8d871310aaab98ed8aa00c5f3a671ef314b74bf",
+      "data/icon.rgba": "1e63aa0db03a96f5bfe6d93f64673ca519080f2abaf6a77a59b34b7071f6b47a"
+    },
+    "file": "container_delta_target.vqea",
+    "file_size": 5568,
+    "flags": 1,
+    "header_crc32": 1473072998,
+    "manifest_len": 1099,
+    "payload_crc32": 1928888645,
+    "payload_offset": 4096,
+    "payload_size": 1408,
+    "trailer_crc32": 1059037364,
+    "type_id": 2
+  },
+  "demo": {
+    "archive_sha256": "ac9db7a84ba57e03ef0b996b906c0c2574efccdfcb2c2586607eab807dfb7c29",
+    "encoding": "json",
+    "entry_offsets": {
+      "assets/icon.rgba": 4235,
+      "native/x86_64/app.qen": 4096
+    },
+    "entry_order": [
+      "native/x86_64/app.qen",
+      "assets/icon.rgba"
+    ],
+    "entry_sha256": {
+      "assets/icon.rgba": "fec0f57de0b19bc7dacb5b0fc3de7b56fc68dfdbeeebc8f9f4c506bf6e821c77",
+      "native/x86_64/app.qen": "f4170e92fe1a3d9a634c11599fbbfa78293d5d5b3e428acb472f602f232571db"
+    },
+    "file": "container_demo.qeapp",
+    "file_size": 4363,
+    "flags": 1,
+    "header_crc32": 3368045235,
+    "manifest_len": 1170,
+    "payload_crc32": 3680153271,
+    "payload_offset": 4096,
+    "payload_size": 203,
+    "trailer_crc32": 2101151255,
+    "type_id": 1
+  },
+  "legacy": {
+    "encoding": "json",
+    "entry_offsets": {
+      "module/app.vqe": 4096
+    },
+    "entry_order": [
+      "module/app.vqe"
+    ],
+    "entry_sha256": {
+      "module/app.vqe": "17d1450da449883eb10b0126f88ceba68150e366a65a9ac73abe5e4cb5da6875"
+    },
+    "file": "container_legacy.vqe",
+    "file_size": 4112,
+    "flags": 0,
+    "header_crc32": 3277454303,
+    "manifest_len": 705,
+    "payload_crc32": 10556822,
+    "payload_offset": 4096,
+    "payload_size": 16,
+    "type_id": 3
+  },
+  "signed": {
+    "archive_sha256": "5065a4f32cdbe75bab0a4a262d826dd448e352e7956ac03e606758e3ea5095e3",
+    "encoding": "json",
+    "entry_offsets": {
+      "assets/icon.rgba": 4235,
+      "native/arm64/app.qen": 4096,
+      "signature/ed25519.sig": 4299
+    },
+    "entry_order": [
+      "native/arm64/app.qen",
+      "assets/icon.rgba",
+      "signature/ed25519.sig"
+    ],
+    "entry_sha256": {
+      "assets/icon.rgba": "fec0f57de0b19bc7dacb5b0fc3de7b56fc68dfdbeeebc8f9f4c506bf6e821c77",
+      "native/arm64/app.qen": "f4170e92fe1a3d9a634c11599fbbfa78293d5d5b3e428acb472f602f232571db",
+      "signature/ed25519.sig": ""
+    },
+    "file": "container_signed.qeapp",
+    "file_size": 4427,
+    "flags": 3,
+    "header_crc32": 1239709961,
+    "manifest_len": 1376,
+    "payload_crc32": 1220201774,
+    "payload_offset": 4096,
+    "payload_size": 267,
+    "signature": "255a723113c1b381748feb4f6e26bd1748edcf8250737f8fe726eee27b47b86c655887b6f755d45be649d1f33ebc7cde1f1f37a901e965e5251076001282bb05",
+    "signature_fingerprint": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+    "signature_public_key": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+    "trailer_crc32": 2659571337,
+    "type_id": 1
+  }
+}

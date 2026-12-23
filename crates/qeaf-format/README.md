@@ -6,6 +6,11 @@ Rust implementations of QEAF's on-disk formats. M1 covers:
   tables and the structural validator used before a `.qen` is packaged.
 - **`manifest`** — QEAPP `manifest.json` parsing and the same validation
   rules/messages as `sdk/cli/qeaf.py`.
+- **`container`** — the VQEAF Container Format v1.0 shared by `.qeapp`,
+  `.vqea` and `.vqe`: 64-byte header, JSON or CBOR manifest, payload, optional
+  64-byte trailer, plus the pre-v1.0 legacy fallback. `cbor` is the small
+  decoder that turns a CBOR manifest into the same `serde_json::Value` the JSON
+  path produces.
 
 This crate is deliberately pure: it never touches the filesystem, launches a
 compiler, or executes a module. Packaging, signing and the CLI live in later
@@ -24,6 +29,28 @@ cargo test -p qeaf-format
 
 The manifest fixtures are copies of the Rust and native project templates, so a
 template change is caught here as well.
+
+Container fixtures are the same idea in the other direction: until the Python
+writer emits v1.0 (Phase 2 of the container plan),
+`tests/generate_container_fixtures.py` lays the bytes out from
+`docs/VQEAF_CONTAINER_FORMAT.md` with `struct.pack`, `zlib.crc32` and
+`hashlib.sha256`, and `tests/container.rs` cross-checks every CRC, digest and
+offset against it. Regenerate with:
+
+```sh
+python3 crates/qeaf-format/tests/generate_container_fixtures.py
+cargo test -p qeaf-format
+```
+
+The container reader is pure and zero-copy: `Container::parse(&[u8])` borrows
+the buffer, decodes every field byte-wise (never a struct cast, so a misaligned
+slice is fine), verifies the header CRC, payload CRC and archive SHA-256 over
+disjoint regions, and reports failures through `ContainerError::code()`
+(`E_HEADER`, `E_MANIFEST`, `E_INTEGRITY`, `E_ENTRY`, `E_LAYOUT`, `E_TRAILER`,
+`E_TYPE`, `E_UNSUPPORTED`, `E_FORMAT_MAJOR`, `E_SPEC_MAJOR`,
+`E_LEGACY_UNVERIFIED`). A file without the `VQFA` magic is only readable with
+`ParseOptions::allow_legacy` **and** `Sandbox::Permissive`; a trailerless v1.0
+container needs `"legacy": true` in its manifest or the same permissive mode.
 
 ## Scope boundary
 
