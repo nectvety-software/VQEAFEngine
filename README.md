@@ -196,6 +196,33 @@ depth buffer, mesh và billboard; xem
 [examples/game3d-qeapp-native](examples/game3d-qeapp-native).
 Xem [docs/GAME_ENGINE.md](docs/GAME_ENGINE.md).
 
+## Hộp VQEAF Container Format v1.0
+
+Ngoài ba định dạng ZIP ở trên, SDK còn ghi được **hộp nhị phân v1.0** cùng đuôi
+tệp (`.qeapp`/`.vqea`/`.vqe`): header 64 B + manifest JSON/CBOR + payload +
+trailer 64 B chứa `archive_sha256`, kèm chữ ký **Ed25519** trên digest đó, **delta
+patch** `copy-range/1` dựng bản mới từ base đã xác thực, và asset theo
+`profile`/`stream`.
+
+```powershell
+# Ghi hộp v1.0 từ package đã build (kèm chữ ký publisher)
+python sdk\cli\qeaf.py container build\releases\demo.qeapp --sign-key keys\dev.json -o demo-vqea1.qeapp
+# Delta từ bản trước (4 KB thay vì gửi lại cả gói)
+python sdk\cli\qeaf.py container build\releases\demo.qeapp --delta-from old\demo.qeapp --sign-key keys\dev.json -o demo-delta.qeapp
+python sdk\cli\qeaf.py inspect demo-vqea1.qeapp
+```
+
+- Rust: `crates/qeaf-format` (`Container::parse`, `signature()`, `delta()`,
+  `apply_delta()`), `crates/qeaf-sign` (`sha256`, `hmac_sha256`, `ed25519`).
+- Python: `sdk/qeapp/container.py` (writer/reader/validator, patch builder),
+  `sdk/qeapp/publisher.py` (Ed25519 + key store).
+- Hằng số layout dùng chung với thiết bị:
+  [framework/application_api/qeaf_container.h](framework/application_api/qeaf_container.h),
+  mirror byte-identical ở LinuxViolet `tools/qeaf/include/`; test
+  `cargo test -p qeaf-format --test header_parity` giữ hai bản khớp nhau.
+- Writer vẫn **opt-in** (`--container v1`, `qeaf container`): mặc định đóng gói
+  ZIP như cũ để máy chưa cập nhật loader vẫn cài được.
+
 ## Gói nâng cao `.vqea`
 
 `.vqea` là định dạng **do dự án này định nghĩa**, không phải chuẩn công khai và
@@ -315,6 +342,10 @@ cargo test --locked
 
 # Kiểm thử container .vqea
 & ".venv\Scripts\python.exe" -m unittest -v product\vqeafengine\test_vqea.py
+
+# VQEAF Container Format v1.0: reader Rust, hằng số header, writer golden
+cargo test -p qeaf-format && cargo test -p qeaf-sign
+python crates/qeaf-format/tests/test_container_writer.py
 
 # Kiểm thử engine game (biên dịch header + 260 assertion trên host)
 & ".venv\Scripts\python.exe" -m unittest -v product\vqeafengine\test_game.py

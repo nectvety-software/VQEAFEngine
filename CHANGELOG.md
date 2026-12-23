@@ -3,6 +3,139 @@
 Phiên bản SDK hiện tại: **VQEAF SDK 0.1.0** (`qeaf version`). Nhật ký ghi theo
 phiên bản ABI native và các đợt cập nhật SDK/engine.
 
+## VQEAF Container Format v1.0 — Phase 7 header mirror, docs, bộ kiểm tổng (2026-12-23)
+
+- **Header dùng chung:** `framework/application_api/qeaf_container.h` thêm hằng số
+  chính thức cho chữ ký và delta (`QEAF_CONTAINER_SIGNATURE_ENTRY`,
+  `QEAF_CONTAINER_DELTA_ENTRY`, `QEAF_CONTAINER_DELTA_ALGORITHM`,
+  `QEAF_CONTAINER_PATCH_MAGIC/_VERSION/_HEADER_SIZE/_OP_SIZE/_LIMIT`); bản mirror
+  ở LinuxViolet `tools/qeaf/include/` giống từng byte.
+- **`crates/qeaf-format/tests/header_parity.rs` (mới, 5 test):** parse chính tệp
+  header C và so magic, kích thước, `FLAG_*`, offset header/trailer, hằng chữ
+  ký–patch với hằng số Rust; khi tìm thấy checkout LinuxViolet
+  (`QEAF_VIOLET_HEADER` hoặc mặc định) thì khẳng định bản mirror byte-identical —
+  lệch header là test fail.
+- **README:** thêm mục "Hộp VQEAF Container Format v1.0" (ví dụ `qeaf container
+  --sign-key` / `--delta-from`, vị trí `crates/qeaf-format` + `qeaf-sign` +
+  `sdk/qeapp/*`, writer opt-in) và hai lệnh kiểm thử mới.
+- **Kiểm thử tổng** (chạy từ LinuxViolet `tools/qeaf/test-all.sh`): `cargo test
+  --workspace` 16 suite (gồm `header_parity` và 43 test container), writer golden
+  `test_container_writer.py` 162 assert, `qeaf validate` cho arm64/x86_64 cả hai
+  layout, cùng toàn bộ gate thiết bị và render snapshot arm64 dưới qemu.
+
+## VQEAF Container Format v1.0 — Phase 6 chữ ký Ed25519 + delta patch (2026-12-23)
+
+- **`crates/qeaf-sign/src/ed25519.rs` (mới):** SHA-512 + verify Ed25519 thuần
+  Rust (RFC 8032 §5.1.7, số học 16 limb `i64`, không thêm crate nào), từ chối
+  `S` không chuẩn tắc và key không nằm trên đường cong; test bằng vector
+  RFC 8032 TEST 1/2/3 + RFC 6234 SHA-512.
+- **`crates/qeaf-format/src/container.rs`:** `Signature`/`Delta` struct,
+  `Container::signature()`, `Container::delta()`, `is_signed()`, `is_delta()`,
+  `apply_delta(&base)`, `apply_patch(base, patch)`; mã lỗi mới `E_SIGNATURE`,
+  `E_DELTA`. `archive_sha256_excluding()` coi 64 B slot chữ ký là 0 khi băm
+  (chữ ký không phủ được chính nó), nên manifest được parse trước bước kiểm
+  digest khi `FLAG_SIGNED`; container không ký giữ nguyên thứ tự kiểm cũ. Sai
+  chữ ký, `FLAG_SIGNED` thiếu/không có `signature` block, scheme lạ, `base_sha256`
+  thiếu khi `FLAG_DELTA`, delta áp lên sai base hoặc patch hỏng đều bị từ chối.
+- **`sdk/qeapp/container.py`:** `build_container(..., sign_secret=…)` tạo slot
+  `signature/ed25519.sig` (64 B) rỗng, tính digest, ký bằng
+  `sdk/qeapp/publisher.py`, rồi mới ghi chữ ký vào slot và đặt `FLAG_SIGNED`;
+  `make_patch()`/`apply_patch()`/`build_delta_container()`/
+  `apply_delta_container()` cho định dạng `copy-range/1` (`"VQDP"`, op copy từ
+  base hoặc literal); `read_container()` xác thực Ed25519 khi có trailer và trả
+  `signature`/`delta` trong kết quả; entry chữ ký là entry duy nhất không khai
+  báo `sha256`, và `validate_container()` bỏ kiểm entrypoint cho hộp delta.
+- **`sdk/cli/qeaf.py`:** `qeaf container --sign-key <key.json>` ký hộp v1.0,
+  `--delta-from <base>` ghi hộp delta (base được nâng lên v1.0 trong bộ nhớ nếu
+  là ZIP cũ), in thêm `signed <fingerprint>` / `delta from <sha16>`.
+- **Fixture/golden:** `generate_container_fixtures.py` sinh thêm
+  `container_signed.qeapp`, `container_delta_base/target.vqea`,
+  `container_delta.vqea` với Ed25519 deterministic (`SIGN_SECRET = bytes(range(32))`);
+  `test_container_writer.py` thêm case "ed25519 signature", "delta patch",
+  "signed and delta goldens" — **162 assert** xanh, gồm cả hộp vừa ký vừa delta.
+
+## VQEAF Container Format v1.0 — Phase 2 Python writer + `qeaf validate` đọc cả hai (2026-12-23)
+
+- **`sdk/qeapp/container.py` (mới):** writer/reader/validator của container v1.0.
+  `build_container(kind, manifest, entries)` ghi header 64 B + manifest JSON/CBOR
+  + payload (align 4096, tuỳ chọn 64) + trailer 64 B, tất định (manifest sort key,
+  không timestamp) nên cùng input luôn ra cùng bytes/hash; `read_container()`
+  kiểm magic, `header_crc32`, `format_major`, `type_id`, manifest (JSON hoặc CBOR
+  tự giải mã), entry table, `trailer_crc32`/`payload_crc32`/`archive_sha256`;
+  `validate_container()` trả danh sách lỗi kèm mã (`E_HEADER`, `E_MANIFEST`,
+  `E_LAYOUT`, `E_ENTRY`, `E_TRAILER`, `E_INTEGRITY`, `E_TYPE`, `E_SPEC_MAJOR`);
+  `build_manifest()`/`target_block()`/`variant()` dựng manifest `vqeaf/1.0` với
+  `target`, `variants`, `profiles`; `from_zip_entries()` chuyển `.qeapp` ZIP cũ
+  sang manifest v1.0.
+- **`sdk/cli/qeaf.py`:** `validate`/`inspect` tự nhận magic `VQFA` (thêm
+  `--allow-trailerless`), `validate` in `VQEAF container valid` cho tệp mới và
+  giữ `QEAPP package valid` cho ZIP cũ; `qc device` bỏ qua kiểm tra layout ZIP khi
+  gặp container; **verb mới `qeaf container <pkg>`** ghi `<name>-vqeaf1<ext>` từ
+  package đã build, `--legacy` (alias `--container legacy`) ghi lại đúng layout
+  ZIP cũ (byte-identical) để test tương thích; `--kind`, `--no-trailer`,
+  `--output`.
+- **`sdk/cli/vqea.py`:** `build --container v1` ghi `.vqea` dạng container v1.0
+  (payload/manifest/SIGNATURE thành entry, trailer thêm `archive_sha256`), mặc
+  định vẫn `zip`, `--legacy` là alias; `validate`/`preview` nhận cả hai layout.
+- **Golden/determinism:** `crates/qeaf-format/tests/test_container_writer.py`
+  (73 assert) so khớp **byte-for-byte** output writer với 3 golden
+  `tests/fixtures/container_demo.qeapp` (md5 `6a50b633…`),
+  `container_assets.vqea` CBOR (`c5a90608…`), `container_legacy.vqe`
+  (`7439c5db…`), kiểm đọc lại, `build_manifest`, flags/alignment, tamper
+  (header CRC, payload CRC, trailer CRC, sai extension), path traversal, cầu nối
+  ZIP→v1.0 và CLI hai layout.
+- Kiểm chứng thêm: `qeaf container` trên package thật
+  `examples/abi8-os-services-qeapp-native/.../abi8-os-services-x86_64.qeapp`
+  → 29374 B, 3 entry, `verified`, `qeaf validate` OK, và **parser Rust đọc lại
+  đúng** (probe tạm, đã xoá); `--legacy` cho ra ZIP y nguyên và vẫn
+  `QEAPP package valid`; `vqea build --container v1` trên cùng project → 28123 B,
+  3 entry, `trust verified`; `cargo test -p qeaf-format` (17+33+14+10) và
+  `qeaf-cli`/`qeaf-pack`/`qeaf-vqea` đều xanh.
+- **Chưa làm:** `qeaf build` (qecompile) vẫn ghi ZIP — sẽ lật mặc định sau Phase 3
+  khi loader thiết bị đọc được `VQFA`; ký Ed25519 + delta (Phase 6), profile/
+  stream cài đặt (Phase 5); chưa commit.
+
+## VQEAF Container Format v1.0 — Phase 0 header + Phase 1 Rust parser (2026-12-23)
+
+- **`framework/application_api/qeaf_container.h` (mới, Phase 0):** header hợp
+  đồng dùng chung cho `.qeapp`/`.vqea`/`.vqe` — magic `VQFA`/`VQFT`, `type_id`
+  1/2/3, layout 64 B header + 64 B trailer (offset từng trường), `flags`,
+  giới hạn manifest 1 MiB / depth 32, align payload 64↔4096, mã lỗi
+  `E_*`/`SAI_*`, helper `qeaf_get_uNle`/`qeaf_put_uNle` (memcpy, đảo byte khi
+  host big-endian), `header_pack/unpack`, `trailer_pack/unpack`. Mirror
+  byte-for-byte trên LinuxViolet `tools/qeaf/include/` (đã có test
+  `tools/qeaf/test-container.sh` bên đó).
+- **`crates/qeaf-format/src/container.rs` (mới, Phase 1):**
+  `Container::parse(&[u8])` / `parse_with(ParseOptions)` đọc header, kiểm
+  `header_crc32`, `format_major`, `type_id`, manifest JSON hoặc CBOR, bảng
+  entry (offset/size/sha256/`overlap`/path traversal/trùng path), trailer
+  (`trailer_crc32`, `payload_crc32`, `archive_sha256` theo stream) và chế độ
+  legacy. `ContainerError::code()` trả đúng token trong spec; `validate()`
+  cùng dạng với `qen::validate`; `Archive/Entry` zero-copy trên buffer của
+  caller.
+- **`crates/qeaf-format/src/cbor.rs` (mới):** decoder CBOR tối giản (definite
+  length, key text, không byte string, cấm key trùng, depth 32) trả
+  `serde_json::Value` nên phần đọc manifest không phải phân nhánh theo encoding.
+- **`crates/qeaf-sign`:** thêm `Sha256` streaming (`new/update/finish`) để hash
+  `header(CRC=0) + manifest + payload` không cần nối buffer; `sha256()`
+  chuyển sang dùng nó, vector NIST cũ vẫn xanh.
+- **Không đổi API cũ:** `.qen` và `manifest` giữ nguyên; `qeaf-pack`,
+  `qeaf-vqea`, `qeaf-cli` không phải sửa (chỉ thêm dependency một chiều
+  `qeaf-format → qeaf-sign`).
+- Kiểm chứng: `cargo test --workspace` xanh (17 lib + 33 container + 14
+  manifest + 10 qen golden + CLI/pack/vqea); golden file
+  `tests/fixtures/container_demo.qeapp`, `container_assets.vqea` (CBOR),
+  `container_legacy.vqe` do `tests/generate_container_fixtures.py` sinh độc lập
+  bằng `struct.pack`/`zlib`/`hashlib`; phủ CRC header sai, payload CRC sai,
+  archive SHA sai, trailer CRC sai, trailer lệch cuối, tệp ngắn, manifest quá
+  lớn/lồng sâu, entry chồng lấn/ngoài payload/path traversal/trùng path, sai
+  `type_id`, `format_major` 2, `spec` 2.0, legacy fallback; clippy sạch cho
+  phần mới.
+- **Chưa làm (đúng phạm vi phase):** chưa nối `container` vào `qeaf validate`
+  hay writer Python (Phase 2), chưa sửa loader C trên thiết bị (Phase 3), chưa
+  đưa `qeaf_container.h` vào danh sách gói header-only `sdk/tools/vqe.py`
+  (Phase 2).
+
 ## Responsive UI rollout: mẫu C, dự án Rust và presentation (2026-12-21)
 
 - **`qeaf_responsive.h`:** thêm mô hình presentation (`qeaf_resp_present`,
