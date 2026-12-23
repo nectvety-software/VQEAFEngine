@@ -201,8 +201,8 @@ def main() -> int:
 
     store = DST / "project_store.py"
     patch(store, 'ENGINE_VERSION = "2.0.0"', 'ENGINE_VERSION = "1.0.0"')
-    patch(store, 'framework: str = "VQEAFEngine/MRE"', 'framework: str = "VQEAF QEAPP"')
-    patch(store, 'platform: str = "MRE VXP (240x320)"', 'platform: str = "QEAPP host"')
+    patch(store, 'framework: str = "QEAF"', 'framework: str = "VQEAF QEAPP"')
+    patch(store, 'platform: str = "QEAF (720x1560)"', 'platform: str = "QEAPP host"')
     patch(store, 'return base/"VXP Projects"', 'return base/"VQEAF Projects"')
 
     runner = DST / "qeapp_sdk.py"

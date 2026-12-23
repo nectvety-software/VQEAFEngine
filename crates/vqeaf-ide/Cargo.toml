@@ -1,0 +1,10 @@
+[package]
+name = "vqeaf-ide"
+version = "0.1.0"
+edition = "2021"
+description = "Minimal QEAF IDE shell in Rust - no VXP/MRE dependencies"
+
+[dependencies]
+eframe = "0.29"
+egui = "0.29"
+raw-window-handle = "0.6"

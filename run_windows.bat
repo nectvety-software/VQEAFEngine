@@ -130,6 +130,9 @@ if errorlevel 1 goto :failed
 echo [TEST] test_ui_design.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_ui_design.py"
 if errorlevel 1 goto :failed
+echo [TEST] test_home_page.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_home_page.py"
+if errorlevel 1 goto :failed
 echo [TEST] test_net.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_net.py"
 if errorlevel 1 goto :failed

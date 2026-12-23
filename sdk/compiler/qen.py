@@ -66,10 +66,11 @@ IMPORT_API_V8 = "qeaf_app_api_v8"
 IMPORT_API_V9 = "qeaf_app_api_v9"
 IMPORT_API_V10 = "qeaf_app_api_v10"
 IMPORT_API_V11 = "qeaf_app_api_v11"
+IMPORT_API_V12 = "qeaf_app_api_v12"
 IMPORT_BY_ABI = {2: IMPORT_API_V2, 3: IMPORT_API_V3, 4: IMPORT_API_V4,
                  5: IMPORT_API_V5, 6: IMPORT_API_V6, 7: IMPORT_API_V7,
                  8: IMPORT_API_V8, 9: IMPORT_API_V9, 10: IMPORT_API_V10,
-                 11: IMPORT_API_V11}
+                 11: IMPORT_API_V11, 12: IMPORT_API_V12}
 SUPPORTED_ABI_VERSIONS = tuple(sorted(IMPORT_BY_ABI))
 
 _HEADER = struct.Struct("<9sBBBBHHIIIIIIIIIH9s")

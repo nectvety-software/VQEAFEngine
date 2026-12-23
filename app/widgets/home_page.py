@@ -1,11 +1,12 @@
-"""Home/dashboard page for creating, opening and storing VXPEngine projects."""
+"""Home/dashboard page for creating, opening and storing QEAF projects."""
 from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QRectF, Qt, Signal, QSize, QTimer
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import (QColor, QImage, QLinearGradient, QPainter,
+                          QPainterPath, QPen, QPixmap)
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -26,13 +27,49 @@ from .icons import app_icon, icon
 
 
 class ProjectPreview(QWidget):
-    """Asset-free painted preview so project cards work immediately."""
+    """Project icon when the project ships one, otherwise a painted preview."""
 
-    def __init__(self, variant: int = 0, parent=None):
+    ICON_BYTES = 64 * 64 * 4
+
+    def __init__(self, project: ProjectInfo, parent=None):
         super().__init__(parent)
-        self.variant = variant % 6
+        self.project = project
+        self.variant = project.preview_variant % 6
+        self.icon_pixmap = self._load_icon()
         self.setFixedHeight(132)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+    def _load_icon(self) -> QPixmap | None:
+        folder = Path(self.project.path)
+        rgba = folder / "assets" / "icon.rgba"
+        try:
+            if rgba.is_file() and rgba.stat().st_size == self.ICON_BYTES:
+                # 64x64 BGRA, the runtime icon format.
+                image = QImage(rgba.read_bytes(), 64, 64, 64 * 4,
+                               QImage.Format.Format_ARGB32)
+                if not image.isNull():
+                    return QPixmap.fromImage(image.copy())
+        except OSError:
+            pass
+        png = folder / "assets" / "icon.png"
+        if png.is_file():
+            pixmap = QPixmap(str(png))
+            if not pixmap.isNull():
+                return pixmap
+        return None
+
+    def _paint_icon(self, painter: QPainter, rect: QRectF) -> None:
+        gradient = QLinearGradient(0, 0, 0, rect.height())
+        gradient.setColorAt(0, QColor("#1B2233"))
+        gradient.setColorAt(1, QColor("#0E1220"))
+        painter.fillRect(rect, gradient)
+        size = int(min(rect.width(), rect.height()) * 0.62)
+        scaled = self.icon_pixmap.scaled(
+            size, size, Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation)
+        painter.drawPixmap(
+            int(rect.center().x() - scaled.width() / 2),
+            int(rect.center().y() - scaled.height() / 2), scaled)
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
@@ -41,6 +78,14 @@ class ProjectPreview(QWidget):
         clip = QPainterPath()
         clip.addRoundedRect(rect, 9, 9)
         painter.setClipPath(clip)
+
+        if self.icon_pixmap is not None:
+            self._paint_icon(painter, rect)
+            painter.setClipping(False)
+            painter.setPen(QPen(QColor("#2A3445"), 1))
+            painter.setBrush(Qt.NoBrush)
+            painter.drawRoundedRect(rect, 9, 9)
+            return
 
         palettes = [
             ("#41A6E8", "#18385E", "#4E8C3A", "#814721"),
@@ -119,7 +164,7 @@ class ProjectCard(QFrame):
         root.setContentsMargins(8, 8, 8, 10)
         root.setSpacing(8)
 
-        preview = ProjectPreview(project.preview_variant)
+        preview = ProjectPreview(project)
         root.addWidget(preview)
 
         title_row = QHBoxLayout()
@@ -150,14 +195,25 @@ class ProjectCard(QFrame):
         root.addWidget(timestamp)
 
         footer = QHBoxLayout()
-        framework_badge = QLabel(f"{project.framework} {project.framework_version}")
+        badge_text = project.framework
+        if project.framework_version:
+            badge_text += f" {project.framework_version}"
+        framework_badge = QLabel(badge_text)
         framework_badge.setObjectName("FrameworkBadge")
-        framework_badge.setToolTip("MRE VXP 240×320 / 320×240 • ARM (.vxp) + VXPEmu")
+        framework_badge.setToolTip("QEAF framework")
+
         footer.addWidget(framework_badge)
 
-        native_badge = QLabel("C/C++" if project.native_enabled else "C")
+        language = (project.language or "").lower()
+        if "rust" in language:
+            native_label = "Rust"
+        elif project.native_enabled:
+            native_label = "C/C++"
+        else:
+            native_label = "C"
+        native_badge = QLabel(native_label)
         native_badge.setObjectName("NativeBadge")
-        native_badge.setToolTip("Core coremre (C/C++17)")
+        native_badge.setToolTip("QEAF native module (.qen)")
         footer.addWidget(native_badge)
 
         path_label = QLabel(self._short_path(project.path))
@@ -172,7 +228,7 @@ class ProjectCard(QFrame):
             date = datetime.fromisoformat(value.replace("Z", "+00:00"))
             return date.astimezone().strftime("Đã sửa %d/%m/%Y, %H:%M")
         except ValueError:
-            return "Dự án VXPEngine"
+            return "Dự án QEAF"
 
     @staticmethod
     def _short_path(value: str) -> str:
@@ -348,10 +404,10 @@ class HomePage(QWidget):
         engine_icon.setPixmap(app_icon().pixmap(28, 28))
         engine_layout.addWidget(engine_icon)
         text_box = QVBoxLayout()
-        name = QLabel("VXPEngine")
+        name = QLabel("QEAF")
         self.engine_name_label = name
         name.setObjectName("EngineCardTitle")
-        version = QLabel(f"Phiên bản {ENGINE_VERSION} • coremre")
+        version = QLabel(f"Phiên bản {ENGINE_VERSION} • QEAF")
         self.engine_version_label = version
         version.setObjectName("EngineCardMeta")
         text_box.addWidget(name)

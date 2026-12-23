@@ -34,15 +34,15 @@ class ProjectInfo:
     created_at: str
     modified_at: str
     engine_version: str = ENGINE_VERSION
-    platform: str = "MRE VXP (240x320)"
+    platform: str = "QEAF (720x1560)"
     preview_variant: int = 0
-    framework: str = "VXPEngine/MRE"
-    framework_version: str = ENGINE_VERSION
-    language: str = "C (MRE SDK)"
+    framework: str = "QEAF"
+    framework_version: str = ""
+    language: str = "C (QEAF SDK)"
     app_name: str = ""
-    developer: str = "VXPstore"
+    developer: str = "QEAF"
     ram_kb: str = "800"
-    api_list: str = "File Audio ProMng"
+    api_list: str = "Display Input Storage"
     imsi: str = "91234567890"
     app_id: str = "0"
     template_key: str = "qeapp-native"
