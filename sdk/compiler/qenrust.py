@@ -1,9 +1,18 @@
 """Compile one freestanding Rust crate into the existing QEAPP .qen container."""
+import importlib.util
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+
+
+def _load_sibling(module_name, filename):
+    path = Path(__file__).resolve().with_name(filename)
+    spec = importlib.util.spec_from_file_location(module_name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 TARGETS = {
@@ -41,9 +50,10 @@ def target_installed(rustc, target):
 
 
 def compile_rust(qen, qenlink, sdk, project, arch, entry, abi_version=6,
-                 mode="release", sdk_source=None):
-    if abi_version not in qen.SUPPORTED_ABI_VERSIONS:
-        raise ValueError("unsupported native abi_version: %s" % abi_version)
+                 mode="release", sdk_source=None, protect=False):
+    if abi_version not in qen.SUPPORTED_ABI_VERSIONS or not 2 <= abi_version <= 11:
+        raise ValueError("native abi_version must be between 2 and 11 (QEAF OS .qen modules support ABI 2..11), got %s"
+                         % abi_version)
     if mode not in ("release", "debug"):
         raise ValueError("Rust build mode must be release or debug")
     source_root = project / "src"
@@ -106,20 +116,31 @@ def compile_rust(qen, qenlink, sdk, project, arch, entry, abi_version=6,
         if proc.returncode != 0:
             raise ValueError("Rust compile failed:\n%s" %
                              (proc.stderr or proc.stdout))
-        linked = qenlink.link_objects([obj], arch)
-
-    if not linked["code"]:
-        raise ValueError("Rust module has no code section")
-    exports = dict(linked["exports"])
-    missing = sorted(REQUIRED_EXPORTS - exports.keys())
-    if missing:
-        raise ValueError("Rust module is missing lifecycle exports: %s" %
-                         ", ".join(missing))
-    module = qen.build_module(
-        linked["code"], linked["rodata"], linked["data"],
-        linked["bss_size"], linked["exports"], arch=arch,
-        min_api=abi_version, abi_version=abi_version,
-        entry_offset=exports["create"])
+        if protect:
+            zig = _load_sibling("qeaf_toolchain", "toolchain.py").find_zig()
+            module = _load_sibling("qeaf_qenseal", "qenseal.py").seal_objects(
+                qen, qenlink, zig, arch, abi_version, [obj], work)
+        else:
+            linked = qenlink.link_objects([obj], arch)
+            if not linked["code"]:
+                raise ValueError("Rust module has no code section")
+            exports = dict(linked["exports"])
+            missing = sorted(REQUIRED_EXPORTS - exports.keys())
+            if missing:
+                raise ValueError("Rust module is missing lifecycle exports: %s" %
+                                 ", ".join(missing))
+            module = qen.build_module(
+                linked["code"], linked["rodata"], linked["data"],
+                linked["bss_size"], linked["exports"], arch=arch,
+                min_api=abi_version, abi_version=abi_version,
+                entry_offset=exports["create"])
+    if protect:
+        _imports, exports_list = qen.read_tables(module)
+        exports = dict(exports_list)
+        missing = sorted(REQUIRED_EXPORTS - exports.keys())
+        if missing:
+            raise ValueError("Rust module is missing lifecycle exports: %s" %
+                             ", ".join(missing))
     errors = qen.validate_module(module, arch)
     if errors:
         raise ValueError("\n".join(errors))

@@ -22,15 +22,15 @@ canvas. Tap anywhere to start, flap and retry.
 Outputs:
 
 ```text
-build/releases/vqeaf-flappy-bird.qeapp          # arm64
-build/releases/vqeaf-flappy-bird-x86_64.qeapp   # host simulator
+build/releases/vqeaf-flappy-bird.vqg          # arm64
+build/releases/vqeaf-flappy-bird-x86_64.vqg   # host simulator
 ```
 
 ## Run
 
 ```bat
 .venv\Scripts\python.exe sdk\cli\qeaf.py simulate ^
-  examples\flappy-bird-qeapp-native\build\releases\vqeaf-flappy-bird-x86_64.qeapp ^
+  examples\flappy-bird-qeapp-native\build\releases\vqeaf-flappy-bird-x86_64.vqg ^
   --device violet --screenshot build\releases\flappy.png
 ```
 

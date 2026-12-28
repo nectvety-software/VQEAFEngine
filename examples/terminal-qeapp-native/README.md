@@ -13,7 +13,7 @@
 > **Đây không phải shell của Windows/QEAF OS.** ABI v6 không có `exec`, process
 > spawn, shell hay syscall. Các lệnh `run`/`host` chỉ giải thích giới hạn này.
 > App là một terminal **sandbox** chạy lệnh nội bộ; muốn chạy lệnh hệ điều hành
-> thật phải làm một host-side tool ngoài `.qeapp`.
+> thật phải làm một host-side tool ngoài `.vqg`.
 
 ## Bàn phím QEAF OS
 
@@ -40,7 +40,7 @@ Từ thư mục gốc repo:
 ```powershell
 # Gói cho điện thoại NovaLinux violet (mặc định arm64)
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build examples\terminal-qeapp-native --config release
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate examples\terminal-qeapp-native\build\releases\terminal-qeapp-native.qeapp --device
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate examples\terminal-qeapp-native\build\releases\terminal-qeapp-native.vqg --device
 ```
 
 `qeaf-sim` chỉ chạy module x86_64, nên muốn xem trong máy ảo host hãy build
@@ -48,7 +48,7 @@ target x86_64 (manifest trên đĩa vẫn là arm64):
 
 ```powershell
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build examples\terminal-qeapp-native --target x86_64 --config release
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate examples\terminal-qeapp-native\build\releases\terminal-qeapp-native-x86_64.qeapp --device violet --screenshot terminal.png
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate examples\terminal-qeapp-native\build\releases\terminal-qeapp-native-x86_64.vqg --device violet --screenshot terminal.png
 ```
 
 `qeaf simulate` không có cờ nhập phím. Để gõ lệnh có script, chạy simulator trực
@@ -57,7 +57,7 @@ tiếp với `--keys`:
 ```powershell
 # gõ "help" rồi Enter: h=35 e=18 l=38 p=25 Enter=28
 .\build\qeapp-simulator\qeaf-sim.exe `
-  examples\terminal-qeapp-native\build\releases\terminal-qeapp-native-x86_64.qeapp `
+  examples\terminal-qeapp-native\build\releases\terminal-qeapp-native-x86_64.vqg `
   --device violet --keys "35,18,38,25,28" --fb terminal-help.raw
 ```
 
@@ -66,7 +66,7 @@ máy ảo để dùng bàn phím ảo:
 
 ```powershell
 .\build\qeapp-simulator\qeaf-sim.exe `
-  examples\terminal-qeapp-native\build\releases\terminal-qeapp-native-x86_64.qeapp `
+  examples\terminal-qeapp-native\build\releases\terminal-qeapp-native-x86_64.vqg `
   --device violet --ui
 ```
 
@@ -135,12 +135,12 @@ Generator dùng trong phiên này:
 ## Giới hạn
 
 - **Không có exec/shell/process**: ABI v6 chỉ có vẽ, input, permission và
-  `read_file`; không thể chạy `dir`, `ipconfig`, `cmd.exe` từ `.qeapp`.
+  `read_file`; không thể chạy `dir`, `ipconfig`, `cmd.exe` từ `.vqg`.
 - **Không có clock**: `date` báo đúng là ABI v6 không có `now_ms()`.
 - **`cat` là probe**: `storage.read` được cấp nhưng runtime có thể vẫn từ chối
   `read_file`; app in kết quả thật thay vì bịa nội dung file.
 - **Telex + raster ASCII**: engine tạo UTF-8 đúng, nhưng `draw_text_ex` của ABI
   v6 chỉ có face 8×8 ASCII nên ký tự Việt hiện `?`; command buffer/log vẫn đúng.
   Đây cũng là giới hạn thấy trong ảnh keyboard VI của OS hiện tại.
-- **Thiết bị**: shell hiện không chuyển key events vào `.qeapp`; trên thiết bị
+- **Thiết bị**: shell hiện không chuyển key events vào `.vqg`; trên thiết bị
   dùng bàn phím ảo. Host simulator dùng `--keys` hoặc bàn phím ảo.

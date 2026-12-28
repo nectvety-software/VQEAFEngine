@@ -3,6 +3,45 @@
 Phiên bản SDK hiện tại: **VQEAF SDK 0.1.0** (`qeaf version`). Nhật ký ghi theo
 phiên bản ABI native và các đợt cập nhật SDK/engine.
 
+## Tài liệu: `.vqg` là định dạng gói duy nhất (2026-12-28)
+
+- **Tài liệu người dùng:** `README.md`, `docs/README.md`, `sdk/cli/README.md`,
+  `docs/OS_ALIGNMENT.md`, `docs/SIGNING.md`, `docs/VM.md`, docs ABI/component,
+  README của template/example và hướng dẫn skill đều chuyển sang `.vqg`;
+  loại bỏ mô tả `.qeapp`/`.vqea` khỏi đường phát hành (chỉ còn ghi chú script
+  `.qe` v1 lịch sử dùng `--script` và lệnh chuyển `qeaf vqg`).
+- **Đặc tả mới `docs/VQG_FORMAT.md`:** bố cục ZIP, manifest format_version 2,
+  ABI 2..11, `SIGNATURE` HMAC-SHA256, `PUBLISHER.SIG` Ed25519 và lệnh
+  build/validate/inspect. Xoá `docs/VQEA_FORMAT.md` và
+  `docs/VQEA_OS_PARSER_PLAN.md`.
+- **Tài liệu trong IDE:** topic `.vqea` thay bằng topic `.vqg`
+  (`app/documentation_content.py`, `app/widgets/documentation_page.py`).
+
+## Build `.vqg` cài trên QEAF OS — `create` mặc định native, ABI 2..11, `--output` (2026-12-27)
+
+- **CLI `qeaf.py`:** `create` không cờ mặc định tạo dự án **native C** (`hello-qeapp-native`,
+  `format_version: 2`, ABI v6, `arm64`) build ra `.vqg`; script `.qe` v1 cũ chỉ tạo khi chỉ
+  định `--script` và build ra `<tên>.qeapp` kèm thông báo rõ là không cài bằng `nova-package`.
+  `build`/`package` thêm `-o` / `--output` (yêu cầu một `--config` đơn, tự tạo thư mục cha và
+  thay tệp nguyên tử cùng ổ đĩa).
+- **ABI thiết bị 2..11 thống nhất** (`qeaf.py`, `sdk/qeapp/package.py`, `qecompile.py`,
+  `qenrust.py`, và Rust `qeaf-format` `manifest.rs`/`qen.rs`/`import_by_abi` + `qeaf-pack`):
+  chấp nhận ABI 11 (trước chỉ 2..10) và chặn ABI 12 mà `nova-package` từ chối (`ABI_UNSUPPORTED`).
+- **Rust `vqeaf package`** (`crates/qeaf-pack`): mặc định ghi `build/<config>/<name>.vqg`
+  thay `.qeapp`; help `vqeaf` (`crates/qeaf-cli`) cập nhật `.vqg/.qeapp` và ABI `2..11`.
+- **IDE PySide6:** nút **Build .vqg**, **Validate .vqg** (kèm kiểm `--device violet` cho gói
+  native arm64), `package_path` trả `.vqg` (native) hoặc `.qeapp` (script v1), mô tả template
+  và cửa sổ Tạo dự án ưu tiên native `.vqg` (script v1 ghi rõ không cài QEAF OS); cập nhật
+  trang tài liệu trong IDE và `prepare_app.py` (anchor patch khớp 100%).
+- **Tài liệu & kiểm thử:** bổ sung quy trình lập trình → build `.vqg` → validate → ký publisher
+  → cài QEAF OS trong `README.md`, `sdk/cli/README.md`, template README; thêm
+  `VqgDeveloperWorkflowTests` (create mặc định, ABI 11 end-to-end / chặn ABI 12, `-o`, `--script`)
+  và sửa kỳ vọng `.qeapp` cũ. Xác minh thực nghiệm: 188 test Python OK, `cargo test --locked
+  --workspace` OK, `prepare_app.py` overlay OK, container writer 162 assert OK; 4 gói `.vqg`
+  (C v6, Rust v6 qua `qeaf.py` và qua `vqeaf package`, C ABI 11) đều qua verifier thật
+  `nova-package` và chạy thành công trên `qeaf-run` EL0 bare-metal dưới `qemu-aarch64`
+  (`create+start ok`, `rc=0`).
+
 ## VQEAF Container Format v1.0 — Phase 7 header mirror, docs, bộ kiểm tổng (2026-12-23)
 
 - **Header dùng chung:** `framework/application_api/qeaf_container.h` thêm hằng số

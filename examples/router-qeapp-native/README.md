@@ -11,7 +11,7 @@ to the phone hardware:
 - this QEAPP reads status and sends `START`/`STOP` over ABI v9 outbound TCP
   to `127.0.0.1:8099`.
 
-> ABI v9 sandbox: a `.qeapp` has only outbound TCP/UDP and no interface,
+> ABI v9 sandbox: a `.vqg` has only outbound TCP/UDP and no interface,
 > netfilter, DHCP or listening-socket API, so it cannot perform NAT itself.
 > The native daemon does the routing; this app is its touch UI.
 
@@ -30,9 +30,9 @@ to the phone hardware:
 $QEAF = "D:\desktop-webapps\VQEAFEngine\.venv\Scripts\python.exe"
 $SDK  = "D:\desktop-webapps\VQEAFEngine\sdk\cli\qeaf.py"
 & $QEAF $SDK build . --config release
-& $QEAF $SDK validate build\releases\router-qeapp.qeapp
+& $QEAF $SDK validate build\releases\router-qeapp.vqg
 & $QEAF $SDK build . --config release --target x86_64
-& $QEAF $SDK simulate build\releases\router-qeapp-x86_64.qeapp --device violet --screenshot preview.png
+& $QEAF $SDK simulate build\releases\router-qeapp-x86_64.vqg --device violet --screenshot preview.png
 ```
 
 ## Runtime requirement

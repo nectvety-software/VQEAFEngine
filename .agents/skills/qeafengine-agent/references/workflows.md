@@ -51,7 +51,7 @@ Hoặc từ repo:
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build "C:\...\MyApp" --config release
 ```
 
-Output: `build\releases\myapp.qeapp`.
+Output: `build\releases\myapp.vqg`.
 
 `--config` nhận `release|debug|all`. `--target arm64|aarch64|x86_64` đổi kiến
 trúc **cho gói**, không sửa `manifest.json` trên đĩa. `qeaf.py build` là đường
@@ -68,8 +68,8 @@ Nếu không tìm thấy, lỗi là `SDK not found` — đặt `VQEAF_SDK` rồi
 ## 3. Kiểm tra gói trước khi chạy
 
 ```powershell
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "...\myapp.qeapp"
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py preview  "...\myapp.qeapp"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "...\myapp.vqg"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py preview  "...\myapp.vqg"
 ```
 
 `validate` in `QEAPP package valid` (thêm `--device violet` để kiểm luật cài
@@ -79,7 +79,7 @@ Không chạy gói chưa qua bước này.
 ## 4. Chạy headless và chụp framebuffer
 
 ```powershell
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate "...\myapp.qeapp" `
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate "...\myapp.vqg" `
     --device violet --screenshot out.png
 ```
 
@@ -89,7 +89,7 @@ hash`, `outstanding allocs`, `screenshot`. Ảnh là **panel** 1080×2340.
 Muốn framebuffer **canvas** thô:
 
 ```powershell
-.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.qeapp" --device violet --fb out.raw
+.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.vqg" --device violet --fb out.raw
 ```
 
 `--fb` ghi XRGB8888 theo thứ tự byte B, G, R, X. Dùng nó khi cần assert màu;
@@ -102,10 +102,10 @@ panel**:
 
 ```powershell
 # trước
-.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.qeapp" --device violet --fb before.raw
+.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.vqg" --device violet --fb before.raw
 
 # chạm canvas (560,1300) -> panel (840,1950)
-.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.qeapp" --device violet `
+.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.vqg" --device violet `
     --touches "840,1950,1;840,1950,0" --fb after.raw
 ```
 
@@ -118,13 +118,13 @@ có đúng một dòng chuyển trạng thái. App nhận toạ độ **canvas 7
 Máy ảo nằm trong IDE:
 
 1. Chọn dự án trong IDE.
-2. Nhấn **Run** — IDE build `.qeapp`, sau đó mở `VqeafVmWindow`.
+2. Nhấn **Run** — IDE build `.vqg`, sau đó mở `VqeafVmWindow`.
 3. Runner gọi `qeaf-sim [artifact, "--device", "violet", "--ui"]`.
 
 Hoặc chạy tay:
 
 ```powershell
-.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.qeapp" --device violet --ui
+.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.vqg" --device violet --ui
 ```
 
 Profile `violet` (Redmi Note 7 Pro): panel 1080×2340, canvas 720×1560,
@@ -135,7 +135,7 @@ Chi tiết khung, gesture, ảnh OS: `docs/VM.md`.
 ## 7. Đồng bộ thiết kế trực tiếp
 
 Designer phát `designSaved` → `live_design_sync.on_design_saved` → debounce
-250 ms → dừng VM → build lại `.qeapp` → chạy lại.
+250 ms → dừng VM → build lại `.vqg` → chạy lại.
 
 Harness:
 
@@ -153,8 +153,8 @@ Chi tiết: `docs/UI_DESIGNER.md`.
 ```powershell
 cargo test --locked
 cargo run --locked -p qeaf-cli -- version
-cargo run --locked -p qeaf-cli -- inspect  "...\myapp.qeapp" --json
-cargo run --locked -p qeaf-cli -- validate "...\myapp.qeapp"
+cargo run --locked -p qeaf-cli -- inspect  "...\myapp.vqg" --json
+cargo run --locked -p qeaf-cli -- validate "...\myapp.vqg"
 cargo run --locked -p qeaf-cli -- doctor
 ```
 
@@ -202,7 +202,7 @@ cd D:\desktop-webapps\VQEAFEngine
 # Toàn bộ test Python (như run_windows.bat test)
 & ".\run_windows.bat" test
 
-# SDK / .vqea
+# SDK / .vqg
 .\.venv\Scripts\python.exe -m unittest -v product\vqeafengine\test_sdk.py
 .\.venv\Scripts\python.exe -m unittest -v product\vqeafengine\test_vqea.py
 

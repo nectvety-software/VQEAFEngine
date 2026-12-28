@@ -86,7 +86,7 @@ tiếng Việt, Ubuntu thiếu nhiều dấu (có thể ra `?`). “Đặt lại
   weight/italic; fallback bitmap 8×16 chỉ nhân cỡ và giữ nguyên kiểu — fallback
   chỉ là đường kỹ thuật khi thiếu TTF.
 
-**App QEAF (`.qeapp` trên `qeaf-run`):**
+**App QEAF (`.vqg` trên `qeaf-run`):**
 - Runtime ABI v8 chỉ ánh xạ **cỡ chữ** qua `qeaf_font_scale_percent(api)`:
   đọc `/opt/state/font_scale`, mặc định 100, **kẹp 85–150**; trên ABI v6/v7
   hoặc runtime không có bảng v8 trả `100`. Đọc **một lần lúc khởi động**; đổi

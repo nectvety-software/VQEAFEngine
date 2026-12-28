@@ -123,7 +123,8 @@ class QeappRunner(QObject):
         self._emit_running()
 
     def build_qeapp(self, project_path: str, config: str = "all",
-                    post_action: str = "", target: str | None = None) -> bool:
+                    post_action: str = "", target: str | None = None,
+                    protect: bool = False) -> bool:
         self.last_error = ""
         if self.is_running:
             return self._fail_early("[QEAPP] Một tác vụ build/run khác đang chạy.")
@@ -138,12 +139,17 @@ class QeappRunner(QObject):
         self._post_action = post_action
         self._target = "arm64" if target == "aarch64" else target
         suffix = "" if not target else f", {self._target}"
-        self.started.emit(f"Build .qeapp ({config}{suffix})")
+        label = f"Build .vqg ({config}{suffix})"
+        if protect:
+            label = f"Build .vqg bảo mật ({config}{suffix})"
+        self.started.emit(label)
         args = [str(cli), "build", str(root), "--config", config]
         if target:
             args += ["--target", target]
+        if protect:
+            args.append("--protect")
         self._start_proc(qeapp_sdk.sdk_python(), args,
-                         root, cli, "Build .qeapp (SDK VQEAF)")
+                         root, cli, label + " — SDK VQEAF")
         return True
 
     def build_vqea(self, project_path: str, config: str = "release") -> bool:
@@ -205,16 +211,20 @@ class QeappRunner(QObject):
             self.last_error = ""
             self._project = root
             self._post_action = ""
-            self.started.emit("Validate .qeapp")
-            self._start_proc(qeapp_sdk.sdk_python(), [str(cli), "validate", str(package)],
-                             root, cli, "Validate gói .qeapp")
+            self.started.emit("Validate .vqg")
+            args = [str(cli), "validate", str(package)]
+            manifest = qeapp_sdk.read_manifest(root) or {}
+            if manifest.get("format_version") != 1 and manifest.get("architecture") == ["arm64"]:
+                args += ["--device", "violet"]
+            self._start_proc(qeapp_sdk.sdk_python(), args,
+                             root, cli, "Validate gói .vqg")
             return True
         return self.build_qeapp(project_path, config="release", post_action="validate")
 
     def clean(self, project_path: str) -> bool:
         self.last_error = ""
         root = Path(project_path).resolve()
-        self.started.emit("Clean .qeapp")
+        self.started.emit("Clean .vqg")
         removed = 0
         for folder in ("releases", "debug"):
             target = root / "build" / folder
@@ -281,9 +291,13 @@ class QeappRunner(QObject):
             if post == "validate" and package.is_file():
                 cli = qeapp_sdk.resolve_sdk_cli(str(root))
                 if cli is not None:
-                    self.phase_changed.emit("Validate gói .qeapp")
-                    self._start_proc(qeapp_sdk.sdk_python(), [str(cli), "validate", str(package)],
-                                     root, cli, "Validate gói .qeapp")
+                    self.phase_changed.emit("Validate gói .vqg")
+                    args = [str(cli), "validate", str(package)]
+                    manifest = qeapp_sdk.read_manifest(root) or {}
+                    if manifest.get("format_version") != 1 and manifest.get("architecture") == ["arm64"]:
+                        args += ["--device", "violet"]
+                    self._start_proc(qeapp_sdk.sdk_python(), args,
+                                     root, cli, "Validate gói .vqg")
                     return
         if not success:
             self.last_error = self.last_error or f"[QEAPP] Tiến trình dừng với mã {code}."

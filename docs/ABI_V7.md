@@ -1,7 +1,7 @@
 # ABI v7 — timer, app storage and helper libraries
 
 QEAF native ABI v7 is an additive revision of the v6 table. The v6 table and
-the `.qen`/`.qeapp` container formats are unchanged.
+the `.qen`/`.vqg` container formats are unchanged.
 
 ## 1. Table layout
 
@@ -74,7 +74,7 @@ reinstalling an app.
   renamed;
 - `list_dir` writes newline-separated names, directories with a trailing `/`,
   and truncates to the caller's capacity;
-- direct `.qeapp`/`.vqea` runs use temporary storage. Persistent storage is for
+- direct `.vqg` runs use temporary storage. Persistent storage is for
   installed apps under `/opt/apps/<id>/data`.
 
 `qeaf_storage.h` wraps this surface:

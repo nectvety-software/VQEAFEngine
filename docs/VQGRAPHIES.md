@@ -116,7 +116,7 @@ Lưu ý:
 
   ```sh
   .venv/Scripts/python.exe sdk/cli/qeaf.py simulate \
-      examples/vqeabi-demo-qeapp-native/build/releases/vqgraphies-demo-x86_64.qeapp \
+      examples/vqeabi-demo-qeapp-native/build/releases/vqgraphies-demo-x86_64.vqg \
       --device violet
   ```
 
@@ -125,7 +125,7 @@ Lưu ý:
   ```bash
   cd /mnt/d/os-system/LinuxViolet/tools/qeaf
   QEAF_HEADLESS=1 ./qeaf-run-host \
-      /mnt/d/desktop-webapps/VQEAFEngine/examples/vqeabi-demo-qeapp-native/build/releases/vqgraphies-demo-x86_64.qeapp
+      /mnt/d/desktop-webapps/VQEAFEngine/examples/vqeabi-demo-qeapp-native/build/releases/vqgraphies-demo-x86_64.vqg
   ```
 
 - Test: `examples/vqeabi-demo-qeapp-native/tests/test_project.py` (build,

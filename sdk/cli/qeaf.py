@@ -44,6 +44,12 @@ KNOWN_FONTS = (
 
 ENTRY_RE = re.compile(r"^[A-Za-z0-9_./-]+\.qe$")
 
+# Compiled QEAF app package extension. .vqg is byte-compatible with .qeapp
+# (signed ZIP, manifest format=qeapp v2 + HMAC/Ed25519); QEAF Os installs and
+# runs .vqg exclusively, while the SDK still reads .qeapp for compatibility.
+PACKAGE_EXT = ".vqg"
+LEGACY_PACKAGE_EXT = ".qeapp"
+
 def validate_manifest(m):
     errors = []
     if not isinstance(m, dict):
@@ -69,9 +75,9 @@ def validate_manifest(m):
     if version == 2:
         if m.get("runtime") != "native":
             errors.append("runtime must be native for format_version 2")
-        if not isinstance(m.get("abi_version"), int) or \
-                m.get("abi_version") not in (2, 3, 4, 5, 6, 7, 8, 9, 10):
-            errors.append("abi_version must be 2, 3, 4, 5, 6, 7, 8, 9 or 10")
+        if type(m.get("abi_version")) is not int or \
+                m.get("abi_version") not in range(2, 12):
+            errors.append("abi_version must be 2, 3, 4, 5, 6, 7, 8, 9, 10 or 11")
         entry = str(m.get("entry", ""))
         if not re.fullmatch(r"^[A-Za-z0-9_./-]+\.qen$", entry) or \
                 entry.startswith("/") or ".." in entry.split("/"):
@@ -236,7 +242,7 @@ def run_container(args):
         print("\n".join("ERROR: "+problem for problem in problems), file=sys.stderr)
         return 1
     output = Path(args.output) if args.output else source.with_name(
-        source.stem + "-vqeaf1" + source.suffix)
+        source.stem + "-vqeaf1" + (PACKAGE_EXT if kind == "app" else source.suffix))
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(data)
     info = container.read_container(data)
@@ -248,6 +254,44 @@ def run_container(args):
     print("vqeaf/1.0: wrote %s (%d bytes, %d entries, %s%s)" % (
         output, len(data), len(info["entries"]), info["trust"],
         ", " + ", ".join(marks) if marks else ""))
+    return 0
+
+
+def run_vqg(args):
+    """Repackage a signed .qeapp (or .vqg) as a .vqg with identical contents.
+
+    The ZIP entries and HMAC/Ed25519 signatures are preserved byte-for-byte;
+    only the file name changes so QEAF Os accepts it. A VQFA v1.0 container
+    must be converted back to a legacy ZIP first (`qeaf container --legacy`).
+    """
+    source = Path(args.package)
+    try:
+        load_qeapp().preview_package(source)
+    except load_qeapp().QEAPPError as exc:
+        print("ERROR [%s]: %s" % (exc.code, exc.message), file=sys.stderr)
+        return 1
+    output = Path(args.output) if args.output else source.with_suffix(PACKAGE_EXT)
+    if output.resolve() == source.resolve():
+        print("vqg: %s is already a .vqg package" % source)
+        return 0
+    try:
+        with zipfile.ZipFile(source) as archive:
+            entries = [(name, archive.read(name)) for name in archive.namelist()]
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="qevqg-", dir=output.parent) as temp:
+            candidate = Path(temp) / output.name
+            with zipfile.ZipFile(candidate, "w", zipfile.ZIP_STORED) as archive:
+                for name, data in sorted(entries, key=lambda item: item[0]):
+                    archive.writestr(zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0)), data)
+            errors = validate_package(candidate)
+            if errors:
+                print("\n".join("ERROR: " + e for e in errors), file=sys.stderr)
+                return 1
+            candidate.replace(output)
+    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        print("ERROR: %s" % exc, file=sys.stderr)
+        return 1
+    print("vqg: wrote %s (%d bytes, identical signed payload)" % (output, output.stat().st_size))
     return 0
 
 
@@ -860,16 +904,20 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     create = sub.add_parser("create"); create.add_argument("name")
     create.add_argument("--id", help="Reverse-domain application identifier")
-    create.add_argument("--package-name", help="Output basename without .qeapp extension")
+    create.add_argument("--package-name", help="Output basename without .vqg extension")
     native_group = create.add_mutually_exclusive_group()
     native_group.add_argument("--native", action="store_true",
-                              help="Scaffold a native C QEAPP project")
+                              help="Scaffold a native C QEAPP project (default)")
     native_group.add_argument("--rust", action="store_true",
                               help="Scaffold a freestanding Rust QEAPP project")
     native_group.add_argument("--vqgraphies", action="store_true",
                               help="Scaffold a native VQGraphies (VQEABI) project "
                                    "on ABI v9; implies --native and links the "
                                    "bundled libs/vqgraphies library")
+    native_group.add_argument("--script", action="store_true",
+                              help="Scaffold a legacy format_version 1 declarative "
+                                   ".qe script project (builds .qeapp, NOT the "
+                                   "format_version 2 .vqg installed by QEAF OS)")
     create.add_argument("--arch", choices=("arm64", "aarch64", "x86_64"), default="arm64",
                         help="Native architecture (default: arm64 for the NovaLinux "
                              "violet device; use x86_64 for the bundled qeaf-sim "
@@ -882,7 +930,7 @@ def main():
     validate.add_argument("--allow-trailerless", action="store_true",
                           help="Accept a v1.0 container without the integrity trailer")
     container_cmd = sub.add_parser(
-        "container", help="Write a VQEAF Container Format v1.0 file from a .qeapp")
+        "container", help="Write a VQEAF Container Format v1.0 file from a .vqg/.qeapp")
     container_cmd.add_argument("package")
     container_cmd.add_argument("--output", help="Output path (default: <name>-vqeaf1<ext>)")
     container_cmd.add_argument("--container", choices=("v1", "legacy"), default="v1",
@@ -914,6 +962,20 @@ def main():
                                 "is rewritten for the chosen target)")
         build.add_argument("--stored", action="store_true",
                            help="Use ZIP_STORED entries (always enabled)")
+        build.add_argument("-o", "--output", default=None, metavar="PATH",
+                           help="Write the signed package to this exact path "
+                                "(requires a single --config; default: "
+                                "build/releases/<package>.vqg)")
+        build.add_argument("--protect", dest="protect", action="store_true", default=None,
+                           help="Anti-reverse-engineering: encrypt .qen code/rodata/data "
+                                "inside a standard QEN1 module that decrypts in RAM on start "
+                                "(no OS reflash needed; also settable via packaging/package.json "
+                                '"protect": true or VQEAF_PROTECT=1)')
+        build.add_argument("--no-protect", dest="protect", action="store_false",
+                           help="Disable .qen sealing even if package.json enables it")
+    vqg = sub.add_parser("vqg", help="Convert a legacy signed .qeapp package into a .vqg package")
+    vqg.add_argument("package")
+    vqg.add_argument("--output", help="Output path (default: <name>.vqg beside the input)")
     sign = sub.add_parser("sign"); sign.add_argument("package")
     sign.add_argument("--key", help="Publisher private key file; adds PUBLISHER.SIG")
     publisher = sub.add_parser("publisher", help="Create or inspect a publisher key")
@@ -978,6 +1040,7 @@ def main():
         return run_toolchain(args.action)
     if args.command == "doctor":
         print("Python:", sys.version.split()[0])
+        print("VQG package: signed QEAPP format v2 (QEAF Os installs/runs .vqg only)")
         print("QEAPP format: v1 declarative, v2 native")
         print("Package signatures: HMAC-SHA256 development key (not publisher authentication)")
         print("Native module execution: host simulator (x86_64) via 'qeaf simulate'; Violet device runtime")
@@ -1011,10 +1074,10 @@ def main():
         create_arch = "arm64" if args.arch == "aarch64" else args.arch
         name = project.name
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-        is_native = args.native or args.rust or args.vqgraphies
+        is_native = args.native or args.rust or args.vqgraphies or not args.script
         template_name = ("hello-qeapp-vqgraphies" if args.vqgraphies else
                          "hello-qeapp-rust" if args.rust else
-                         "hello-qeapp-native" if args.native else "hello-qeapp")
+                         "hello-qeapp-native" if is_native else "hello-qeapp")
         template = Path(__file__).resolve().parents[1] / "templates" / template_name
         try:
             compiler = load_compiler()
@@ -1067,8 +1130,17 @@ def main():
             return 1
         kind = ("VQGraphies native QEAPP" if args.vqgraphies else
                 "Rust native QEAPP" if args.rust else
-                "C native QEAPP" if args.native else "structured QEAPP")
+                "C native QEAPP" if is_native else "legacy declarative QEAPP (.qe)")
         print("Created", project, "from the", kind, "template")
+        if is_native:
+            rel_pkg = "build/releases/%s.vqg" % packaging["name"]
+            print("Build .vqg:  qeaf build \"%s\" --config release" % project)
+            print("Output:      %s" % (project / rel_pkg))
+            print("Verify:      qeaf validate \"%s\" --device violet" % (project / rel_pkg))
+        else:
+            print("Note: format_version 1 script projects build <name>.qeapp for "
+                  "legacy tooling; QEAF OS (nova-package) installs format_version 2 "
+                  "native .vqg packages (create without --script, or --rust).")
         return 0
     if args.command == "preview":
         try:
@@ -1096,6 +1168,8 @@ def main():
         return inspect_package(args.package, as_json=args.json)
     if args.command == "container":
         return run_container(args)
+    if args.command == "vqg":
+        return run_vqg(args)
     if args.command == "validate":
         container_package = is_container_package(Path(args.package))
         errors = validate_package(Path(args.package),
@@ -1103,7 +1177,7 @@ def main():
                                   allow_trailerless=args.allow_trailerless)
         if errors:
             print("\n".join("ERROR: "+e for e in errors)); return 1
-        print("VQEAF container valid" if container_package else "QEAPP package valid")
+        print("VQEAF container valid" if container_package else "VQG/QEAPP package valid")
         if args.device:
             if container_package:
                 # The device rules describe the ZIP layout qeaf-install reads
@@ -1119,6 +1193,10 @@ def main():
                      "--sdk", str(Path(__file__).resolve())]
     if getattr(args, "target", None):
         compiler_args += ["--target", args.target]
+    if getattr(args, "output", None):
+        compiler_args += ["--output", args.output]
+    if getattr(args, "protect", None) is not None:
+        compiler_args.append("--protect" if args.protect else "--no-protect")
     return load_compiler().main(compiler_args)
 
 DEV_KEY = load_qeapp().DEV_KEY

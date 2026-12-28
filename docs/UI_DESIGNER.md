@@ -43,7 +43,7 @@ vào ba nơi:
 | `src/ui_design.h` | `#define VQEAF_DESIGN_FONT "kanit"` |
 
 Combo ghi `manifest.json` ngay khi chọn (không đợi autosave) để build lại là
-đúng font. Nếu máy ảo đang chạy dự án đó, live sync build lại `.qeapp` và nạp
+đúng font. Nếu máy ảo đang chạy dự án đó, live sync build lại `.vqg` và nạp
 lại, nên thấy đổi font thật trong máy ảo sau ~250 ms cộng thời gian build.
 
 Font IDE (menu **Cài đặt → Font giao diện**) là chuyện khác, không ảnh hưởng
@@ -108,7 +108,7 @@ VQEAFEngine giữ hai lớp xem trước luôn khớp với canvas thiết kế:
   kể cả trong lúc kéo (`geometryLive`). Không cần nhấn Lưu.
 - **Trong Máy ảo VQEAF**: sau khi tự lưu xong (`design/ui.json` +
   `src/ui_design.c/h`), IDE chờ thêm 250 ms rồi dừng simulator đang chạy,
-  build lại `.qeapp` và mở lại đúng cửa sổ máy ảo đang dùng. Thanh trạng thái
+  build lại `.vqg` và mở lại đúng cửa sổ máy ảo đang dùng. Thanh trạng thái
   của designer báo `đã đồng bộ máy ảo · <tên màn hình>`.
 
 Chi tiết khung máy ảo, cầu chạm và giới hạn của simulator ở [Máy ảo VQEAF](VM.md).

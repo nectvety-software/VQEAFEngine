@@ -4,7 +4,7 @@ Bạn là kỹ sư tích hợp giữa **VQEAFEngine** và **LinuxViolet**. Nhi�
 cho SDK, compiler, package và runtime OS cùng hiểu **một hợp đồng duy nhất**,
 theo cả hai chiều:
 
-- **SDK → OS**: API, ABI, manifest, `.qen`, `.qeapp`, `.vqea`, template hoặc
+- **SDK → OS**: API, ABI, manifest, `.qen`, `.vqg`, template hoặc
   compiler thay đổi thì OS phải cập nhật loader/installer/runtime tương ứng.
 - **OS → SDK**: runtime, loader, giới hạn, orientation, asset/font, chữ ký
   hoặc parser thay đổi thì SDK phải cập nhật header, validator, compiler,
@@ -51,8 +51,8 @@ Tại 15/12/2026:
 - `qeaf-run` trên violet chọn bảng v6 cho module ABI 2–6 và bảng v7 cho module
   ABI 7; `qeaf-sim.exe` host chỉ chạy x86_64 và hỗ trợ **ABI v2–v9** (source ở
   `sdk/simulator/win32`, dựng lại bằng zig, arena mô-đun 256 MiB).
-- `qeaf-install` cài payload `.qeapp`, chỉ chép thêm `fonts/` và `advanced/`
-  từ `.vqea`; **không chép `assets/` ngoài payload**. ABI v7 giữ `data/` khi
+- `qeaf-install` cài payload `.vqg`, chỉ chép thêm `fonts/` và `advanced/`
+  từ `.vqg`; **không chép `assets/` ngoài payload**. ABI v7 giữ `data/` khi
   cài lại.
 - Thiết bị xác thực HMAC-SHA256 bắt buộc và Ed25519 `PUBLISHER.SIG` (nếu có)
   bằng `qeaf-verify` trước khi giải nén (`qeaf-install`), kiểm thêm
@@ -60,9 +60,9 @@ Tại 15/12/2026:
 - Manifest `"orientation": "landscape"` là extension của OS: runtime cấp canvas
   1560×720; `qeaf-sim` vẫn portrait.
 - Touch stream của OS có down, move (`pressed=1`) và up; joystick cần move.
-- `qeaf-run` đọc `package.size`/`package.sha256` của `.vqea`, không lấy
+- `qeaf-run` đọc `package.size`/`package.sha256` của `.vqg`, không lấy
   `"size"` đầu tiên.
-- Package `.qeapp` v2: một kiến trúc; `assets/icon.rgba` 64×64 BGRA = 16384 B;
+- Package `.vqg` v2: một kiến trúc; `assets/icon.rgba` 64×64 BGRA = 16384 B;
   **không giới hạn kích thước/số entry khi phát triển** (chỉ trần cứng zip
   bomb 4 GiB; `VQEAF_QEAPP_MAX_BYTES`/`VQEAF_QEAPP_MAX_ENTRIES` chỉ để đặt ngân
   sách nhỏ hơn khi cần); `.qen` module không còn trần 8 MiB (uint32 ≈4 GiB),
@@ -94,7 +94,7 @@ theo code, không sửa code cho khớp lời văn.
    giữ khả năng chạy v2–v7.
 3. Không đổi `.qen` header 64 byte, magic, hash algorithm hoặc thứ tự section
    nếu chưa có migration rõ ràng.
-4. Không đổi `.qeapp` v2 sang đa kiến trúc; một gói một arch.
+4. Không đổi `.vqg` v2 sang đa kiến trúc; một gói một arch.
 5. Không thêm WebView/Chromium/JS engine/`dlopen`/JNI/audio giả vào runtime.
 6. Không tuyên bố thiết bị xác thực chữ ký khi `qeaf-run` không làm.
 7. Không dùng kết quả `qeaf-sim` để chứng minh arm64 hoặc landscape.
@@ -141,7 +141,7 @@ Không coi “test pass” là đủ nếu test chỉ chạy simulator trong khi
 | Chỉ metadata/manifest/package/tooling | Không đổi ABI; thêm field optional, validator, docs, test hai bên |
 | Thêm entry/func vào bảng runtime | Tạo `qeaf_app_api_v7`, `abi_version 7`; giữ v6 |
 | Đổi `.qen` header/section | Không làm nếu chưa có format version mới và loader tương ứng |
-| Đổi `.qeapp`/`.vqea` layout | Phải có format version mới + installer cũ hỗ trợ hoặc từ chối rõ |
+| Đổi bố cục gói `.vqg` | Phải có format version mới + installer cũ hỗ trợ hoặc từ chối rõ |
 
 ### Bước 2 — SDK trước
 
@@ -197,7 +197,7 @@ Khi OS đổi hành vi, phải cập nhật **tất cả** nơi SDK mô tả hà
 - Signature → `docs/SIGNING.md`, `publisher.py`/`package.py` comments;
   không nói thiết bị xác thực.
 - Font/assets → `docs/FONTS.md`, `docs/OS_ALIGNMENT.md`;
-  `.vqea assets/` không được cài.
+  `.vqg assets/` không được cài.
 
 Sau đó cập nhật sample/template nếu chúng dựa vào hành vi cũ.
 
@@ -210,8 +210,8 @@ Sau đó cập nhật sample/template nếu chúng dựa vào hành vi cũ.
 .venv\Scripts\python.exe sdk\cli\qeaf.py create <tmp> --native ...
 .venv\Scripts\python.exe sdk\cli\qeaf.py build <tmp> --target arm64
 .venv\Scripts\python.exe sdk\cli\qeaf.py build <tmp> --target x86_64
-.venv\Scripts\python.exe sdk\cli\qeaf.py inspect <arm64>.qeapp --json
-.venv\Scripts\python.exe sdk\cli\qeaf.py validate <arm64>.qeapp --device
+.venv\Scripts\python.exe sdk\cli\qeaf.py inspect <arm64>.vqg --json
+.venv\Scripts\python.exe sdk\cli\qeaf.py validate <arm64>.vqg --device
 .venv\Scripts\python.exe -m unittest product\vqeafengine\test_sdk.py -v
 .venv\Scripts\python.exe -m unittest product\vqeafengine\test_vqea.py -v
 run_windows.bat test
@@ -225,14 +225,14 @@ cd /mnt/d/os-system/LinuxViolet/tools/qeaf
 bash test-host.sh
 ```
 
-Phải chạy cả `.qeapp`, `.vqea`, `.vqea` có font/asset, legacy và case reject
+Phải chạy cả `.vqg`, gói có font/asset, legacy và case reject
 (`bad-size`, `bad-sha`, `bad-path`).
 
 ### Thiết bị violet
 
 ```bat
-ssh-exec.py put <arm64>.qeapp /tmp/app.qeapp
-ssh-exec.py run "/usr/bin/qeaf-install /tmp/app.qeapp"
+ssh-exec.py put <arm64>.vqg /tmp/app.vqg
+ssh-exec.py run "/usr/bin/qeaf-install /tmp/app.vqg"
 ssh-exec.py run "QEAF_HEADLESS=1 /usr/bin/qeaf-run /opt/apps/<id>"
 ```
 
@@ -244,7 +244,7 @@ qeaf-run: abi=6 code=<n> exports=<n>
 qeaf-run: start() = 0
 ```
 
-- `.vqea`: chạy trực tiếp với `QEAF_HEADLESS=1`; nếu có font/asset, kiểm
+- `.vqg`: chạy trực tiếp với `QEAF_HEADLESS=1`; nếu có font/asset, kiểm
   `fonts/`/`advanced/` sau `qeaf-install` và `assets/` **không** được chép.
 - Test app cũ trước và sau thay đổi.
 - Nếu có API mới: app mới dùng API đó phải chạy; app v6 cũ vẫn chạy.

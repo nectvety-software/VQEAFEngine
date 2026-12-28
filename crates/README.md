@@ -8,8 +8,8 @@ Desktop tools for the QEAF ecosystem. This workspace is **std** and separate fro
 | `qeaf-format` | `.qen` header/builder/validator, QEAPP manifest parsing and validation |
 | `qeaf-zip` | Bounds-checked ZIP reader (stored + deflated), raw inflate, deterministic stored writer |
 | `qeaf-sign` | SHA-256, HMAC-SHA256, hex |
-| `qeaf-pack` | `.qeapp` assembly, HMAC signing, read-only verification |
-| `qeaf-vqea` | `.vqea` assembly, signature, validation, extraction |
+| `qeaf-pack` | `.vqg` assembly, HMAC signing, read-only verification |
+| `qeaf-vqea` | `bundle đời cũ` assembly, signature, validation, extraction |
 | `qeaf-cli` | `vqeaf` binary: `version`, `doctor`, `inspect`, `validate`, `package`, `vqea …` |
 
 Build/test (offline-capable when the registry cache contains the locked
@@ -30,8 +30,8 @@ Main commands:
 ```sh
 vqeaf version
 vqeaf doctor
-vqeaf inspect  <package.qeapp> --json
-vqeaf validate <package.qeapp>
+vqeaf inspect  <package.vqg> --json
+vqeaf validate <package.vqg>
 vqeaf package  <project-dir> --config release
 vqeaf vqea build|validate|inspect|extract|library ...
 ```
@@ -44,7 +44,7 @@ implementation is proven byte-equal:
 
 - `crates/qeaf-format/tests/fixtures/` from `sdk/compiler/qen.py`;
 - `crates/qeaf-zip/tests/fixtures/` from Python `zlib`/`zipfile`;
-- `crates/qeaf-pack/tests/fixtures/golden.qeapp` from `qeaf.py build`;
-- `crates/qeaf-vqea/tests/fixtures/golden.vqea` from `vqea.py build`.
+- `crates/qeaf-pack/tests/fixtures/golden.vqg` from `qeaf.py build`;
+- `crates/qeaf-vqea/tests/fixtures/goldenbundle đời cũ` from `vqea.py build`.
 
 Regeneration scripts live next to each fixture set. Do not commit `target/`.

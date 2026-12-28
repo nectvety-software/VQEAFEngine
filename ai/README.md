@@ -1,7 +1,7 @@
 # VQEAFEngine for AI agents
 
 Bộ này mô tả cách agent làm việc với **VQEAFEngine** và QEAF/QEAPP, không phải
-VXPEngine/MRE. Runtime là `.qeapp` native (ABI v6) trên QEAF OS/Máy ảo VQEAF.
+VXPEngine/MRE. Runtime là `.vqg` native (ABI v6) trên QEAF OS/Máy ảo VQEAF.
 SDK build/sign/validate là Python trong `sdk/`; runtime host là `qeaf-sim.exe`.
 Rust hiện có workspace công cụ `crates/` (binary `vqeaf`) và SDK app `no_std`
 trong `sdk/rust`; **không** có engine Rust cũ hay `qeaf-engine.exe`.
@@ -24,7 +24,7 @@ trong `sdk/rust`; **không** có engine Rust cũ hay `qeaf-engine.exe`.
 | Việc cần làm | Tài liệu |
 |---|---|
 | **Commit / push / tạo remote** | `agents/README.md` + `agents/check-repo-identity.ps1` |
-| Chạy/kiểm tra gói `.qeapp` | `skills/qeafengine-agent/references/workflows.md` |
+| Chạy/kiểm tra gói `.vqg` | `skills/qeafengine-agent/references/workflows.md` |
 | Tạo dự án QEAPP native (C/Rust) | `skills/qeafengine-agent/references/create-project.md` |
 | Cấu trúc dự án và quyền sở hữu file | `skills/qeafengine-agent/references/project-layout.md` |
 | Lỗi build/chạy/ABI/font | `skills/qeafengine-agent/references/troubleshooting.md` |
@@ -42,12 +42,12 @@ trong `sdk/rust`; **không** có engine Rust cũ hay `qeaf-engine.exe`.
 ## Quy tắc bất biến
 
 1. Không dùng `.vxp`, MRE, VXPEmu, `coremre`, ARM GCC hay quy trình VXPEngine.
-2. Gói chuẩn là `.qeapp` format version 2, `runtime=native`, ABI v6.
+2. Gói chuẩn là `.vqg` format version 2, `runtime=native`, ABI v6.
 3. Canvas QEAPP là **720×1560**. App `on_input()` nhận toạ độ canvas;
    `qeaf-sim --touches` nhận toạ độ **panel 1080×2340** (×1.5).
 4. Kiểm tra gói trước khi chạy; chữ ký HMAC-SHA256 là khoá phát triển, không
    xác thực danh tính nhà phát hành. LinuxViolet không kiểm HMAC/Ed25519;
-   `qeaf-install`/`qeaf-run` chỉ kiểm cấu trúc, còn `.vqea` chạy trực tiếp chỉ
+   `qeaf-install`/`qeaf-run` chỉ kiểm cấu trúc, còn `.vqg` chạy trực tiếp chỉ
    kiểm `SIGNATURE` là 64 hex + SHA-256 payload.
 5. `manifest.font` là metadata cho IDE/designer và SDK validation; **không phải
    font runtime**. Cả `qeaf-sim` và LinuxViolet đều vẽ face 8×8, không đọc

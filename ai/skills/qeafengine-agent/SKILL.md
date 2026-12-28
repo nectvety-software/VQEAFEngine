@@ -1,6 +1,6 @@
 ---
 name: qeafengine-agent
-description: Develop, inspect, validate, run and document VQEAFEngine QEAPP native apps (C and Rust), the Python QEAF SDK, the Rust tooling crates (vqeaf), and the header-only game layers. Use for .qeapp/.qen ABI v6 (default), v7 (timer/storage on LinuxViolet) v8 (system keyboard IME, shared clipboard history, font scale) and v9 (host-brokered TCP/UDP internet sockets, net.internet), Material UI, outline-font UI rule (never pixel/bitmap fonts unless the developer explicitly requests), LinuxViolet OS font settings (font scale via ABI v8; family/weight/italic native-only), per-app font selection from fonts/font_catalog.json, 720x1560 canvas, qeaf-sim v6 runtime, package signatures, touch input, framebuffer proof, .vqea bundles, and the VQEAF virtual device. Never use MRE/VXP/VXPEmu.
+description: Develop, inspect, validate, run and document VQEAFEngine QEAPP native apps (C and Rust), the Python QEAF SDK, the Rust tooling crates (vqeaf), and the header-only game layers. Use for .vqg/.qen ABI v6 (default), v7 (timer/storage on LinuxViolet) v8 (system keyboard IME, shared clipboard history, font scale) and v9 (host-brokered TCP/UDP internet sockets, net.internet), Material UI, outline-font UI rule (never pixel/bitmap fonts unless the developer explicitly requests), LinuxViolet OS font settings (font scale via ABI v8; family/weight/italic native-only), per-app font selection from fonts/font_catalog.json, 720x1560 canvas, qeaf-sim v6 runtime, package signatures, touch input, framebuffer proof, .vqg packages, and the VQEAF virtual device. Never use MRE/VXP/VXPEmu.
 ---
 
 # QEAFEngine Agent
@@ -15,7 +15,7 @@ current repository state, `crates/README.md`, `sdk/cli/README.md` and
 
 For a new QEAPP native app:
 
-`manifest.json → src/main.c or src/main.rs → .qen ABI v6 (or v7/v8) → .qeapp (signed) → qeaf.py validate → qeaf.py simulate (v6) / qeaf-run-host (v7–v8)`
+`manifest.json → src/main.c or src/main.rs → .qen ABI v6 (or v7/v8) → .vqg (signed) → qeaf.py validate → qeaf.py simulate (v6) / qeaf-run-host (v7–v8)`
 
 For product changes:
 
@@ -33,13 +33,13 @@ for VQEAFEngine-specific behaviour.
 4. The package HMAC is a development key, not publisher authentication.
    LinuxViolet's `qeaf-install` calls `qeaf-verify`, which enforces the mandatory
    HMAC and verifies Ed25519 `PUBLISHER.SIG` when present before extraction; the
-   SDK/IDE is still the host-side validation/trust gate. A directly-run `.vqea`
+   SDK/IDE is still the host-side validation/trust gate. A directly-run `.vqg`
    only checks that `SIGNATURE` is 64 hex and the payload SHA-256 matches.
 5. The host runtime is the prebuilt Windows x86_64 `qeaf-sim.exe`; do not claim
    arm64 execution on the host. The phone runtime is aarch64 only.
 6. `qeaf-sim --touches` takes **panel** coordinates (1080×2340); app
    `on_input()` receives **canvas** coordinates (720×1560). Panel = canvas × 1.5.
-7. Prove UI work with a real `.qeapp` run: lifecycle log, pixel hash and a
+7. Prove UI work with a real `.vqg` run: lifecycle log, pixel hash and a
    screenshot or raw framebuffer. A static code review is not a runtime PASS.
 8. **Font rule (2026-12-20): default to outline/TrueType fonts for every app UI;
    never design with pixel/bitmap/dot-matrix/8×8/8×16 fonts unless the developer
@@ -111,7 +111,7 @@ for VQEAFEngine-specific behaviour.
 - `docs/GAME_ENGINE.md` — `qeaf_game.h` 2D layer.
 - `docs/GAME_3D.md` — `qeaf_game3d.h` 2.5D/3D layer.
 - `docs/VQGRAPHIES.md` — bundled VQGraphies/VQEABI, `libraries: ["vqgraphies"]`, ABI v9 net helpers.
-- `docs/VQEA_FORMAT.md` — `.vqea` distribution container.
+- `docs/VQG_FORMAT.md` — `.vqg` package format (ZIP đã ký, manifest, module `.qen`, HMAC, publisher Ed25519).
 - `docs/RUST_LIBRARIES.md` — writing/updating a Rust library under
   `libs/<name>/rust/` and auto-packaging it as `.vqe` (VQGraphies mechanism,
   `sdk/tools/vqe.py pack`, `spec(...)` + `extra_copy`); prompt:

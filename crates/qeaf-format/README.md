@@ -6,8 +6,8 @@ Rust implementations of QEAF's on-disk formats. M1 covers:
   tables and the structural validator used before a `.qen` is packaged.
 - **`manifest`** — QEAPP `manifest.json` parsing and the same validation
   rules/messages as `sdk/cli/qeaf.py`.
-- **`container`** — the VQEAF Container Format v1.0 shared by `.qeapp`,
-  `.vqea` and `.vqe`: 64-byte header, JSON or CBOR manifest, payload, optional
+- **`container`** — the VQEAF Container Format v1.0 shared by `.vqg`,
+  `.vqg` and `.vqe`: 64-byte header, JSON or CBOR manifest, payload, optional
   64-byte trailer, plus the pre-v1.0 legacy fallback. `cbor` is the small
   decoder that turns a CBOR manifest into the same `serde_json::Value` the JSON
   path produces.

@@ -107,16 +107,21 @@ class RustProjectCreationTests(unittest.TestCase):
     def test_package_path_tracks_the_ide_run_target(self):
         """The IDE scaffolds arm64 but Run builds x86_64 for qeaf-sim."""
         _project, root = self.create("qeapp-rust")
-        self.assertEqual(qeapp_sdk.package_path(root).name, "rust-demo.qeapp")
+        self.assertEqual(qeapp_sdk.package_path(root).name, "rust-demo.vqg")
         self.assertEqual(
             qeapp_sdk.package_path(root, target="arm64").name,
-            "rust-demo.qeapp")
+            "rust-demo.vqg")
         self.assertEqual(
             qeapp_sdk.package_path(root, target="aarch64").name,
-            "rust-demo.qeapp")
+            "rust-demo.vqg")
         self.assertEqual(
             qeapp_sdk.package_path(root, target="x86_64").name,
-            "rust-demo-x86_64.qeapp")
+            "rust-demo-x86_64.vqg")
+
+    def test_script_package_path_uses_qeapp_extension(self):
+        """Legacy format_version 1 script builds stay .qeapp (not .vqg)."""
+        _project, root = self.create("qeapp")
+        self.assertEqual(qeapp_sdk.package_path(root).name, "rust-demo.qeapp")
 
     # ---- the C path still behaves --------------------------------------
 

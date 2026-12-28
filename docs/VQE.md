@@ -271,7 +271,7 @@ Cây resolve chỉ có phần của những gì được yêu cầu: resolve
 - Mỗi gói một `target`; archive dựng sẵn ở đây là `x86_64` (`x86_64-windows-gnu`
   của zig), gói header là `"any"`. Target khác (như arm64) dựng lại từ `src/`.
 - `checksums.sha256` phát hiện hỏng/sửa byte, **không** chống giả mạo gói: chưa
-  có chữ ký (`.vqea` có HMAC/Ed25519, xem `SIGNING.md`).
+  có chữ ký (`.vqg` có HMAC/Ed25519, xem `SIGNING.md`).
 - Ràng buộc phiên bản chỉ `=`, `>=` hoặc trần; mỗi cây resolve một phiên bản
   cho mỗi id (hai gói khác nhau cùng id là lỗi xung đột).
 - Phụ thuộc chỉ resolve từ `payload/` của bundle, file cạnh gói gốc, hoặc

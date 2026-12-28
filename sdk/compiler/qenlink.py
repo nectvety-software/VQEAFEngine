@@ -500,6 +500,20 @@ def link_objects(paths, arch):
         if cat == "code" and name in LIFECYCLE_EXPORTS:
             exports.append((name, sym["abs"]))
     entry_offset = next((off for name, off in exports if name == "create"), 0)
+    # Extra linker metadata for post-link transforms (e.g. qenseal.py sealing).
+    # Purely additive: existing callers only read the keys above.
+    symbol_info = {
+        name: (int(sym["abs"]), int(sym.get("size") or 0), cat)
+        for name, (sym, cat) in globals_by_name.items()
+        if sym.get("abs") is not None
+    }
+    obj_index = {id(obj): oi for oi, obj in enumerate(objects)}
+    section_layout = []
+    for _obj, _idx, _sec, _cat in kept:
+        if _cat in bases and _sec.size:
+            section_layout.append(
+                (obj_index[id(_obj)], _cat, bases[_cat] + _sec.base, int(_sec.size)))
     return {"code": bytes(code), "rodata": bytes(rodata), "data": bytes(data),
             "bss_size": bss_size, "exports": exports, "entry_offset": entry_offset,
-            "got_relaxed": got_relaxed}
+            "got_relaxed": got_relaxed, "symbol_info": symbol_info,
+            "sections": section_layout}

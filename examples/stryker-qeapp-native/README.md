@@ -206,19 +206,19 @@ App khởi đầu với 4 mẫu (0–4) bật sẵn; nút **Thêm mẫu** mở d
 
 ```powershell
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build "examples\stryker-qeapp-native" --config release --target x86_64
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "examples\stryker-qeapp-native\build\releases\stryker-x86_64.qeapp"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "examples\stryker-qeapp-native\build\releases\stryker-x86_64.vqg"
 
-# arm64 cho thiết bị LinuxViolet (mặc định manifest) -> build\releases\stryker.qeapp
+# arm64 cho thiết bị LinuxViolet (mặc định manifest) -> build\releases\stryker.vqg
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build "examples\stryker-qeapp-native" --config release
 ```
 
-Kết quả: `stryker.qeapp` (arm64, thiết bị) và `stryker-x86_64.qeapp` (host);
+Kết quả: `stryker.vqg` (arm64, thiết bị) và `stryker-x86_64.vqg` (host);
 cả hai qua `qeaf validate` → `QEAPP package valid`.
 
 Chạy tương tác trong simulator:
 
 ```powershell
-build\qeapp-simulator\qeaf-sim.exe examples\stryker-qeapp-native\build\releases\stryker-x86_64.qeapp --device violet --ui
+build\qeapp-simulator\qeaf-sim.exe examples\stryker-qeapp-native\build\releases\stryker-x86_64.vqg --device violet --ui
 ```
 
 Chạy headless với tick và chạm xác định (chạm được chèn sau `start()`, trước
@@ -245,11 +245,11 @@ Ví dụ kịch bản (log kỳ vọng):
 | Mẫu TLS Audit | `480,1500,1;480,1500,0;128,994,1;128,994,0` | 20 | `custom run=TLS Audit`, `job done custom sc=4 findings=1` |
 | Bàn phím: gõ `1` rồi Xong | thẻ đích → phím `1` → `598,1368` | 3 | `target edit`, `target set …` |
 
-`qeaf-run-host.exe` nhận **thư mục đã giải nén** (truyền thẳng `.qeapp` có thể
+`qeaf-run-host.exe` nhận **thư mục đã giải nén** (truyền thẳng `.vqg` có thể
 hỏng ở bước `tar.exe`):
 
 ```powershell
-tar.exe -xf examples\stryker-qeapp-native\build\releases\stryker.qeapp -C tmp\stryker-extract
+tar.exe -xf examples\stryker-qeapp-native\build\releases\stryker.vqg -C tmp\stryker-extract
 ```
 
 ## Kiểm thử

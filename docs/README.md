@@ -9,6 +9,9 @@ giao diện/installer là tương tự.
 - [Nhật ký thay đổi theo ABI/SDK](../CHANGELOG.md) — **SDK 0.1.0**, ABI v9
   (kết nối internet), v8 (dịch vụ hệ thống), v7 (timer/storage), v6 và các bản
   trước.
+- [Định dạng gói `.vqg`](VQG_FORMAT.md) — gói cài đặt duy nhất của QEAF OS:
+  ZIP đã ký, `manifest.json` format_version 2, module `.qen`, HMAC và chữ ký
+  publisher Ed25519; các định dạng cũ `.qeapp`/`.vqea` đã bị loại bỏ.
 - [ABI v9: kết nối internet](ABI_V9.md) — socket TCP/UDP không chặn do host
   mở, quyền `net.internet`, `qeaf_net.h`, bảng 272 byte; runtime LinuxViolet
   `qeaf-run` và `qeaf-sim.exe` (ABI v9, dựng từ `sdk/simulator/win32`) hỗ trợ.
@@ -170,15 +173,12 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
   Ed25519 (`publisher.key`, `PUBLISHER.SIG`, `qeaf trust`) trả lời *ai* đóng gói;
   LinuxViolet xác thực cả HMAC và Ed25519 khi cài bằng `qeaf-verify`, lưu
   fingerprint và áp policy cập nhật kiểu Android.
-- [Định dạng `.vqea`](VQEA_FORMAT.md) — container phân phối nâng cao, chữ ký,
-  giới hạn và lệnh build/validate/extract; `qeaf-run` đọc trực tiếp
-  `package.size`/`package.sha256`, không nhầm `asset_library`/`fonts`.
-- [Kế hoạch sửa parser `.vqea`](VQEA_OS_PARSER_PLAN.md) — parser đã sửa trong
-  `qeaf-run.c`; còn bước build/flash binary và cập nhật release note.
+- [Định dạng gói `.vqg`](VQG_FORMAT.md) — định dạng gói **duy nhất**: ZIP đã
+  ký (manifest, module `.qen`, icon, HMAC và chữ ký publisher Ed25519), giới
+  hạn và lệnh build/validate/inspect; các định dạng cũ đã bị loại bỏ.
 - [Đối chiếu với LinuxViolet](OS_ALIGNMENT.md) — hành vi thật của
   `qeaf-verify`/`qeaf-install`/`qeaf-run`: xác minh chữ ký/arch/module trước
-  khi giải nén, `.vqea` chỉ chép payload + `fonts/` + `advanced/`,
-  `assets/` ngoài payload bị bỏ, policy cập nhật và màn hình lỗi.
+  khi giải nén gói `.vqg`, policy cập nhật và màn hình lỗi.
 - [Quyền ứng dụng](PERMISSIONS.md) — `qeaf_permissions.h`: 7 quyền thật của ABI
   v9, mô hình install-time/runtime/special, catalog camera/mic/vị trí/thông
   báo/… và các helper one-time, privacy indicator, auto-reset.
@@ -233,7 +233,7 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
   và quy trình build.
 - [Công cụ Rust `crates/`](../crates/README.md) — workspace 6 crate
   `qeaf-format`, `qeaf-zip`, `qeaf-sign`, `qeaf-pack`, `qeaf-vqea`, `qeaf-cli`;
-  binary `vqeaf` để inspect/validate/package/`.vqea`. Đây là công cụ desktop,
+  binary `vqeaf` để inspect/validate/package `.vqg`. Đây là công cụ desktop,
   **không phải runtime**; runtime vẫn là `qeaf-sim`.
 - [SDK ứng dụng Rust `sdk/rust`](../sdk/rust/src) — API `no_std` chạy trong
   `.qen`, dùng bởi `qeaf.py create --rust` và `template_qeapp_rust/`; xem
@@ -248,7 +248,7 @@ Các tài liệu `VXPEngine_Manual.md`, `VXP_PACKAGING_SIGNING.md`, `PIXEL_*`,
 `CORE_*`, `TERRA_*`, `VPE_*`, `VXPGDX.md`, `coremre` và toàn bộ changelog/guide
 của VXPEngine đã bị xoá cùng engine/coremre, template VXP và các gói core cũ.
 Chúng không còn trong kho mã này; đừng dùng bất kỳ công cụ `.vxp`, MRE hay
-VXPEmu nào để build, ký hay chạy `.qeapp`/`.vqea`.
+VXPEmu nào để build, ký hay chạy `.vqg`.
 
 `index.html` là bản tóm tắt HTML rút gọn của chỉ mục này. Trang **Tài liệu**
 trong IDE dựng nội dung offline từ `app/documentation_content.py`, không đọc

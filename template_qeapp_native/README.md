@@ -55,23 +55,17 @@ still default-visible. See `docs/ARM64.md` for the full constraint.
   build.py
   README.md
   build/
-    releases/<name>.qeapp
-    debug/<name>.qeapp
+    releases/<name>.vqg
+    debug/<name>.vqg
 ```
 
-## Advanced distribution bundle (`.vqea`)
+## Package format (`.vqg`)
 
-`.qeapp` is the installable/runnable artifact. VQEAFEngine can additionally
-wrap it in a `.vqea` container with optional fonts and advanced assets:
-
-```text
-python product/vqeafengine/vqea.py build <project> --config release
-python product/vqeafengine/vqea.py validate <project>/build/releases/<name>.vqea
-```
-
-`.vqea` is a distribution wrapper, not a runtime replacement; QEAF OS still
-installs the embedded `.qeapp`. See `docs/VQEA_FORMAT.md` for the exact layout,
-signature and limits. It has no relationship to VXPEngine or `.vxp`.
+`.vqg` is the only installable/runnable artifact. It is a signed ZIP holding
+`manifest.json`, the native module `native/<arch>/app.qen`, `assets/icon.rgba`,
+the mandatory HMAC `SIGNATURE` and an optional Ed25519 `PUBLISHER.SIG`. QEAF OS
+installs it directly with `nova-package`. See `docs/VQG_FORMAT.md` for the exact
+layout, signature and limits. It has no relationship to VXPEngine or `.vxp`.
 
 ## What v6 adds over v5
 
@@ -87,7 +81,7 @@ signature and limits. It has no relationship to VXPEngine or `.vxp`.
 
 ABI v2-v5 packages continue to build and run unchanged.
 
-## Responsive layout for `.qeapp` and `.vqea`
+## Responsive layout for `.vqg`
 
 The scaffold includes `qeaf_responsive.h` and computes its page-switch strip
 from `qeaf_resp_metrics_t` instead of a second hard-coded threshold. Use the
@@ -114,8 +108,8 @@ qeaf_resp_grid_t grid = qeaf_resp_grid(&metrics, item_count, 160, 16, 72,
 
 Keep the previous metrics and call `qeaf_resp_reflow()` when they change so an
 app can retain its page, scroll offset and focused item. The Rust scaffold
-exports the matching `qeapp_sdk::responsive` no-std module. A `.vqea` wraps the
-same `.qeapp`; it does not change the app's layout code.
+exports the matching `qeapp_sdk::responsive` no-std module. A `.vqg` wraps the
+same `.vqg`; it does not change the app's layout code.
 
 The current native app canvas is fixed at 720×1560 and ABI v2–v10 does not
 provide physical display dimensions or system insets to a module. Apps can use

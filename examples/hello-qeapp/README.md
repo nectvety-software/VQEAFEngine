@@ -18,8 +18,8 @@ hello-qeapp/
   build.py
   README.md
   build/
-    releases/hello-qeapp.qeapp
-    debug/hello-qeapp.qeapp
+    releases/hello-qeapp.vqg
+    debug/hello-qeapp.vqg
 ```
 
 The manifest points to `src/main.qe` and `assets/icon.rgba`. The compiler
@@ -34,8 +34,8 @@ Run from `<repo-root>`:
 
 ```text
 python sdk/cli/qeaf.py build examples/hello-qeapp --config all
-python sdk/cli/qeaf.py validate examples/hello-qeapp/build/releases/hello-qeapp.qeapp
-python sdk/cli/qeaf.py validate examples/hello-qeapp/build/debug/hello-qeapp.qeapp
+python sdk/cli/qeaf.py validate examples/hello-qeapp/build/releases/hello-qeapp.vqg
+python sdk/cli/qeaf.py validate examples/hello-qeapp/build/debug/hello-qeapp.vqg
 ```
 
 `package` uses the same signed pipeline as `build`:
@@ -67,8 +67,8 @@ python -m unittest discover -s tests -v
 App-local `build.py` defaults to `all`. Outputs stay inside this app:
 
 ```text
-build/releases/hello-qeapp.qeapp
-build/debug/hello-qeapp.qeapp
+build/releases/hello-qeapp.vqg
+build/debug/hello-qeapp.vqg
 ```
 
 Tests build in temporary directories and check manifests, scripts,
@@ -83,9 +83,9 @@ They do not test physical hardware.
 {"format":"qeapp-packaging","format_version":1,"name":"hello-qeapp"}
 ```
 
-Change its `name` to change the output basename, without `.qeapp`. For
-example, `hello-demo` produces `build/releases/hello-demo.qeapp` and
-`build/debug/hello-demo.qeapp`. Keep `manifest.id` (runtime identity) and
+Change its `name` to change the output basename, without `.vqg`. For
+example, `hello-demo` produces `build/releases/hello-demo.vqg` and
+`build/debug/hello-demo.vqg`. Keep `manifest.id` (runtime identity) and
 `manifest.name` (display name) unchanged when only renaming artifacts.
 
 Names match `[a-z0-9]+(?:[-_][a-z0-9]+)*`, have at most 64 characters, and

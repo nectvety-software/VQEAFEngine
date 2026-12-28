@@ -337,24 +337,26 @@ def main() -> int:
     ("Clean", "fa5s.broom", "clean"),
 )
 ''', '''BUILD_TARGETS = (
-    ("Build .qeapp", "fa5s.box", "qeapp_build"),
+    ("Build .vqg", "fa5s.box", "qeapp_build"),
     ("Run Máy ảo VQEAF", "fa5s.play", "qeapp_run"),
     ("Build .vqea", "fa5s.file-archive", "vqea_build"),
-    ("Validate .qeapp", "fa5s.check-circle", "qeapp_validate"),
+    ("Validate .vqg", "fa5s.check-circle", "qeapp_validate"),
     ("Clean", "fa5s.broom", "clean"),
 )
 ''')
     patch(main_py, '''QEAPP_BUILD_TARGETS = (
-    ("Build .qeapp", "fa5s.box", "qeapp_build"),
+    ("Build .vqg", "fa5s.box", "qeapp_build"),
     ("Run máy ảo QEAPP", "fa5s.play", "qeapp_run"),
-    ("Validate .qeapp", "fa5s.check-circle", "qeapp_validate"),
+    ("Validate .vqg", "fa5s.check-circle", "qeapp_validate"),
+    ("Build .vqg (bảo mật)", "fa5s.shield-alt", "qeapp_protect"),
     ("Clean", "fa5s.broom", "clean"),
 )
 ''', '''QEAPP_BUILD_TARGETS = (
-    ("Build .qeapp", "fa5s.box", "qeapp_build"),
+    ("Build .vqg", "fa5s.box", "qeapp_build"),
     ("Run Máy ảo VQEAF", "fa5s.play", "qeapp_run"),
     ("Build .vqea", "fa5s.file-archive", "vqea_build"),
-    ("Validate .qeapp", "fa5s.check-circle", "qeapp_validate"),
+    ("Validate .vqg", "fa5s.check-circle", "qeapp_validate"),
+    ("Build .vqg (bảo mật)", "fa5s.shield-alt", "qeapp_protect"),
     ("Clean", "fa5s.broom", "clean"),
 )
 ''')
@@ -409,7 +411,7 @@ def main() -> int:
         r'\g<1>1',
     )
     patch(main_py,
-          '"RunBtn", "Run", "fa5s.play", "Build .qeapp rồi chạy máy ảo QEAPP (F6)"',
+          '"RunBtn", "Run", "fa5s.play", "Build .vqg rồi chạy máy ảo QEAPP (F6)"',
           '"RunBtn", "Run", "fa5s.play", "Chạy Máy ảo VQEAF (F6)"')
 
     # Live IDE preview: the designer pane and the runtime-size dialog both

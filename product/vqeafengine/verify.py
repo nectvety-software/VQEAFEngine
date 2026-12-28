@@ -176,9 +176,9 @@ def main() -> int:
         if project_manifest["architecture"] != ["arm64"]:
             raise SystemExit("Packaged template must target arm64 for the phone; got "
                              + repr(project_manifest["architecture"]))
-        package = project / "build" / "releases" / (manifest["name"] + "-x86_64.qeapp")
+        package = project / "build" / "releases" / (manifest["name"] + "-x86_64.vqg")
         if not package.is_file():
-            raise SystemExit("Packaged QEAPP build produced no x86_64 .qeapp artifact")
+            raise SystemExit("Packaged QEAPP build produced no x86_64 .vqg artifact")
         # The shipped simulator must carry the Redmi Note 7 Pro (violet) device
         # VM, not just the old canvas-only host driver.
         run = subprocess.run(
@@ -277,9 +277,9 @@ def main() -> int:
         if arm_build.returncode != 0:
             raise SystemExit("Packaged arm64 QEAPP build failed: "
                              + (arm_build.stdout + arm_build.stderr)[-500:])
-        arm_package = project / "build" / "releases" / (manifest["name"] + ".qeapp")
+        arm_package = project / "build" / "releases" / (manifest["name"] + ".vqg")
         if not arm_package.is_file():
-            raise SystemExit("Packaged arm64 build produced no .qeapp artifact")
+            raise SystemExit("Packaged arm64 build produced no .vqg artifact")
         with zipfile.ZipFile(arm_package) as archive:
             arm_manifest = json.loads(archive.read("manifest.json"))
             arm_module = archive.read(arm_manifest["entry"])
@@ -336,9 +336,9 @@ def main() -> int:
             raise SystemExit("Game demo build failed: "
                              + (game_build.stdout + game_build.stderr)[-500:])
         game_pkg = (game_project / "build" / "releases"
-                    / "vqeaf-game-demo-x86_64.qeapp")
+                    / "vqeaf-game-demo-x86_64.vqg")
         if not game_pkg.is_file():
-            raise SystemExit("Game demo build produced no .qeapp artifact")
+            raise SystemExit("Game demo build produced no .vqg artifact")
 
         def run_game(touches: str | None) -> subprocess.CompletedProcess:
             args = [str(sim), str(game_pkg), "--device", "violet"]
@@ -439,7 +439,7 @@ def main() -> int:
         "private_keys_in_release": 0,
         "qeapp_cli_probe": "OK",
         "core_abi": "v6 (qeaf_app_api_v6 + qeaf_material.h)",
-        "qeapp_build_probe": ".qeapp",
+        "qeapp_build_probe": ".vqg",
         "vqea_build_probe": ".vqea",
         "bundled_fonts": len(font_faces),
         "qeaf_sim_probe": "OK (Redmi Note 7 Pro / violet)",

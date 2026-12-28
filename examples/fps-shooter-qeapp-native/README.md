@@ -63,7 +63,7 @@ $env:QEAF_TEST_TICKS = "120"
 $env:QEAF_TICK_MS = "16"
 $env:QEAF_TEST_TOUCHES = "180,450,1;1400,560,1"
 $env:QEAF_SNAPSHOT = "$env:TEMP\fps-shooter.ppm"
-.\sdk\simulator\win32\build\qeaf-run-host.exe examples\fps-shooter-qeapp-native\build\releases\vqeaf-fps-shooter-x86_64.qeapp
+.\sdk\simulator\win32\build\qeaf-run-host.exe examples\fps-shooter-qeapp-native\build\releases\vqeaf-fps-shooter-x86_64.vqg
 ```
 
 `QEAF_TEST_TOUCHES` dùng toạ độ **canvas** 1560×720. Chạy `qeaf simulate` (qeaf-sim)

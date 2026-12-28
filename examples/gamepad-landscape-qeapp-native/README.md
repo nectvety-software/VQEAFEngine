@@ -26,7 +26,7 @@ Use the LinuxViolet host runtime or the phone:
 ```bat
 QEAF_HEADLESS=1 QEAF_TEST_TOUCHES="260,590,1;260,590,1;260,590,0" ^
   QEAF_SNAPSHOT=land.ppm D:\os-system\LinuxViolet\tools\qeaf\qeaf-run-host ^
-  examples\gamepad-landscape-qeapp-native\build\releases\vqeaf-gamepad-landscape-x86_64.qeapp
+  examples\gamepad-landscape-qeapp-native\build\releases\vqeaf-gamepad-landscape-x86_64.vqg
 ```
 
 The snapshot header must be `P6 1560 720`.

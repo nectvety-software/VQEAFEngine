@@ -8,7 +8,7 @@
 - Thiết bị đích: điện thoại LinuxViolet (Redmi Note 7 Pro) — **arm64/aarch64**.
 - Máy dev: Windows x86_64, chạy `qeaf-run-host.exe` / `qeaf-sim.exe`.
 - Triệu chứng (ảnh chụp màn hình cài đặt):
-  `fonts-showcase_gyxoda.qeapp`, `Không thể cài đặt`,
+  `fonts-showcase_gyxoda.vqg`, `Không thể cài đặt`,
   `Mã lỗi: ARCH_UNSUPPORTED`,
   "Ứng dụng chỉ hỗ trợ kiến trúc x86_64; thiết bị này cần arm64".
   App đã cài trước đó (nếu có) không bị thay đổi.
@@ -34,8 +34,8 @@ manifest `["arm64"]`, entry `native/arm64/app.qen`, và `qeaf validate` báo
 
 | Chạy ở đâu | Target | Gói |
 |---|---|---|
-| Host Windows (`qeaf-run-host.exe`, `qeaf-sim`) | `x86_64` | `fonts-showcase.qeapp` |
-| Điện thoại LinuxViolet (arm64/aarch64) | `arm64` | `fonts-showcase-arm64.qeapp` |
+| Host Windows (`qeaf-run-host.exe`, `qeaf-sim`) | `x86_64` | `fonts-showcase.vqg` |
+| Điện thoại LinuxViolet (arm64/aarch64) | `arm64` | `fonts-showcase-arm64.vqg` |
 
 - Không cài gói `x86_64` lên điện thoại `arm64` (lỗi `ARCH_UNSUPPORTED`).
 - Không chạy gói `arm64` trên simulator/host `x86_64`.
@@ -72,22 +72,22 @@ manifest `["arm64"]`, entry `native/arm64/app.qen`, và `qeaf validate` báo
 4. **`README.md`**: mục "Cài lên thiết bị arm64" với lệnh:
    ```powershell
    .\.venv\Scripts\python.exe sdk\cli\qeaf.py build examples\fonts-showcase-qeapp-native --config release --target arm64
-   .\.venv\Scripts\python.exe sdk\cli\qeaf.py validate examples\fonts-showcase-qeapp-native\build\releases\fonts-showcase-arm64.qeapp
+   .\.venv\Scripts\python.exe sdk\cli\qeaf.py validate examples\fonts-showcase-qeapp-native\build\releases\fonts-showcase-arm64.vqg
    ```
    và cách kiểm manifest trong gói:
    ```powershell
-   .\.venv\Scripts\python.exe -c "import zipfile,json; z=zipfile.ZipFile(r'...\fonts-showcase-arm64.qeapp'); m=json.loads(z.read('manifest.json')); print(m['architecture'], m['entry'])"
+   .\.venv\Scripts\python.exe -c "import zipfile,json; z=zipfile.ZipFile(r'...\fonts-showcase-arm64.vqg'); m=json.loads(z.read('manifest.json')); print(m['architecture'], m['entry'])"
    ```
    Ghi rõ IDE: nút **Run** build x86_64 cho `qeaf-sim`; cài lên máy phải chọn
    target arm64 khi build.
 5. **`native/x86_64/app.qen`**: chỉ dùng cho host. Không đóng gói nó cho thiết
    bị; nếu cần bản arm64 prebuilt thì build lại và đặt đúng `native/arm64/`.
 6. **Kiểm chứng cuối** (dán log vào kết quả):
-   - `build --target arm64` → `fonts-showcase-arm64.qeapp`;
-   - `build --target x86_64` → `fonts-showcase.qeapp`;
+   - `build --target arm64` → `fonts-showcase-arm64.vqg`;
+   - `build --target x86_64` → `fonts-showcase.vqg`;
    - `qeaf validate` cả hai;
    - `python examples\fonts-showcase-qeapp-native\tests\test_project.py` pass;
-   - nếu có thiết bị: cài `fonts-showcase-arm64.qeapp` và chụp màn hình app chạy.
+   - nếu có thiết bị: cài `fonts-showcase-arm64.vqg` và chụp màn hình app chạy.
 
 ## Ràng buộc
 

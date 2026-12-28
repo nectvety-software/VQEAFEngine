@@ -69,15 +69,15 @@ $SDK  = "D:\desktop-webapps\VQEAFEngine\sdk\cli\qeaf.py"
 & $QEAF $SDK build . --config release
 # Host simulator chỉ chạy module x86_64 (manifest mặc định là arm64 cho thiết bị)
 & $QEAF $SDK build . --config release --target x86_64
-& $QEAF $SDK validate build\releases\button-effects-x86_64.qeapp
-& $QEAF $SDK simulate build\releases\button-effects-x86_64.qeapp --device violet --screenshot preview.png
+& $QEAF $SDK validate build\releases\button-effects-x86_64.vqg
+& $QEAF $SDK simulate build\releases\button-effects-x86_64.vqg --device violet --screenshot preview.png
 ```
 
 Giao diện tương tác trong qeaf-sim:
 
 ```powershell
 D:\desktop-webapps\VQEAFEngine\build\qeapp-simulator\qeaf-sim.exe `
-    build\releases\button-effects-x86_64.qeapp --device violet --ui
+    build\releases\button-effects-x86_64.vqg --device violet --ui
 ```
 
 ## Kiểm thử hoạt ảnh headless
@@ -92,7 +92,7 @@ $env:QEAF_TEST_TICKS   = "6"                     # 6 × 16 ms = 96 ms sau khi nh
 $env:QEAF_TICK_MS      = "16"
 $env:QEAF_SNAPSHOT     = "anim.ppm"
 D:\desktop-webapps\VQEAFEngine\sdk\simulator\win32\build\qeaf-run-host.exe `
-    build\releases\button-effects-x86_64.qeapp
+    build\releases\button-effects-x86_64.vqg
 ```
 
 Dùng `QEAF_TEST_TICKS=120` không kèm touch để xem ripple tự động của hero.

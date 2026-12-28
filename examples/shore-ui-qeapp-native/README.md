@@ -30,7 +30,7 @@ $env:QEAF_HEADLESS = "1"
 $env:QEAF_TEST_TICKS = "2"
 $env:QEAF_TICK_MS = "16"
 $env:QEAF_SNAPSHOT = "$env:TEMP\shore.ppm"
-.\sdk\simulator\win32\build\qeaf-run-host.exe examples\shore-ui-qeapp-native\build\releases\shore-lab-x86_64.qeapp
+.\sdk\simulator\win32\build\qeaf-run-host.exe examples\shore-ui-qeapp-native\build\releases\shore-lab-x86_64.vqg
 ```
 
 Điều khiển: bottom nav `Coast / Light / Input`; chip theme ở header; kéo trực

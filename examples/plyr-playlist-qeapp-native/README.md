@@ -73,16 +73,16 @@ không có điều khiển âm lượng.
 
 ```powershell
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build "examples\plyr-playlist-qeapp-native" --config release --target x86_64
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "examples\plyr-playlist-qeapp-native\build\releases\plyr-playlist-x86_64.qeapp"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "examples\plyr-playlist-qeapp-native\build\releases\plyr-playlist-x86_64.vqg"
 
-# arm64 cho thiết bị LinuxViolet (mặc định manifest) -> build\releases\plyr-playlist.qeapp
+# arm64 cho thiết bị LinuxViolet (mặc định manifest) -> build\releases\plyr-playlist.vqg
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build "examples\plyr-playlist-qeapp-native" --config release
 ```
 
 Chạy tương tác trong simulator:
 
 ```powershell
-build\qeapp-simulator\qeaf-sim.exe examples\plyr-playlist-qeapp-native\build\releases\plyr-playlist-x86_64.qeapp --device violet --ui
+build\qeapp-simulator\qeaf-sim.exe examples\plyr-playlist-qeapp-native\build\releases\plyr-playlist-x86_64.vqg --device violet --ui
 ```
 
 Chụp headless có tick và touch xác định (toạ độ canvas):
@@ -92,7 +92,7 @@ $env:QEAF_HEADLESS = "1"
 $env:QEAF_TICK_MS = "100"
 $env:QEAF_TEST_TICKS = "95"                       # 9,5 giây: clip1 (8 s) COMPLETE -> clip2
 $env:QEAF_SNAPSHOT = "tmp\ply2.ppm"
-build\qeapp-host\qeaf-run-host.exe examples\plyr-playlist-qeapp-native\build\releases\plyr-playlist-x86_64.qeapp
+build\qeapp-host\qeaf-run-host.exe examples\plyr-playlist-qeapp-native\build\releases\plyr-playlist-x86_64.vqg
 ```
 
 Ví dụ kịch bản touch (chèn ngay sau `start()`, trước vòng tick):
@@ -108,12 +108,12 @@ Ví dụ kịch bản touch (chèn ngay sau `start()`, trước vòng tick):
 | Chọn hàng 2 | `300,1180,1;300,1180,0` | 10 → `load clip=1 …` |
 | Tua 50% | `360,712,1;360,712,0` | 10 → `pos=4000` |
 
-Nếu `qeaf-run-host.exe` báo `cannot run …` khi truyền thẳng file `.qeapp` (bước giải
+Nếu `qeaf-run-host.exe` báo `cannot run …` khi truyền thẳng file `.vqg` (bước giải
 nén bằng `tar.exe` qua `system()` hỏng trong một số shell), giải nén gói ra thư mục
 rồi truyền thư mục đó:
 
 ```powershell
-tar.exe -xf examples\plyr-playlist-qeapp-native\build\releases\plyr-playlist.qeapp -C tmp\plyr-extract
+tar.exe -xf examples\plyr-playlist-qeapp-native\build\releases\plyr-playlist.vqg -C tmp\plyr-extract
 ```
 
 ## Kiểm thử

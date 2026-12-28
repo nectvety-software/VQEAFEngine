@@ -13,7 +13,7 @@ pre{background:#0b0f16;padding:12px;border-radius:6px;overflow:auto}
 </head>
 <body>
 <h1>VQEAFEngine</h1>
-<p>IDE và SDK cho ứng dụng <b>QEAPP native</b> trên QEAF OS và Máy ảo VQEAF. Canvas cố định <b>720×1560</b>, module <code>.qen</code> ABI v2–v8 (hiện hành v8: bàn phím hệ thống, clipboard dùng chung, cỡ chữ hệ thống), gói <code>.qeapp</code> có chữ ký HMAC.</p>
+<p>IDE và SDK cho ứng dụng <b>QEAPP native</b> trên QEAF OS và Máy ảo VQEAF. Canvas cố định <b>720×1560</b>, module <code>.qen</code> ABI v2–v8 (hiện hành v8: bàn phím hệ thống, clipboard dùng chung, cỡ chữ hệ thống), gói <code>.vqg</code> có chữ ký HMAC.</p>
 <p><b>VQEAFEngine và VXPEngine là hai dự án khác nhau.</b> Chỉ vỏ giao diện/installer giống nhau; runtime, định dạng dự án và quy trình build khác hoàn toàn. Không dùng MRE, <code>.vxp</code>, VXPEmu hay <code>coremre</code>.</p>
 
 <h2>Công cụ</h2>
@@ -21,7 +21,7 @@ pre{background:#0b0f16;padding:12px;border-radius:6px;overflow:auto}
 <li>SDK QEAF: <code>sdk/cli/qeaf.py</code> (create/build/validate/preview/simulate/sign), compiler C/C++ và Rust, <code>qenlink</code></li>
 <li>Runtime host: <code>build/qeapp-simulator/qeaf-sim.exe</code> (Máy ảo VQEAF)</li>
 <li>Module <code>.qen</code> ABI v2–v8 cho <code>x86_64</code>/<code>arm64</code></li>
-<li>Gói <code>.qeapp</code> có chữ ký; gói nâng cao <code>.vqea</code> bọc payload, font và tài nguyên</li>
+<li>Gói <code>.vqg</code> có chữ ký; gói nâng cao <code>.vqg</code> bọc payload, font và tài nguyên</li>
 <li>Rust app SDK <code>sdk/rust</code> (<code>no_std</code>) và Rust tooling <code>crates/</code> (binary <code>vqeaf</code>)</li>
 <li>Game header-only: <code>qeaf_game.h</code> (2D), <code>qeaf_game3d.h</code> (2.5D/3D)</li>
 <li>Chọn font theo dự án: <code>manifest.font</code> → 6 family trong <code>fonts/font_catalog.json</code></li>
@@ -30,14 +30,14 @@ pre{background:#0b0f16;padding:12px;border-radius:6px;overflow:auto}
 <h2>Build và chạy</h2>
 <pre><code>run_windows.bat
 python sdk\cli\qeaf.py build &lt;project&gt; --config release
-python sdk\cli\qeaf.py validate &lt;project&gt;\build\releases\&lt;name&gt;.qeapp
-python sdk\cli\qeaf.py simulate &lt;project&gt;\build\releases\&lt;name&gt;.qeapp --device violet --screenshot out.png</code></pre>
+python sdk\cli\qeaf.py validate &lt;project&gt;\build\releases\&lt;name&gt;.vqg
+python sdk\cli\qeaf.py simulate &lt;project&gt;\build\releases\&lt;name&gt;.vqg --device violet --screenshot out.png</code></pre>
 <p><code>simulate --screenshot</code> ghi ảnh <b>panel</b> 1080×2340. Muốn framebuffer canvas thô, dùng <code>qeaf-sim ... --fb out.raw</code>.</p>
 
 <h2>Công cụ Rust</h2>
 <pre><code>cargo test --locked
-cargo run --locked -p qeaf-cli -- validate &lt;package.qeapp&gt;
-cargo run --locked -p qeaf-cli -- inspect  &lt;package.qeapp&gt; --json</code></pre>
+cargo run --locked -p qeaf-cli -- validate &lt;package.vqg&gt;
+cargo run --locked -p qeaf-cli -- inspect  &lt;package.vqg&gt; --json</code></pre>
 <p><code>vqeaf</code> là công cụ kiểm tra/đóng gói, <b>không phải runtime</b>; runtime vẫn là <code>qeaf-sim</code>.</p>
 
 <h2>Chọn font cho app</h2>
@@ -61,8 +61,8 @@ python sdk\cli\qeaf.py build &lt;project&gt; --config release</code></pre>
 
 <h2>Máy ảo từ script</h2>
 <pre><code># qeaf-sim: toạ độ PANEL 1080x2340 (gấp 1.5 lần canvas 720x1560)
-qeaf-sim.exe app.qeapp --device violet --ui --touches "840,1950,1"
-qeaf-sim.exe app.qeapp --device violet --fb out.raw</code></pre>
+qeaf-sim.exe app.vqg --device violet --ui --touches "840,1950,1"
+qeaf-sim.exe app.vqg --device violet --fb out.raw</code></pre>
 <p>App nhận toạ độ canvas; <code>--touches</code> nhận toạ độ panel. Dùng số canvas cho <code>qeaf-sim</code> sẽ trượt vùng chạm mà không báo lỗi.</p>
 
 <h2>Tài liệu</h2>
@@ -71,7 +71,7 @@ qeaf-sim.exe app.qeapp --device violet --fb out.raw</code></pre>
 <li><code>docs/UI_DESIGNER.md</code> — thiết kế UI kéo-thả, xem trước trực tiếp, Run = đúng thiết kế</li>
 <li><code>docs/FONTS.md</code> — catalog font, <code>manifest.font</code>, chọn font theo dự án, giấy phép</li>
 <li><code>docs/GAME_ENGINE.md</code>, <code>docs/GAME_3D.md</code> — game 2D và 2.5D/3D</li>
-<li><code>docs/VQEA_FORMAT.md</code> — định dạng gói nâng cao</li>
+<li><code>docs/VQG_FORMAT.md</code> — định dạng gói <code>.vqg</code> (duy nhất)</li>
 <li><code>docs/ABI_V8.md</code> — dịch vụ OS dùng chung: clipboard 4 loại, bàn phím hệ thống, cỡ chữ 85–150%</li>
 <li><code>docs/KEYBOARD.md</code>, <code>docs/OS_SERVICES.md</code> — dùng bàn phím OS (không tự vẽ), clipboard dùng chung, nhấn giữ chọn văn bản với handle + menu</li>
 <li><code>docs/OS_ALIGNMENT.md</code> — hành vi thật của <code>qeaf-install</code>/<code>qeaf-run</code> trên LinuxViolet</li>

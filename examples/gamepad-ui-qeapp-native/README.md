@@ -59,8 +59,8 @@ Build:
 python sdk/cli/qeaf.py build examples/gamepad-ui-qeapp-native --config release
 ```
 
-Output: `build/releases/vqeaf-gamepad-ui.qeapp` (arm64) and
-`vqeaf-gamepad-ui-x86_64.qeapp` for the VM.
+Output: `build/releases/vqeaf-gamepad-ui.vqg` (arm64) and
+`vqeaf-gamepad-ui-x86_64.vqg` for the VM.
 
 Host preview (fake v6 API → RGB565 PPM):
 
@@ -76,7 +76,7 @@ R/B channels of RGB565, so its screenshots show red where the device shows
 blue; the host preview and the device use RGB565 order.
 
 ```sh
-python sdk/cli/qeaf.py simulate examples/gamepad-ui-qeapp-native/build/releases/vqeaf-gamepad-ui-x86_64.qeapp --device violet --screenshot out.png
+python sdk/cli/qeaf.py simulate examples/gamepad-ui-qeapp-native/build/releases/vqeaf-gamepad-ui-x86_64.vqg --device violet --screenshot out.png
 ```
 
 ## DOOM integration

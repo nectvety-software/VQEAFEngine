@@ -21,9 +21,9 @@ ENGINE_VERSION = "2.0.0"
 COREMRE_VERSION = ENGINE_VERSION
 
 PROJECT_TEMPLATES = {
-    "qeapp": {"name": "QEAPP (.qe)", "description": "Cấu trúc như examples/hello-qeapp: manifest.json, src/main.qe, libs/, assets/, packaging/, compiler/, build.py, tests/. Build/validate .qeapp; gói .qe v1 chạy trên thiết bị violet."},
-    "qeapp-native": {"name": "QEAPP native (C/.qen)", "description": "Cấu trúc như template_qeapp_native: native ABI v6, src/main.c, build sinh native/arm64/app.qen cho thiết bị violet. Build .qeapp arm64; Run tự build x86_64 cho qeaf-sim."},
-    "qeapp-rust": {"name": "QEAPP native (Rust/.qen)", "description": "Cấu trúc như template_qeapp_rust: native ABI v6, src/main.rs, sdk/rust/ vendored, build sinh native/arm64/app.qen bằng rustc. Build .qeapp arm64; Run tự build x86_64 cho qeaf-sim."},
+    "qeapp": {"name": "QEAPP script cũ (.qe → .qeapp)", "description": "Kịch bản khai báo format_version 1 (.qe): build ra <tên>.qeapp cho công cụ cũ, KHÔNG phải gói .vqg format 2 mà nova-package của QEAF OS cài đặt. Nên dùng QEAPP native (C hoặc Rust)."},
+    "qeapp-native": {"name": "QEAPP native (C/.qen → .vqg)", "description": "Cấu trúc như template_qeapp_native: native ABI v6, src/main.c, build sinh native/arm64/app.qen và gói .vqg cài được trên QEAF OS (arm64). Build .vqg arm64; Run tự build x86_64 cho qeaf-sim."},
+    "qeapp-rust": {"name": "QEAPP native (Rust/.qen → .vqg)", "description": "Cấu trúc như template_qeapp_rust: native ABI v6, src/main.rs, sdk/rust/ vendored, build sinh native/arm64/app.qen bằng rustc và đóng gói .vqg cho QEAF OS. Build .vqg arm64; Run tự build x86_64 cho qeaf-sim."},
 }
 INVALID_WINDOWS_NAMES = {"CON","PRN","AUX","NUL",*(f"COM{i}" for i in range(1,10)),*(f"LPT{i}" for i in range(1,10))}
 

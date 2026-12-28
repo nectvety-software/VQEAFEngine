@@ -62,11 +62,10 @@ $env:QEAF_TEST_TOUCHES = "134,1428,1;134,1428,0"   # canvas 720x1560 coordinates
 $env:QEAF_TEST_TICKS = "14000"                      # deterministic on_tick calls
 $env:QEAF_TICK_MS = "1"
 $env:QEAF_SNAPSHOT = "$env:TEMP\frame.ppm"
-.\build\qeaf-run-host.exe "D:\os-system\web\VQEAFStore\build\releases\vqeaf-store-x86_64.qeapp"
+.\build\qeaf-run-host.exe "D:\os-system\web\VQEAFStore\build\releases\vqeaf-store-x86_64.vqg"
 ```
 
-The argument may be an extracted app directory, a `.qeapp`, a `.vqea`, or a
-`.vqea-run` bundle. `QEAF_APP_DATA` overrides the app-private storage root.
+The argument may be an extracted app directory or a `.vqg`. `QEAF_APP_DATA` overrides the app-private storage root.
 The snapshot is a PPM of the 720x1560 canvas.
 
 ## What the port covers
@@ -77,7 +76,7 @@ The snapshot is a PPM of the 720x1560 canvas.
 | ABI 7 (timer, storage, on_tick) | works |
 | ABI 8 (clipboard, IME, font scale) | works; clipboard in memory, IME headless |
 | ABI 9 (TCP/UDP sockets, `net.internet`) | works (real HTTP fetch against a local server) |
-| `.qeapp` / `.vqea` / bundle extraction | works via bsdtar (`tar.exe`) |
+| `.vqg` extraction | works via bsdtar (`tar.exe`) |
 | Touches / ticks / snapshot | works |
 | `--ui` window embedded in the IDE | ported in `qeaf_sim.c` (class `VQEAFSimWindow`) |
 | evdev input, DRM/fbdev display | not applicable on Windows |

@@ -178,4 +178,8 @@ def package_path(project_path: str | Path, config: str = "release",
                         else arches[0] if arches else None)
         if project_arch and wanted != project_arch:
             suffix = "-" + wanted
-    return Path(project_path) / "build" / folder / f"{package_name(project_path)}{suffix}.qeapp"
+    manifest = read_manifest(project_path) or {}
+    # Native format_version 2 builds produce installable .vqg packages; legacy
+    # format_version 1 .qe script projects keep .qeapp (see qecompile.py).
+    ext = ".qeapp" if manifest.get("format_version") == 1 else ".vqg"
+    return Path(project_path) / "build" / folder / f"{package_name(project_path)}{suffix}{ext}"

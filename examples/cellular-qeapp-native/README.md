@@ -31,7 +31,7 @@ $env:QEAF_HEADLESS = "1"
 $env:QEAF_TEST_TICKS = "70"
 $env:QEAF_TICK_MS = "16"
 $env:QEAF_SNAPSHOT = "$env:TEMP\cellular.ppm"
-.\sdk\simulator\win32\build\qeaf-run-host.exe examples\cellular-qeapp-native\build\releases\cellular-lab-x86_64.qeapp
+.\sdk\simulator\win32\build\qeaf-run-host.exe examples\cellular-qeapp-native\build\releases\cellular-lab-x86_64.vqg
 ```
 
 ## Điều khiển (canvas 720×1560)

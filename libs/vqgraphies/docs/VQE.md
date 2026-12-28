@@ -7,7 +7,7 @@ sources, its assets and its documentation. A consumer unpacks the package (and
 its dependencies) and builds against it without having the VQGraphies tree.
 
 The format follows the naming of the other packages on the OS
-(`.qeapp`, `.vqea`): a ZIP with a root `manifest.vqe.json` that starts with
+(`.vqg`, `.vqe`): a ZIP with a root `manifest.vqe.json` that starts with
 `"format": "vqe"`.
 
 ## 1. How it maps to jar / aar
@@ -21,7 +21,7 @@ The format follows the naming of the other packages on the OS
 | `R.txt` | `components[]` | exported components: name, symbol, header, summary |
 | Maven POM dependencies | `dependencies[]` | package ids with version constraints |
 | `assets/` | `assets/` + `assets[].install` | runtime files (the Montserrat font) |
-| `.vqea` | `kind: "bundle"` | `payload/*.vqe` members, the whole suite in one file |
+| `.vqg` | `kind: "bundle"` | `payload/*.vqe` members, the whole suite in one file |
 
 ## 2. Container layout
 
@@ -150,7 +150,7 @@ What each package carries:
   `qeaf_api.h` and `qeaf_native_abi.h`), `lib/libvqeabi.a`, `src/vqeabi*.c`
   (including `vqeabi_rt.c`, the freestanding runtime that is deliberately not
   linked into the host archive), `docs/VQEABI.md`, `examples/qeaf_native/main.c`.
-  See [`VQEABI.md`](VQEABI.md) for the bridge, ABI mapping and `.qeapp`
+  See [`VQEABI.md`](VQEABI.md) for the bridge, ABI mapping and `.vqg`
   build.
 - **bundle** — `README.md`, all `docs/*.md`, `examples/smoke.c` and
   `payload/*.vqe`. It is self-contained: resolving it needs no sibling files.
@@ -194,7 +194,7 @@ gcc -std=c99 -O2 -Iinclude ../app.c \
 ```
 
 `examples/smoke.c` (bundle), `examples/demo.c` (amber) and
-`examples/qeaf_native/main.c` (vqeabi, the demo app; the `.qeapp` build
+`examples/qeaf_native/main.c` (vqeabi, the demo app; the `.vqg` build
 script lives in the repository) are shipped in the resolved tree. A consumer
 of a single layer resolves only what it needs: `vqgraphies-qeaf-0.2.0.vqe`
 gives `libqeaf.a` + `libvqe.a` and the `vqe.h` and `qeaf/` headers, with no
@@ -267,7 +267,7 @@ dependency that is neither a bundle member nor present next to the package.
 - One architecture and one `target` per package; the prebuilt archives here
   are `x86_64` built by MSYS2 GCC. Other targets rebuild from `src/`.
 - `checksums.sha256` detects corruption, not a forged package: there is no
-  `SIGNATURE` yet (the `.vqea` installer has one).
+  `SIGNATURE` yet (the `.vqg` installer has one).
 - Version constraints are exact or `>=`; there are no ranges, and a resolved
   tree holds one version per id (two different packages with the same id are
   a conflict error).

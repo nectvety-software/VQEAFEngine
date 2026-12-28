@@ -2,7 +2,7 @@
 
 A 2.5D/3D renderer that ships **inside** the SDK, as a single header next to
 `qeaf_game.h`. Like the 2D layer it is not a runtime: there is no new ABI, no
-new OS call and no new package type. A game built on it is an ordinary `.qeapp`
+new OS call and no new package type. A game built on it is an ordinary `.vqg`
 that runs on `qeaf-sim` today and on the panel unchanged.
 
 ```
@@ -134,7 +134,7 @@ The renderer needs:
 ```
 
 That arena is `.bss`: allocated at load, never stored in the file. A 5.6 MB arena
-therefore still ships inside a **40 KB** `.qeapp`, which is why the numbers below
+therefore still ships inside a **40 KB** `.vqg`, which is why the numbers below
 cost nothing in package size.
 
 | viewport | .bss for the two buffers | fits in 8 MiB budget |
@@ -166,7 +166,7 @@ proves the raised binary loads it.
 
 Two consequences worth remembering:
 
-* **The SDK build of `.qeapp` has no package size cap**: the old 512 KiB /
+* **The SDK build of `.vqg` has no package size cap**: the old 512 KiB /
   32-entry limits were SDK policy, not something `qeaf-install` enforces, and
   they are gone (only the 4 GiB zip-bomb guard remains). The OS headers still
   define their own constants (`QEAPP_MAX_FILE`, `QEAPP_STORE_MAX_PACKAGE`), but

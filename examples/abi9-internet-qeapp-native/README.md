@@ -25,8 +25,8 @@ table. See `docs/ABI_V9.md` and `framework/application_api/qeaf_net.h`.
 Outputs:
 
 ```text
-build/releases/vqeaf-abi9-probe.qeapp          # arm64 (device)
-build/releases/vqeaf-abi9-probe-x86_64.qeapp   # LinuxViolet host
+build/releases/vqeaf-abi9-probe.vqg          # arm64 (device)
+build/releases/vqeaf-abi9-probe-x86_64.vqg   # LinuxViolet host
 ```
 
 ## Run (Linux/WSL host)
@@ -50,7 +50,7 @@ conn.sendall(b"pong:" + conn.recv(64))
 conn.close(); echo.close(); hold.close()
 PY
 sleep 0.3
-QEAF_HEADLESS=1 ./qeaf-run-host /mnt/d/desktop-webapps/VQEAFEngine/examples/abi9-internet-qeapp-native/build/releases/vqeaf-abi9-probe-x86_64.qeapp
+QEAF_HEADLESS=1 ./qeaf-run-host /mnt/d/desktop-webapps/VQEAFEngine/examples/abi9-internet-qeapp-native/build/releases/vqeaf-abi9-probe-x86_64.vqg
 ```
 
 Expected lines:

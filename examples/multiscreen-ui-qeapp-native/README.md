@@ -34,7 +34,7 @@ $env:QEAF_HEADLESS = "1"
 $env:QEAF_TEST_TICKS = "2"
 $env:QEAF_TICK_MS = "16"
 $env:QEAF_SNAPSHOT = "$env:TEMP\multiscreen.ppm"
-.\sdk\simulator\win32\build\qeaf-run-host.exe examples\multiscreen-ui-qeapp-native\build\releases\multiscreen-ui-x86_64.qeapp
+.\sdk\simulator\win32\build\qeaf-run-host.exe examples\multiscreen-ui-qeapp-native\build\releases\multiscreen-ui-x86_64.vqg
 ```
 
 Chuyển app bằng 3 chip trên cùng (`Phone`, `VPN`, `Calculator`). Trong VPN,

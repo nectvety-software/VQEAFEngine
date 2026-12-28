@@ -43,7 +43,7 @@ tests/                      test build gói thật + test bộ đồng bộ
 ```powershell
 $env:VQEAF_SDK = "D:\desktop-webapps\VQEAFEngine\sdk\cli\qeaf.py"
 python tools\vpngate_sync.py pull        # cập nhật danh sách máy chủ
-python build.py --config release        # -> build\releases\vpnx95.qeapp
+python build.py --config release        # -> build\releases\vpnx95.vqg
 python -m unittest discover -s tests -v
 ```
 

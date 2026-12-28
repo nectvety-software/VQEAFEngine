@@ -20,8 +20,8 @@ on the prebuilt ABI v6 `qeaf-sim.exe`; this probe is the v7 acceptance fixture.
 Outputs:
 
 ```text
-build/releases/vqeaf-abi7-probe.qeapp          # arm64
-build/releases/vqeaf-abi7-probe-x86_64.qeapp   # LinuxViolet host
+build/releases/vqeaf-abi7-probe.vqg          # arm64
+build/releases/vqeaf-abi7-probe-x86_64.vqg   # LinuxViolet host
 ```
 
 ## Run
@@ -33,7 +33,7 @@ package with a clear message. Use LinuxViolet `qeaf-run-host` under WSL:
 cd /mnt/d/os-system/LinuxViolet/tools/qeaf
 QEAF_HEADLESS=1 QEAF_TEST_TICKS=5 QEAF_TICK_MS=16 \
 QEAF_APP_DATA=/tmp/qeaf-v7-data QEAF_SNAPSHOT=/tmp/qeaf-v7.ppm \
-./qeaf-run-host /mnt/d/desktop-webapps/VQEAFEngine/examples/abi7-timer-storage-qeapp-native/build/releases/vqeaf-abi7-probe-x86_64.qeapp
+./qeaf-run-host /mnt/d/desktop-webapps/VQEAFEngine/examples/abi7-timer-storage-qeapp-native/build/releases/vqeaf-abi7-probe-x86_64.vqg
 ```
 
 Expected log includes:
@@ -65,4 +65,4 @@ The host half skips if WSL or a rebuilt `qeaf-run-host` is unavailable.
 - ABI v7 does not add audio, network, GPU or launcher badges.
 - `qeaf-sim` remains v6 until its missing C sources are restored.
 - Data under `/opt/apps/<id>/data` is preserved across `qeaf-install`, but
-  direct `.qeapp`/`.vqea` runs use temporary storage.
+  direct `.vqg` runs use temporary storage.

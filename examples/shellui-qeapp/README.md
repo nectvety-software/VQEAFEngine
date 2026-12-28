@@ -15,7 +15,7 @@ Chỉ dùng hai primitive của ABI v4: `blit_pixels` (RGB565) cho các dải v�
 
 ```powershell
 python sdk\cli\qeaf.py build examples\shellui-qeapp --config release
-python sdk\cli\qeaf.py validate examples\shellui-qeapp\build\releases\shellui-qeapp.qeapp
+python sdk\cli\qeaf.py validate examples\shellui-qeapp\build\releases\shellui-qeapp.vqg
 python -m unittest discover -s examples\shellui-qeapp\tests -v
 ```
 
@@ -24,7 +24,7 @@ python -m unittest discover -s examples\shellui-qeapp\tests -v
 Chép gói lên QEAFRESCUE với tên 8.3, cài rồi mở:
 
 ```text
-copy examples\shellui-qeapp\build\releases\shellui-qeapp.qeapp F:\LAYOUT.QEAPP
+copy examples\shellui-qeapp\build\releases\shellui-qeapp.vqg F:\LAYOUT.QEAPP
 # rescue verb: install LAYOUT.QEAPP
 ```
 

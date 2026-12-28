@@ -62,7 +62,7 @@ thước chữ** ghi vào `/opt/state/`:
   `qeaf_fonts_scaled_size()`/`fonts::scaled_size`; đổi cài đặt có hiệu lực ở
   lần chạy app sau.
 - **Chưa có API QEAF cho `font_family`/`font_weight`/`font_italic`** trong ABI
-  v8/v9: `.qeapp` không đọc trực tiếp `/opt/state/font_*`, không tuyên bố đã
+  v8/v9: `.vqg` không đọc trực tiếp `/opt/state/font_*`, không tuyên bố đã
   theo family/weight/italic của OS; font UI vẫn do app chọn theo thiết kế
   (outline/TrueType, không pixel font).
 - “Đặt lại mặc định” xoá `font_family`/`font_weight`/`font_italic` và trả
@@ -96,11 +96,11 @@ Hai nơi đọc cùng file này và **phải khớp**:
    build/validate.
 
 LinuxViolet **không đọc** `manifest.font`; runtime chỉ vẽ face 8×8 ASCII.
-`fonts/` trong `.vqea` được installer chép vào app dir nhưng `qeaf-run` không
-tự dùng. Vì vậy host và thiết bị đều không phải nguồn kiểm font theo
+Gói `.vqg` không mang thư mục font ngoài; app muốn có TTF phải tự mang và tự
+render. Vì vậy host và thiết bị đều không phải nguồn kiểm font theo
 `manifest.font`; chỉ IDE/designer và app tự render TTF mới đổi được chữ.
 
-Đổi `id` là thay đổi phá vỡ tương thích: gói `.qeapp` đã phát hành sẽ mất font.
+Đổi `id` là thay đổi phá vỡ tương thích: gói `.vqg` đã phát hành sẽ mất font.
 Thêm family mới thì **thêm**, không sửa id cũ.
 
 ## 15 family được đóng gói
@@ -146,7 +146,7 @@ src/ui_design.h     → #define VQEAF_DESIGN_FONT "kanit"
 ```
 
 Preview canvas đổi font ngay lập tức (không cần lưu). Nếu máy ảo đang chạy đúng
-dự án đó, live sync sẽ build lại `.qeapp` và nạp lại. Lưu ý: cả `qeaf-sim` và
+dự án đó, live sync sẽ build lại `.vqg` và nạp lại. Lưu ý: cả `qeaf-sim` và
 LinuxViolet hiện chưa render theo `manifest.font`, nên khung máy ảo/thiết bị có
 thể vẫn dùng face 8×8 mặc định dù designer đã đổi; chỉ preview/IDE và app tự
 render TTF mới đổi được chữ. Xem [OS_ALIGNMENT.md](OS_ALIGNMENT.md).
@@ -186,8 +186,8 @@ if (Test-Path $d) { cmd /c rmdir /s /q $d }
     --id org.example.fontkanit --package-name font-kanit
 # thêm "font": "kanit" vào $d\manifest.json
 & $py sdk\cli\qeaf.py build $d --config release
-& $py sdk\cli\qeaf.py validate "$d\build\releases\font-kanit.qeapp"
-& $py sdk\cli\qeaf.py simulate "$d\build\releases\font-kanit.qeapp" `
+& $py sdk\cli\qeaf.py validate "$d\build\releases\font-kanit.vqg"
+& $py sdk\cli\qeaf.py simulate "$d\build\releases\font-kanit.vqg" `
     --device violet --screenshot tmp\font-kanit.png
 ```
 

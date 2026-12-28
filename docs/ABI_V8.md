@@ -95,7 +95,7 @@ nên module v8 chạy được cả trên simulator (x86_64) lẫn LinuxViolet.
   `font_italic` (và zoom bố cục `display_scale` của shell) chưa được truyền
   xuống QEAF ở ABI v8/v9. Chúng do native OS (`nv_text`/`nv_textw`,
   `shell_font`) áp dụng; app QEAF dùng font outline riêng và chỉ nhân cỡ theo
-  `font_scale_percent()`. Không đọc trực tiếp `/opt/state/font_*` từ `.qeapp`.
+  `font_scale_percent()`. Không đọc trực tiếp `/opt/state/font_*` từ `.vqg`.
   Nguồn: `D:\os-system\LinuxViolet\docs\fonts.md`.
 
 ## 6. Wrapper C / Rust

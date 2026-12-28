@@ -118,7 +118,7 @@ và cấm app tự làm riêng các phần này:
   v6/v7 trả 100); dùng `qeaf_fonts_scaled_size()`/`fonts::scaled_size` nếu
   render bằng `org.vqeafengine.fonts`. Đừng đoán một hệ số khác.
 - **Không tuyên bố QEAF theo family/weight/italic của OS:** ABI v8/v9 chưa có
-  API cho `font_family`, `font_weight`, `font_italic` và `.qeapp` không được
+  API cho `font_family`, `font_weight`, `font_italic` và `.vqg` không được
   đọc trực tiếp `/opt/state/font_*`. UI QEAF vẫn dùng font outline riêng theo
   quy tắc `font-no-pixel-prompt.md`; các cài đặt đó do app native OS
   (`nv_text`/`nv_textw`, `shell_font`) áp dụng. Xem

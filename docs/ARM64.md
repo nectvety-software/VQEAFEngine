@@ -1,7 +1,7 @@
 # Mục tiêu build arm64 (aarch64)
 
 QEAF OS chạy trên **NovaLinux aarch64** thật (Redmi Note 7 Pro, `uname -m` =
-`aarch64`), nên `.qeapp` phải có `native/arm64/app.qen` mới cài được. Tài liệu
+`aarch64`), nên `.vqg` phải có `native/arm64/app.qen` mới cài được. Tài liệu
 này ghi lại cách build, và **ràng buộc GOT** — thứ từng làm mọi build arm64
 dừng ở bước link với lỗi:
 
@@ -33,8 +33,8 @@ python sdk/cli/qeaf.py build <du-an> --target x86_64 --config release
 
 Kết quả:
 
-- `build/releases/<ten>.qeapp` khi target trùng kiến trúc manifest;
-- `build/releases/<ten>-<arch>.qeapp` khi target khác kiến trúc manifest.
+- `build/releases/<ten>.vqg` khi target trùng kiến trúc manifest;
+- `build/releases/<ten>-<arch>.vqg` khi target khác kiến trúc manifest.
 
 Manifest **trong gói** được viết lại theo target (`architecture` + `entry`);
 manifest trên đĩa không bị sửa. `--target aarch64` là alias của `arm64`.
@@ -56,7 +56,7 @@ giữ sẵn module arm64 đã build. Muốn đưa một demo lên máy, dùng đ
 
 ```bat
 python sdk/cli/qeaf.py build examples\game3d-qeapp-native --target arm64 --config release
-python sdk/cli/qeaf.py validate examples\game3d-qeapp-native\build\releases\vqeaf-game3d-demo-arm64.qeapp --device
+python sdk/cli/qeaf.py validate examples\game3d-qeapp-native\build\releases\vqeaf-game3d-demo-arm64.vqg --device
 ```
 
 
@@ -193,7 +193,7 @@ Rust **không** sinh relocation GOT: đo trên module arm64 thật chỉ thấy
 ```bat
 :: chuyển gói sang máy — xem ghi chú về kênh SSH bên dưới
 D:\Program\Python\python.exe D:\os-system\LinuxViolet\tools\ssh-exec.py run ^
-  "/usr/bin/qeaf-install /tmp/app.qeapp"
+  "/usr/bin/qeaf-install /tmp/app.vqg"
 D:\Program\Python\python.exe D:\os-system\LinuxViolet\tools\ssh-exec.py run ^
   "QEAF_HEADLESS=1 /usr/bin/qeaf-run /opt/apps/<id>"
 ```
@@ -219,8 +219,8 @@ phục vụ thư mục build trên cùng subnet `rndis0` (host `192.168.42.2`, t
 python -m http.server 8765 --bind 192.168.42.2
 
 :: thiết bị
-wget -q -O /tmp/app.qeapp http://192.168.42.2:8765/app.qeapp
-md5sum /tmp/app.qeapp
+wget -q -O /tmp/app.vqg http://192.168.42.2:8765/app.vqg
+md5sum /tmp/app.vqg
 ```
 
 Thiết bị có `wget` và `nc`; **không có** subsystem SFTP (`EOF during
@@ -247,7 +247,7 @@ Lệnh sau kiểm **hợp đồng thiết bị** của SDK (entry < 128 byte, ic
 **không** giới hạn kích thước gói hay số entry):
 
 ```powershell
-python sdk\cli\qeaf.py validate build\releases\demo.qeapp --device
+python sdk\cli\qeaf.py validate build\releases\demo.vqg --device
 ```
 
 Kết quả đạt: `device: installable on violet`.
@@ -267,6 +267,6 @@ với `COMPRESSION_UNSUPPORTED`.
 **Chữ ký:** `qeaf-run` chỉ kiểm cấu trúc module khi chạy; **`qeaf-install` →
 `qeaf-verify` kiểm `SIGNATURE` HMAC-SHA256 bắt buộc và `PUBLISHER.SIG` Ed25519
 nếu có trước khi giải nén**, lưu publisher fingerprint vào `.qeaf-install` và
-áp policy cập nhật (cùng khóa, không hạ version). Với `.vqea` chạy trực tiếp,
+áp policy cập nhật (cùng khóa, không hạ version). Với `.vqg` chạy trực tiếp,
 `qeaf-run` chỉ kiểm `SIGNATURE` 64 hex và SHA-256 payload, không kiểm HMAC. Xem
 [OS_ALIGNMENT.md](OS_ALIGNMENT.md).

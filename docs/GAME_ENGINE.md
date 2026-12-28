@@ -2,7 +2,7 @@
 
 A 2D game engine that ships **inside** the SDK, as a single header next to
 `qeaf_material.h`. It is not a runtime: there is no new ABI, no new OS call and
-no new package type. Every game built on it is an ordinary `.qeapp` that runs on
+no new package type. Every game built on it is an ordinary `.vqg` that runs on
 `qeaf-sim` today and on the panel unchanged.
 
 ```
@@ -197,7 +197,7 @@ ZIG=<stage>/sdk/toolchain/zig/zig.exe \
   --target x86_64 --config release
 
 # Run the x86_64 package on the simulator and dump the frame
-qeaf-sim build/releases/vqeaf-game-demo-x86_64.qeapp --device violet --fb out.raw
+qeaf-sim build/releases/vqeaf-game-demo-x86_64.vqg --device violet --fb out.raw
 
 # 40 taps on the right arrow: panel coordinates are 1.5x the canvas
 qeaf-sim ... --touches "330,2145,1;330,2145,1;..." --fb out.raw

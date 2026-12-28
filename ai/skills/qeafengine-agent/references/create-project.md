@@ -1,9 +1,9 @@
 # Tạo dự án QEAPP mới
 
-Mục tiêu: từ một thư mục trống ra `.qeapp` chạy được trên `qeaf-sim`, với bằng
+Mục tiêu: từ một thư mục trống ra `.vqg` chạy được trên `qeaf-sim`, với bằng
 chứng framebuffer.
 
-Không dùng MRE, `.vxp`, VXPEmu. Định dạng đích là `.qeapp`, entry là `.qen`.
+Không dùng MRE, `.vxp`, VXPEmu. Định dạng đích là `.vqg`, entry là `.qen`.
 Không có `rust/`, `qeaf-engine.exe` hay `qeaf-sdk.exe` trong repo này.
 
 ## Cách 1 — QEAPP C native (khuyến nghị cho app native)
@@ -82,7 +82,7 @@ Thiếu `input.receive` thì `on_input` không được gọi dù runtime vẫn 
 }
 ```
 
-`name` là tên file gói đầu ra (`build/releases/myapp.qeapp`). Chỉ dùng chữ
+`name` là tên file gói đầu ra (`build/releases/myapp.vqg`). Chỉ dùng chữ
 thường, số, `-` và `_`.
 
 ### 3. `src/main.c`
@@ -191,7 +191,7 @@ python build.py --config release
 Kết quả mong đợi:
 
 ```text
-build\releases\myapp.qeapp
+build\releases\myapp.vqg
 ```
 
 `build.py` là shim mỏng gọi `compiler/qecompile.py`, file này resolve SDK:
@@ -211,8 +211,8 @@ python build.py --config release
 
 ```powershell
 cd D:\desktop-webapps\VQEAFEngine
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "...\build\releases\myapp.qeapp"
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate "...\build\releases\myapp.qeapp" `
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "...\build\releases\myapp.vqg"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate "...\build\releases\myapp.vqg" `
     --device violet --screenshot myapp.png
 ```
 
@@ -224,7 +224,7 @@ PASS khi `lifecycle` có đủ `create start pause resume stop destroy`, `frameb
 Muốn kiểm touch, chạy `qeaf-sim` trực tiếp với **toạ độ panel**:
 
 ```powershell
-.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.qeapp" --device violet `
+.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.vqg" --device violet `
     --touches "840,1950,1;840,1950,0" --fb tap.raw
 ```
 

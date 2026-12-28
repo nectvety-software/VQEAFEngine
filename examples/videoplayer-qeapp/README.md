@@ -1,6 +1,6 @@
-# VideoPlayer.qeapp — native QVF video player (framework ABI v3)
+# VideoPlayer.vqg — native QVF video player (framework ABI v3)
 
-A native `.qeapp` that plays real video inside the OS: frames are streamed
+A native `.vqg` that plays real video inside the OS: frames are streamed
 from a QVF file (see `docs/QEAF_VIDEO_FORMAT.md`) with `read_file_part`,
 decompressed with a built-in LZ4 block decoder, and rendered with
 `blit_pixels` at 2x nearest-neighbour — both calls are the framework API v3

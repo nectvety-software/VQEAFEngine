@@ -1,22 +1,33 @@
-# Hello Native QEAPP project
+# Hello Native QEAPP project (.vqg)
 
-This is the native QEAPP ABI v6 scaffold. `src/main.c` is a real freestanding
-Hello app that talks to the OS only through the framework API v6 table.
-`qeaf build` compiles it to a `.qen` module; `qeaf build --target x86_64`
-packages the same source for the host simulator.
+This is the native QEAPP ABI v6 scaffold and the default template of
+`qeaf create` (no flag needed). `src/main.c` is a real freestanding Hello app
+that talks to the OS only through the framework API table. `qeaf build`
+compiles it to a `.qen` module and packs a signed **`.vqg`** installable on
+QEAF OS (`nova-package`); `qeaf build --target x86_64` packages the same source
+for the host simulator.
 
 From the repository root (the folder containing `sdk/` and `framework/`), create a new project:
 
 ```text
-python sdk/cli/qeaf.py create my-app --native --id org.example.hello --package-name hello-native
+python sdk/cli/qeaf.py create my-app --id org.example.hello --package-name hello-native
+python sdk/cli/qeaf.py build my-app --config release
+python sdk/cli/qeaf.py validate my-app/build/releases/hello-native.vqg --device violet
 ```
 
-`create` defaults to `arm64`, the architecture the NovaLinux violet device
+`create` defaults to native C, `arm64`, and `abi_version` 6 (supported range on
+QEAF OS `nova-package` is **2..11**; `manifest.json` `abi_version` must equal the
+`.qen` header ABI). Write your code in `src/main.c` (or add more `.c` files
+under `src/`). To override the output path, pass `-o dist/my-app.vqg` to
+`qeaf build` (with a single `--config`, not `all`). Legacy `.qe` scripts are only
+scaffolded with `--script` and produce `.qeapp`, which QEAF OS does not install.
+
+`create` defaults to `arm64`, the architecture the QEAF OS violet device
 installs. Build the host-simulator package with
 `qeaf build --target x86_64` (an `-<arch>` suffix is added when the target
 differs from the manifest; the manifest on disk stays arm64). The host
-simulator executes `x86_64` modules only; arm64 packages are validated for the
-device and installed by `qeaf-install`.
+simulator executes `x86_64` modules only; arm64 `.vqg` packages are validated
+for the device and installed by Nova Files or `qeaf-install`.
 
 ## Project layout
 
@@ -33,8 +44,8 @@ device and installed by `qeaf-install`.
   build.py
   README.md
   build/
-    releases/<name>.qeapp
-    debug/<name>.qeapp
+    releases/<name>.vqg
+    debug/<name>.vqg
 ```
 
 ## Module header
@@ -57,8 +68,9 @@ rather than shipping a valid-but-empty module.
 
 ## Status
 
-- Declarative `.qeapp` v1 apps still build and run.
-- Native `.qeapp` v6 packages compile to a real `.qen` module. The default
+- Declarative v1 `.qeapp` packages still build with `--script` for legacy host
+  tooling, but QEAF OS installs native `.vqg` packages only.
+- Native `.vqg` packages compile to a real `.qen` module. The default
   project manifest is arm64 for the device; `--target x86_64` builds the same
   source for the host simulator (`qeaf simulate`).
 - The SDK still validates and runs frozen v2/v3/v4/v5 packages for older apps.

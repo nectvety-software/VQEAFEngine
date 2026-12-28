@@ -91,7 +91,7 @@ khung và đầu trang.
 
 ```powershell
 python sdk\cli\qeaf.py build examples\<ten-du-an> --config release
-python sdk\cli\qeaf.py validate examples\<ten-du-an>\build\releases\<ten>.qeapp
+python sdk\cli\qeaf.py validate examples\<ten-du-an>\build\releases\<ten>.vqg
 python -m unittest discover -s examples\<ten-du-an>\tests -v
 ```
 

@@ -94,9 +94,9 @@ fn rejects_unknown_architecture() {
 }
 
 #[test]
-fn accepts_abi_v10_and_rejects_v11() {
+fn accepts_abi_2_to_11_and_rejects_v12() {
     let m = rust_manifest();
-    for abi in [7u64, 8, 9, 10] {
+    for abi in [2u64, 3, 4, 5, 6, 7, 8, 9, 10, 11] {
         let mut v = m.value().clone();
         v.as_object_mut()
             .unwrap()
@@ -104,17 +104,19 @@ fn accepts_abi_v10_and_rejects_v11() {
         assert!(Manifest::from_value(v).validate().is_empty(), "abi {abi}");
     }
 
-    let mut v = m.value().clone();
-    v.as_object_mut()
-        .unwrap()
-        .insert("abi_version".to_string(), 11.into());
-    let errors = Manifest::from_value(v).validate();
-    assert!(
-        errors
-            .iter()
-            .any(|e| e == "abi_version must be 2, 3, 4, 5, 6, 7, 8, 9 or 10"),
-        "{errors:?}"
-    );
+    for bad_abi in [1u64, 12] {
+        let mut v = m.value().clone();
+        v.as_object_mut()
+            .unwrap()
+            .insert("abi_version".to_string(), bad_abi.into());
+        let errors = Manifest::from_value(v).validate();
+        assert!(
+            errors
+                .iter()
+                .any(|e| e == "abi_version must be 2, 3, 4, 5, 6, 7, 8, 9, 10 or 11"),
+            "abi {bad_abi}: {errors:?}"
+        );
+    }
 }
 
 #[test]

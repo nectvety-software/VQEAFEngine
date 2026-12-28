@@ -457,7 +457,7 @@ class NativeBuildTests(unittest.TestCase):
         project = self._project("cprobe")
         built = self._run("build", str(project), "--config", "release")
         self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
-        package = project / "build" / "releases" / "hello-qeapp-native.qeapp"
+        package = project / "build" / "releases" / "hello-qeapp-native.vqg"
         self.assertTrue(package.is_file(), "no package written")
         checked = self._run("validate", str(package))
         self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
@@ -477,7 +477,7 @@ class NativeBuildTests(unittest.TestCase):
                                          encoding="utf-8")
                 built = self._run("build", str(project), "--config", "release")
                 self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
-                package = project / "build" / "releases" / "hello-qeapp-native.qeapp"
+                package = project / "build" / "releases" / "hello-qeapp-native.vqg"
                 with zipfile.ZipFile(package) as archive:
                     module = archive.read(manifest["entry"])
                 self.assertGreater(len(module), 0, "%s module is empty" % arch)
@@ -492,8 +492,8 @@ class NativeBuildTests(unittest.TestCase):
                         "--config", "release")
         self.assertEqual(x86.returncode, 0, x86.stdout + x86.stderr)
 
-        arm_pkg = project / "build" / "releases" / "hello-qeapp-native.qeapp"
-        x86_pkg = project / "build" / "releases" / "hello-qeapp-native-x86_64.qeapp"
+        arm_pkg = project / "build" / "releases" / "hello-qeapp-native.vqg"
+        x86_pkg = project / "build" / "releases" / "hello-qeapp-native-x86_64.vqg"
         for package, arch, arch_id, entry in (
                 (arm_pkg, "arm64", 1, "native/arm64/app.qen"),
                 (x86_pkg, "x86_64", 2, "native/x86_64/app.qen")):
@@ -519,7 +519,7 @@ class NativeBuildTests(unittest.TestCase):
         built = self._run("build", str(project), "--target", "arm64",
                           "--config", "release")
         self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
-        package = project / "build" / "releases" / "hello-qeapp-native.qeapp"
+        package = project / "build" / "releases" / "hello-qeapp-native.vqg"
         inspected = self._run("inspect", str(package), "--json")
         self.assertEqual(inspected.returncode, 0,
                          inspected.stdout + inspected.stderr)
@@ -542,7 +542,7 @@ class NativeBuildTests(unittest.TestCase):
         built = self._run("build", str(project), "--target", "arm64",
                           "--config", "release")
         self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
-        package = project / "build" / "releases" / "hello-qeapp-native.qeapp"
+        package = project / "build" / "releases" / "hello-qeapp-native.vqg"
         inspected = self._run("inspect", str(package), "--json")
         self.assertEqual(inspected.returncode, 0,
                          inspected.stdout + inspected.stderr)
@@ -567,8 +567,8 @@ class NativeBuildTests(unittest.TestCase):
         project = self._project("modes")
         built = self._run("build", str(project), "--config", "all")
         self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
-        release = project / "build" / "releases" / "hello-qeapp-native.qeapp"
-        debug = project / "build" / "debug" / "hello-qeapp-native.qeapp"
+        release = project / "build" / "releases" / "hello-qeapp-native.vqg"
+        debug = project / "build" / "debug" / "hello-qeapp-native.vqg"
         with zipfile.ZipFile(release) as archive:
             release_names = set(archive.namelist())
         with zipfile.ZipFile(debug) as archive:
@@ -584,7 +584,7 @@ class NativeBuildTests(unittest.TestCase):
         project = self._project("determinism")
         first = self._run("build", str(project), "--config", "release")
         self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
-        package = project / "build" / "releases" / "hello-qeapp-native.qeapp"
+        package = project / "build" / "releases" / "hello-qeapp-native.vqg"
         digest_a = __import__("hashlib").sha256(package.read_bytes()).hexdigest()
         second = self._run("build", str(project), "--config", "release")
         self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
@@ -778,7 +778,7 @@ class ManifestValidationTests(unittest.TestCase):
     def test_entry_must_match_the_declared_architecture(self) -> None:
         self.assertIn("SUPPORTED_ABI_VERSIONS",
                       (SDK / "compiler" / "qen.py").read_text(encoding="utf-8"))
-        self.assertIn("abi_version must be 2, 3, 4, 5, 6, 7, 8, 9 or 10",
+        self.assertIn("abi_version must be 2, 3, 4, 5, 6, 7, 8, 9, 10 or 11",
                       CLI.read_text(encoding="utf-8"))
 
     def test_package_ceilings_are_env_driven(self) -> None:
@@ -900,7 +900,7 @@ class SimulatorScreenshotTests(unittest.TestCase):
 
     def test_a_bad_suffix_is_refused_before_anything_runs(self) -> None:
         proc = subprocess.run(
-            [sys.executable, str(CLI), "simulate", "missing.qeapp",
+            [sys.executable, str(CLI), "simulate", "missing.vqg",
              "--screenshot", "panel.jpg"],
             cwd=REPO, capture_output=True, text=True,
             encoding="utf-8", errors="replace")
@@ -1333,7 +1333,7 @@ class VqGraphiesIntegrationTests(unittest.TestCase):
                 errors="replace", timeout=300)
             self.assertEqual(built.returncode, 0,
                              built.stdout + built.stderr)
-            package = project / "build" / "releases" / "vqg-app-x86_64.qeapp"
+            package = project / "build" / "releases" / "vqg-app-x86_64.vqg"
             inspected = subprocess.run(
                 [sys.executable, str(CLI), "inspect", str(package), "--json"],
                 capture_output=True, text=True, encoding="utf-8",
@@ -1414,3 +1414,443 @@ class RustScaffoldDefaultsTests(unittest.TestCase):
             "qecompile.py must not fall back to an empty module; raise instead")
         self.assertIn("no native sources and no module at the entry path", source,
                       "the missing-source path should explain itself")
+
+
+class VqgDeveloperWorkflowTests(unittest.TestCase):
+    """Developers write code with `qeaf create` and ship an installable `.vqg`.
+
+    QEAF OS's `nova-package` only installs manifest format_version 2 native
+    packages whose `.qen` module ABI is 2..=11. These tests pin the default
+    scaffold, the `.vqg` extension, ABI 11 acceptance / ABI 12 rejection,
+    `--output`, and the legacy `--script` `.qeapp` behavior.
+    """
+
+    def _run(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, str(CLI), *map(str, args)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+
+    def _load_cli_module(self):
+        spec = importlib.util.spec_from_file_location("qeaf_cli_test", CLI)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_create_without_flags_scaffolds_native_vqg(self) -> None:
+        zig_or_skip(self)
+        with tempfile.TemporaryDirectory(prefix="vqg-default-") as temp:
+            project = Path(temp) / "My First App"
+            created = self._run("create", project, "--id", "org.example.myfirst")
+            self.assertEqual(created.returncode, 0, created.stdout + created.stderr)
+            manifest = json.loads((project / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["format_version"], 2)
+            self.assertEqual(manifest["runtime"], "native")
+            self.assertEqual(manifest["architecture"], ["arm64"])
+            self.assertEqual(manifest["entry"], "native/arm64/app.qen")
+            self.assertTrue((project / "src" / "main.c").is_file())
+            self.assertIn(".vqg", created.stdout)
+
+            built = self._run("build", project, "--config", "release")
+            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+            package = project / "build" / "releases" / "my-first-app.vqg"
+            self.assertTrue(package.is_file(), built.stdout + built.stderr)
+            with zipfile.ZipFile(package) as archive:
+                packed_manifest = json.loads(archive.read("manifest.json"))
+                module = archive.read(packed_manifest["entry"])
+            self.assertEqual(packed_manifest["format_version"], 2)
+            self.assertEqual(module[:9], b"QEAF-QEN1")
+            self.assertEqual(module[11], 1)
+
+            checked = self._run("validate", package, "--device", "violet")
+            self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+            self.assertIn("installable on violet", checked.stdout)
+
+    def test_abi_11_accepted_and_abi_12_rejected_end_to_end(self) -> None:
+        zig_or_skip(self)
+        qeaf = self._load_cli_module()
+        with tempfile.TemporaryDirectory(prefix="vqg-abi11-") as temp:
+            project = Path(temp) / "AbiEleven"
+            created = self._run("create", project, "--native", "--package-name", "abi-eleven")
+            self.assertEqual(created.returncode, 0, created.stdout + created.stderr)
+            manifest_path = project / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["abi_version"] = 11
+            manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+            # The stock template guards create() on API v6; an ABI 11 module
+            # receives the v11 table (whose prefix is the v6 layout).
+            (project / "src" / "main.c").write_text(
+                '#include "qeaf_api.h"\n'
+                'static int g_state;\n'
+                'void *create(const qeaf_app_api_v6 *api) { return api ? (void *)&g_state : 0; }\n'
+                'int start(void *h) { (void)h; return 0; }\n'
+                'int pause(void *h) { (void)h; return 0; }\n'
+                'int resume(void *h) { (void)h; return 0; }\n'
+                'int stop(void *h) { (void)h; return 0; }\n'
+                'void destroy(void *h) { (void)h; }\n',
+                encoding="utf-8")
+            self.assertEqual(qeaf.validate_manifest(manifest), [])
+
+            built = self._run("build", project)
+            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+            package = project / "build" / "releases" / "abi-eleven.vqg"
+            self.assertTrue(package.is_file(), built.stdout + built.stderr)
+            checked = self._run("validate", package, "--device", "violet")
+            self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+
+            manifest["abi_version"] = 12
+            errors = qeaf.validate_manifest(manifest)
+            self.assertTrue(any("abi_version must be" in e for e in errors), errors)
+            manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+            bad_build = self._run("build", project)
+            self.assertNotEqual(bad_build.returncode, 0)
+            self.assertIn("abi_version must be", bad_build.stdout + bad_build.stderr)
+
+    def test_output_option_and_config_all_guard(self) -> None:
+        zig_or_skip(self)
+        with tempfile.TemporaryDirectory(prefix="vqg-out-") as temp:
+            project = Path(temp) / "OutApp"
+            created = self._run("create", project, "--package-name", "out-app")
+            self.assertEqual(created.returncode, 0, created.stdout + created.stderr)
+            custom = Path(temp) / "dist" / "custom-name.vqg"
+            built = self._run("build", project, "--config", "release", "-o", custom)
+            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+            self.assertTrue(custom.is_file(), built.stdout + built.stderr)
+            checked = self._run("validate", custom)
+            self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+
+            rejected = self._run("build", project, "--config", "all", "--output", custom)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("--output requires a single --config",
+                          rejected.stdout + rejected.stderr)
+
+    def test_script_opt_in_builds_qeapp_not_vqg(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="vqg-script-") as temp:
+            project = Path(temp) / "LegacyScript"
+            created = self._run("create", project, "--script", "--package-name", "legacy-script")
+            self.assertEqual(created.returncode, 0, created.stdout + created.stderr)
+            manifest = json.loads((project / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["format_version"], 1)
+            built = self._run("build", project, "--config", "release")
+            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+            package = project / "build" / "releases" / "legacy-script.qeapp"
+            self.assertTrue(package.is_file(), built.stdout + built.stderr)
+            self.assertFalse((project / "build" / "releases" / "legacy-script.vqg").exists())
+            self.assertIn("nova-package", built.stdout)
+            checked = self._run("validate", package)
+            self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+
+
+class VqgProtectTests(unittest.TestCase):
+    """`.vqg --protect` seals `.qen` code/rodata/data yet runs on unmodified QEAF OS.
+
+    The sealed module must remain a standard QEN1 module (flags=0, valid FNV
+    payload hash, standard lifecycle export names and import table), keep
+    application strings/instructions out of `.qen` bytes, and decrypt+execute
+    correctly in RAM (verified for real under qemu-aarch64 `qeaf-run`).
+    """
+
+    SECRET = "SECRET_RODATA_QSEAL_CANARY_9f3b7c"
+    EXPECTED_SUM = sum(v * (i + 3) for i, v in enumerate((17, 29, 43, 71, 113, 199))) + sum(ord(c) for c in SECRET)
+
+    def _canary_c(self):
+        return self.CANARY_C.replace("EXPECTED_SUM", str(self.EXPECTED_SUM))
+
+    CANARY_C = r'''int g_table[6] = {17, 29, 43, 71, 113, 199};
+const char g_secret[] = "SECRET_RODATA_QSEAL_CANARY_9f3b7c";
+struct state { int api_seen; long acc; };
+static struct state g_state;
+void *create(const void *api) {
+    g_state.api_seen = api ? 1 : 0;
+    g_state.acc = 0;
+    __asm__ volatile("" ::: "memory");
+    return (void *)&g_state;
+}
+int start(void *h) {
+    if (!h) return -99;
+    __asm__ volatile("" : : "r"(g_table), "r"(g_secret) : "memory");
+    long sum = 0;
+    for (int i = 0; i < 6; i++) sum += g_table[i] * (i + 3);
+    for (int i = 0; g_secret[i]; i++) sum += (unsigned char)g_secret[i];
+    ((struct state *)h)->acc = sum;
+    if (g_secret[0] != 83 || sum != EXPECTED_SUM) return -42;
+    return 4919;
+}
+int pause(void *h) { return h ? 11 : -1; }
+int resume(void *h) { return h ? 22 : -1; }
+int stop(void *h) { return h ? 33 : -1; }
+void destroy(void *h) { if (h) ((struct state *)h)->acc = 0; }
+int on_tick(void *h, unsigned long long now_ms, unsigned int dt_ms) { return (h && now_ms && dt_ms) ? 0 : 1; }
+'''
+
+    def _run(self, *args, env=None) -> subprocess.CompletedProcess:
+        merged_env = dict(os.environ)
+        if env:
+            merged_env.update(env)
+        return subprocess.run(
+            [sys.executable, str(CLI), *map(str, args)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env=merged_env,
+        )
+
+    def _load_sibling(self, filename, name):
+        spec = importlib.util.spec_from_file_location(
+            name, COMPILER.parent / filename)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def _create(self, project, package_name, extra=()):
+        r = self._run("create", project, "--package-name", package_name, *extra)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return project
+
+    @staticmethod
+    def _module_from_vqg(pkg, arch):
+        with zipfile.ZipFile(pkg) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            return archive.read(manifest["entry"])
+
+    def test_crypto_reference_vectors_and_round_trip(self) -> None:
+        qs = self._load_sibling("qenseal.py", "qenseal_test_crypto")
+        qs.self_test_vectors()
+        key = bytes(range(32))
+        nonce = bytes(range(100, 112))
+        blob = bytes((i * 7) & 0xFF for i in range(4097))
+        enc = qs.chacha20_xor(key, nonce, blob)
+        self.assertNotEqual(enc[:64], blob[:64])
+        self.assertEqual(qs.chacha20_xor(key, nonce, enc), blob)
+
+    def test_protect_c_arm64_x86_64_hides_strings_and_preserves_exports(self) -> None:
+        zig_or_skip(self)
+        qen = self._load_sibling("qen.py", "qen_test_protect")
+        for arch in ("arm64", "x86_64"):
+            with self.subTest(arch=arch), tempfile.TemporaryDirectory(prefix="qseal-c-") as temp:
+                project = self._create(Path(temp) / f"App{arch}", f"seal-{arch}", ("--arch", arch))
+                (project / "src" / "main.c").write_text(self._canary_c(), encoding="utf-8")
+                pkg = project / "build" / "releases" / f"seal-{arch}.vqg"
+
+                plain_r = self._run("build", project, "--config", "release")
+                self.assertEqual(plain_r.returncode, 0, plain_r.stdout + plain_r.stderr)
+                plain_mod = self._module_from_vqg(pkg, arch)
+                self.assertIn(self.SECRET.encode(), plain_mod)
+
+                prot_r = self._run("build", project, "--config", "release", "--protect")
+                self.assertEqual(prot_r.returncode, 0, prot_r.stdout + prot_r.stderr)
+                mod = self._module_from_vqg(pkg, arch)
+                self.assertEqual(mod[:9], b"QEAF-QEN1")
+                self.assertEqual(mod[12], 0, "flags byte must stay 0 for OS loaders")
+                self.assertEqual(qen.validate_module(mod, arch), [])
+                self.assertNotIn(b"SECRET_RODATA_QSEAL", mod)
+                self.assertNotIn(b"g_table", mod)
+                _pi, plain_exp = qen.read_tables(plain_mod)
+                _qi, prot_exp = qen.read_tables(mod)
+                self.assertEqual(sorted(n for n, _ in prot_exp),
+                                 sorted(n for n, _ in plain_exp))
+                exports_dict = dict(prot_exp)
+                self.assertEqual(struct.unpack_from("<I", mod, 37)[0], exports_dict["create"])
+                self.assertLess(exports_dict["create"], struct.unpack_from("<I", mod, 21)[0])
+                self.assertEqual(self._run("build", project, "--config", "release", "--protect").returncode, 0)
+                mod2 = self._module_from_vqg(pkg, arch)
+                self.assertNotEqual(mod, mod2)
+                v = self._run("validate", pkg, *(["--device", "violet"] if arch == "arm64" else ()))
+                self.assertEqual(v.returncode, 0, v.stdout + v.stderr)
+
+    def test_protect_debug_and_config_switches(self) -> None:
+        zig_or_skip(self)
+        qen = self._load_sibling("qen.py", "qen_test_protect_cfg")
+        qec = self._load_sibling("qecompile.py", "qecompile_test_protect_cfg")
+        with tempfile.TemporaryDirectory(prefix="qseal-cfg-") as temp:
+            project = self._create(Path(temp) / "CfgApp", "cfg-app")
+            (project / "src" / "main.c").write_text(self._canary_c(), encoding="utf-8")
+            marker = self.SECRET.encode()
+
+            dbg = self._run("build", project, "--config", "debug", "--protect")
+            self.assertEqual(dbg.returncode, 0, dbg.stdout + dbg.stderr)
+            dbg_pkg = project / "build" / "debug" / "cfg-app.vqg"
+            with zipfile.ZipFile(dbg_pkg) as archive:
+                names = archive.namelist()
+                self.assertFalse(any(n.startswith("debug/sources/") for n in names), names)
+                self.assertNotIn("debug/source-map.json", names)
+                self.assertNotIn(marker, archive.read("native/arm64/app.qen"))
+
+            pjson_path = project / "packaging" / "package.json"
+            pjson = json.loads(pjson_path.read_text(encoding="utf-8"))
+            pjson["protect"] = True
+            pjson_path.write_text(json.dumps(pjson), encoding="utf-8")
+            r = self._run("build", project, "--config", "release")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            pkg = project / "build" / "releases" / "cfg-app.vqg"
+            self.assertNotIn(marker, self._module_from_vqg(pkg, "arm64"))
+
+            r = self._run("build", project, "--config", "release", "--no-protect")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn(marker, self._module_from_vqg(pkg, "arm64"))
+
+            r = self._run("build", project, "--config", "release", env={"VQEAF_PROTECT": "1"})
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertNotIn(marker, self._module_from_vqg(pkg, "arm64"))
+
+            bad_cfg = dict(pjson, protect="yes")
+            with self.assertRaises(ValueError):
+                qec.validate_packaging(bad_cfg)
+            self.assertTrue(qen.read_tables(self._module_from_vqg(pkg, "arm64")))
+
+    def test_protect_rejects_script_and_prebuilt_qen(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="qseal-rej-") as temp:
+            script_proj = self._create(Path(temp) / "ScriptProj", "script-proj", ("--script",))
+            r = self._run("build", script_proj, "--config", "release", "--protect")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("--protect only applies to native", r.stdout + r.stderr)
+
+        zig_or_skip(self)
+        with tempfile.TemporaryDirectory(prefix="qseal-pre-") as temp:
+            native_proj = self._create(Path(temp) / "PrebuiltProj", "prebuilt-proj")
+            r = self._run("build", native_proj, "--config", "release")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            shutil.rmtree(native_proj / "src")
+            r = self._run("build", native_proj, "--config", "release", "--protect")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("prebuilt module and cannot be sealed", r.stdout + r.stderr)
+
+    def test_protect_rust_module_builds_and_hides_strings(self) -> None:
+        zig_or_skip(self)
+        qr = self._load_sibling("qenrust.py", "qenrust_test_protect")
+        try:
+            rustc = qr.find_rustc()
+        except ValueError:
+            self.skipTest("rustc not installed")
+        if not qr.target_installed(rustc, qr.rust_target("arm64")):
+            self.skipTest("Rust target aarch64-unknown-none not installed")
+        qen = self._load_sibling("qen.py", "qen_test_protect_rust")
+        with tempfile.TemporaryDirectory(prefix="qseal-rust-") as temp:
+            project = self._create(Path(temp) / "RustSeal", "rust-seal", ("--rust",))
+            r = self._run("build", project, "--config", "release", "--protect")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            pkg = project / "build" / "releases" / "rust-seal.vqg"
+            mod = self._module_from_vqg(pkg, "arm64")
+            self.assertEqual(qen.validate_module(mod, "arm64"), [])
+            self.assertEqual(mod[12], 0)
+            self.assertNotIn(b"Hello Rust QEAPP", mod)
+            _i, exports = qen.read_tables(mod)
+            names = {n for n, _ in exports}
+            self.assertTrue({"create", "start", "stop", "destroy"} <= names, exports)
+            v = self._run("validate", pkg, "--device", "violet")
+            self.assertEqual(v.returncode, 0, v.stdout + v.stderr)
+
+    def test_sealed_module_executes_and_rejects_tampering_under_qemu(self) -> None:
+        zig_or_skip(self)
+        if not shutil.which("wsl"):
+            self.skipTest("wsl is not available for qemu-aarch64 execution")
+        (REPO / "tmp").mkdir(exist_ok=True)
+        qrun_wsl = "/mnt/d/os-system/QEAF/el0/target/aarch64-unknown-none/release/qeaf-run"
+
+        with tempfile.TemporaryDirectory(prefix="qseal-run-", dir=REPO / "tmp") as temp:
+            base = Path(temp)
+            proj = self._create(base / "Canary", "canary")
+            (proj / "src" / "main.c").write_text(self._canary_c(), encoding="utf-8")
+            r = self._run("build", proj, "--config", "release", "--protect")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            pkg = proj / "build" / "releases" / "canary.vqg"
+            arm_mod = self._module_from_vqg(pkg, "arm64")
+            (base / "arm64-protected.qen").write_bytes(arm_mod)
+
+            bad = bytearray(arm_mod)
+            bad[64 + 64] ^= 0x01
+            fnv = 0x811C9DC5
+            for b in bad[64:]:
+                fnv = ((fnv ^ b) * 0x01000193) & 0xFFFFFFFF
+            struct.pack_into("<I", bad, 49, fnv)
+            (base / "arm64-tampered.qen").write_bytes(bad)
+
+            r = self._run("build", proj, "--config", "release", "--target", "x86_64", "--protect")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            x86_pkg = proj / "build" / "releases" / "canary-x86_64.vqg"
+            (base / "x86_64-protected.qen").write_bytes(self._module_from_vqg(x86_pkg, "x86_64"))
+
+            loader_c = r'''#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+int main(int argc, char **argv) {
+    if (argc < 2) return 2;
+    FILE *f = fopen(argv[1], "rb");
+    fseek(f, 0, SEEK_END); long fs = ftell(f); fseek(f, 0, SEEK_SET);
+    uint8_t *buf = malloc(fs); if (fread(buf, 1, fs, f) != (size_t)fs) return 9; fclose(f);
+    uint32_t cs, rs, ds, bs, es, is;
+    memcpy(&cs, buf+21, 4); memcpy(&rs, buf+25, 4); memcpy(&ds, buf+29, 4);
+    memcpy(&bs, buf+33, 4); memcpy(&is, buf+41, 4); memcpy(&es, buf+45, 4);
+    size_t total = cs + rs + ds + bs, ml = (total + 4095) & ~4095ULL;
+    void *map = mmap((void*)0x40000000, ml, PROT_READ|PROT_WRITE|PROT_EXEC, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
+    if (map == MAP_FAILED) return 3;
+    memcpy(map, buf+64, cs);
+    memcpy((char*)map+cs, buf+64+cs, rs);
+    memcpy((char*)map+cs+rs, buf+64+cs+rs, ds);
+    if (((cs/4096)*4096) && mprotect(map, (cs/4096)*4096, PROT_READ|PROT_EXEC)) return 3;
+    size_t ep = 64 + cs + rs + ds + is;
+    uint64_t cr=0, st=0, pa=0, re=0, sp=0, de=0, ti=0;
+    for (size_t i = ep; i < ep + es;) {
+        char *n = (char*)(buf + i); uint32_t o; memcpy(&o, buf+i+strlen(n)+1, 4);
+        if (!strcmp(n,"create")) cr=(uint64_t)map+o;
+        if (!strcmp(n,"start")) st=(uint64_t)map+o;
+        if (!strcmp(n,"pause")) pa=(uint64_t)map+o;
+        if (!strcmp(n,"resume")) re=(uint64_t)map+o;
+        if (!strcmp(n,"stop")) sp=(uint64_t)map+o;
+        if (!strcmp(n,"destroy")) de=(uint64_t)map+o;
+        if (!strcmp(n,"on_tick")) ti=(uint64_t)map+o;
+        i += strlen(n) + 5;
+    }
+    if (!cr || !st || !de) return 8;
+    void *h = ((void*(*)(const void*))cr)(NULL);
+    if (!h) return 5;
+    int rs1 = ((int(*)(void*))st)(h);
+    int rs2 = ((int(*)(void*))pa)(h);
+    int rs3 = ((int(*)(void*))re)(h);
+    int rs4 = ((int(*)(void*))sp)(h);
+    int rs5 = ((int(*)(void*,uint64_t,uint32_t))ti)(h, 500, 16);
+    ((void(*)(void*))de)(h);
+    printf("x86 lifecycle: %d %d %d %d %d\\n", rs1, rs2, rs3, rs4, rs5);
+    return (rs1==4919 && rs2==11 && rs3==22 && rs4==33 && rs5==0) ? 0 : 7;
+}
+'''
+            (base / "loader_x86.c").write_text(loader_c, encoding="utf-8")
+
+            win_abs = str(base.resolve())
+            drive = win_abs[0].lower()
+            wsl_base = "/mnt/" + drive + win_abs[2:].replace("\\", "/")
+            script = f"""#!/bin/bash
+set -e
+B="{wsl_base}"
+QRUN="{qrun_wsl}"
+if ! command -v qemu-aarch64 >/dev/null 2>&1 || [ ! -x "$QRUN" ] || ! command -v gcc >/dev/null 2>&1; then
+    echo "QEMU_ENV_UNAVAILABLE"
+    exit 0
+fi
+OUT=$(QEAF_HEADLESS=1 qemu-aarch64 "$QRUN" "$B/arm64-protected.qen" 2>&1)
+RC=$?
+echo "arm64 rc=$RC: $OUT"
+echo "$OUT" | grep -q "create+start ok (start=4919)" && test "$RC" = "0" || {{ echo "FAIL arm64 run"; exit 1; }}
+set +e
+TOUT=$(QEAF_HEADLESS=1 qemu-aarch64 "$QRUN" "$B/arm64-tampered.qen" 2>&1)
+TRC=$?
+set -e
+echo "tampered rc=$TRC: $TOUT"
+test "$TRC" = "5" || {{ echo "FAIL tamper rejection"; exit 1; }}
+gcc -O2 "$B/loader_x86.c" -o "$B/loader_x86"
+"$B/loader_x86" "$B/x86_64-protected.qen"
+echo "QSEAL_RUNTIME_OK"
+"""
+            sh_path = base / "run.sh"
+            sh_path.write_text(script, encoding="utf-8", newline="\n")
+            env = dict(os.environ)
+            env["MSYS_NO_PATHCONV"] = "1"
+            proc = subprocess.run(["wsl", "-e", "bash", wsl_base + "/run.sh"],
+                                  capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", env=env, timeout=180)
+            out = proc.stdout + proc.stderr
+            if "QEMU_ENV_UNAVAILABLE" in out:
+                self.skipTest("qemu-aarch64 / prebuilt qeaf-run / gcc missing inside WSL")
+            self.assertEqual(proc.returncode, 0, out)
+            self.assertIn("QSEAL_RUNTIME_OK", out, out)
+            self.assertIn("tampered rc=5", out, out)

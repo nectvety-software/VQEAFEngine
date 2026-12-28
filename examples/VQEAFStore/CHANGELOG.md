@@ -24,7 +24,7 @@
 - Tài liệu README: địa chỉ, health check, bảng mã lỗi, hướng dẫn PC
   `--host 0.0.0.0` + firewall + cấu hình phía điện thoại, giới hạn không TLS /
   không có Python trên điện thoại.
-- Build/validate: arm64 `vqeaf-store.qeapp` sha256
+- Build/validate: arm64 `vqeaf-store.vqg` sha256
   `caa43904d584f0f8f3efbfcc56e30fd6728d8f0a42ee38f4d0f7b34c545b7638`;
   x86_64 sha256 `6a2dff3ae7a20d0f9ca97b0ebd8711d9227354eb66c035f8b31e6e7dafebdd02`;
   cả hai `qeaf validate` OK.
@@ -32,7 +32,7 @@
 ## Chưa phát hành - 2026-12-17 (cài đặt thật lên hệ điều hành + font tiếng Việt)
 
 Nút **Cài đặt** không còn chỉ đổi trạng thái trong phiên chạy: app gửi yêu cầu
-tới dịch vụ cửa hàng và gói `.qeapp` được cài thật lên `/opt/apps/<id>` như
+tới dịch vụ cửa hàng và gói `.vqg` được cài thật lên `/opt/apps/<id>` như
 Google Play / App Store. Toàn bộ chữ trong app chuyển sang Roboto 4-bit khử
 răng cưa kèm dấu tiếng Việt, cỡ lớn hơn.
 
@@ -44,7 +44,7 @@ răng cưa kèm dấu tiếng Việt, cỡ lớn hơn.
   (`state`, `percent`, `message`); trạng thái lưu ở
   `<state-dir>/store-state.json`; `/installed` chỉ trả gói còn tồn tại trong
   `<apps-dir>`.
-- Luồng cài: tải `.qeapp` vào `downloads/` → chạy `/usr/bin/qeaf-install` của
+- Luồng cài: tải `.vqg` vào `downloads/` → chạy `/usr/bin/qeaf-install` của
   LinuxViolet (chuyển tiếp `STAGE … / META … / INSTALL-OK / ERROR` thành tiến
   trình) hoặc **trình cài đặt portable** ghi cùng bố cục (`manifest.json`,
   `run.sh`, `app.conf`, `.qeaf-install` với `installer=store-portable`,
@@ -85,7 +85,7 @@ răng cưa kèm dấu tiếng Việt, cỡ lớn hơn.
 - Timeout không hoạt động mạng nâng lên 45 s; yêu cầu mạng đầu tiên được phát
   trong `on_tick` (có mốc thời gian thật) thay vì trong `start()`.
 - Phân phối làm **ứng dụng mặc định của NovaLinux**: gói arm64
-  `vqeaf-store.qeapp` (sha256 `6f0fd790…56a3`) nằm trong ảnh ở
+  `vqeaf-store.vqg` (sha256 `6f0fd790…56a3`) nằm trong ảnh ở
   `rootfs-overlay/usr/share/qeaf/preload/`; `init` chạy
   `/usr/bin/qeaf-preload` mỗi lần boot để cài vào `/opt/apps/org.vqeaf.store`
   (preload + app hệ thống, xem `README.md` mục "Ứng dụng mặc định của
@@ -93,13 +93,13 @@ răng cưa kèm dấu tiếng Việt, cỡ lớn hơn.
 
 ### Kiểm chứng
 
-- Build + ký + validate `.qeapp` cho cả x86_64 và arm64.
+- Build + ký + validate `.vqg` cho cả x86_64 và arm64.
 - 39/39 unit test pass.
 - Chạy thật trên host native Windows (`sdk/simulator/win32/build/qeaf-run-host.exe`,
   ABI v9) với `tools/catalog_server.py` trên 127.0.0.1:8099 và gói demo:
   - khởi động đọc `/installed` (rỗng) → nút **Cài đặt** dạng đặc;
   - chạm nút **Cài đặt** → `POST /install` → hỏi `/status` → `store: install
-    done` → `downloads/demo.qeapp` + `apps/org.example.demo/{manifest,
+    done` → `downloads/demo.vqg` + `apps/org.example.demo/{manifest,
     run.sh, app.conf, .qeaf-install}` với `installer=store-portable`,
     `catalog_id=recF3iIbE4vpUpvPA`; nút đổi sang **Mở** (viền xanh);
   - mở lại app: trạng thái đã cài khôi phục từ `/installed`; trang chi tiết
@@ -145,7 +145,7 @@ Store (giữ nguyên catalog, mạng, font và mô hình trạng thái).
 
 ### Kiểm chứng
 
-- Build + ký + validate `.qeapp` cho cả x86_64 và arm64.
+- Build + ký + validate `.vqg` cho cả x86_64 và arm64.
 - 32/32 unit test pass (`VQEAF_SDK` trỏ tới `sdk/cli/qeaf.py`).
 - Chạy trong `qeaf-sim.exe` (ABI v9, thiết bị violet): chụp framebuffer và đối
   chiếu từng màn hình (trang chủ, chi tiết có ảnh chụp, chi tiết có bìa tự sinh,
@@ -234,10 +234,10 @@ Tổng hợp toàn bộ quá trình dựng VQEAF Store trên VQEAFEngine.
 ### Kiểm chứng
 
 - 23/23 unit test pass.
-- `.qeapp` arm64 (thiết bị) và x86_64 (host) build + ký + validate thành công.
+- `.vqg` arm64 (thiết bị) và x86_64 (host) build + ký + validate thành công.
 - Chạy thật trên `qeaf-run-host` (ABI 9): tải catalog qua TCP, cài/gỡ trong
   phiên, chuyển tab, mở chi tiết.
-- Tải và validate `vqeaf-flappy-bird_ay55lt.qeapp` từ `URL_Downloads`.
+- Tải và validate `vqeaf-flappy-bird_ay55lt.vqg` từ `URL_Downloads`.
 
 ### Giới hạn
 

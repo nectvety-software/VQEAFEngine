@@ -36,7 +36,7 @@ UI cuối. Quy ước chung cho mọi app/game:
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build examples\fonts-showcase-qeapp-native --config all --target x86_64
 $env:QEAF_HEADLESS = "1"
 $env:QEAF_SNAPSHOT = "$env:TEMP\fonts.ppm"
-.\sdk\simulator\win32\build\qeaf-run-host.exe examples\fonts-showcase-qeapp-native\build\releases\fonts-showcase-x86_64.qeapp
+.\sdk\simulator\win32\build\qeaf-run-host.exe examples\fonts-showcase-qeapp-native\build\releases\fonts-showcase-x86_64.vqg
 ```
 
 Chạm thử (toạ độ canvas 720×1560):
@@ -73,20 +73,20 @@ Build đúng cho từng đích:
 ```powershell
 # Gói cho điện thoại arm64 (mặc định theo manifest, không cần --target)
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build examples\fonts-showcase-qeapp-native --config release
-# -> examples\fonts-showcase-qeapp-native\build\releases\fonts-showcase.qeapp
+# -> examples\fonts-showcase-qeapp-native\build\releases\fonts-showcase.vqg
 
 # Gói cho simulator / qeaf-run-host trên desktop x86_64
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build examples\fonts-showcase-qeapp-native --config release --target x86_64
-# -> ...\build\releases\fonts-showcase-x86_64.qeapp
+# -> ...\build\releases\fonts-showcase-x86_64.vqg
 ```
 
-Chép `fonts-showcase.qeapp` sang điện thoại rồi cài. Lưu ý IDE:
+Chép `fonts-showcase.vqg` sang điện thoại rồi cài. Lưu ý IDE:
 nút **Run** build `x86_64` cho `qeaf-sim` trên desktop; muốn cài lên máy phải
 chọn target **arm64** khi build (hoặc dùng lệnh CLI ở trên). Nếu vẫn báo
 `ARCH_UNSUPPORTED`, kiểm tra manifest bên trong chính file gói:
 
 ```powershell
-.\.venv\Scripts\python.exe -c "import zipfile,json; z=zipfile.ZipFile(r'fonts-showcase.qeapp'); m=json.loads(z.read('manifest.json')); print(m['architecture'], m['entry'])"
+.\.venv\Scripts\python.exe -c "import zipfile,json; z=zipfile.ZipFile(r'fonts-showcase.vqg'); m=json.loads(z.read('manifest.json')); print(m['architecture'], m['entry'])"
 # phải in: ['arm64'] native/arm64/app.qen
 ```
 

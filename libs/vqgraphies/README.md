@@ -73,7 +73,7 @@ vqg_skin_wear("ember");   /* the live tree repaints, nothing is rebuilt */
   inside a VQEAFEngine native `.qen` module on the QEAF call table (ABI
   v6–v8) — RGB565 band blits, touch and Linux-keycode input, default
   lifecycle exports, embedded-font mounting and a freestanding libc runtime.
-  `examples/qeaf_native/build.py` builds, signs and simulates a `.qeapp`. See
+  `examples/qeaf_native/build.py` builds, signs and simulates a `.vqg`. See
   [`docs/VQEABI.md`](docs/VQEABI.md).
 - **Component packages (`.vqe`)**: the library ships as Android-style library
   archives — `org.vqgraphies.engine`, `.vqg`, `.qeaf`, `.amber`, `.vqeabi`
@@ -97,7 +97,7 @@ vqg_skin_wear("ember");   /* the live tree repaints, nothing is rebuilt */
 | [`docs/DESIGN-FILEAPP.md`](docs/DESIGN-FILEAPP.md) | A file manager screen as a Figma spec: frame, variables, components, auto-layout, redlines |
 | [`docs/QEAF.md`](docs/QEAF.md) | LinuxViolet QEAF: 18 components, themes, sizes, states, usage |
 | [`docs/AMBER.md`](docs/AMBER.md) | AMBER: 14 instrument components, themes, geometry, icons |
-| [`docs/VQEABI.md`](docs/VQEABI.md) | VQEABI: QEAF native ABI bridge, lifecycle, runtime, `.qeapp` build |
+| [`docs/VQEABI.md`](docs/VQEABI.md) | VQEABI: QEAF native ABI bridge, lifecycle, runtime, `.vqg` build |
 | [`docs/VQE.md`](docs/VQE.md) | `.vqe` component packages: manifest, layout, resolver, limits |
 
 
@@ -127,7 +127,7 @@ tools/smooth.c   render smoothness: AA edges, easing, frame budget
 tools/vqe.py     .vqe packer, verifier and dependency resolver
 tools/package.sh release tarball/zip packager; tools/package/ holds its templates
 examples/        hello.c (vocabulary sample), demo.c (AMBER PPM);
-                 qeaf_native/ builds and simulates the VQEABI .qeapp demo
+                 qeaf_native/ builds and simulates the VQEABI .vqg demo
 docs/            naming, architecture, guide, API, engine, packages
 build.sh         gcc + ar, no CMake
 ```
@@ -147,7 +147,7 @@ build.sh         gcc + ar, no CMake
 ./build.sh gallery     # render out/*.png and out/gallery.html
 ./build.sh vqe         # dist/vqe/*.vqe: component packages + suite bundle
 ./build.sh engine-demo # engine alone: out/vqe-light.png, out/vqe-dark.png
-python examples/qeaf_native/build.py --target x86_64 --sim   # VQEABI .qeapp demo
+python examples/qeaf_native/build.py --target x86_64 --sim   # VQEABI .vqg demo
 
 # Windows (MSYS2 / UCRT64)
 PATH=/c/msys64/ucrt64/bin:$PATH ./build.sh gallery
@@ -197,7 +197,7 @@ PATH=/c/msys64/ucrt64/bin:$PATH ./build.sh gallery
   pixels and a working v6 bridge.
 - `examples/qeaf_native/build.py --target x86_64 --sim`: compiles VQGraphies,
   QEAF and VQEABI freestanding, links a `.qen` (8 exports, bss 7349761 of the
-  8 MiB bound), signs a `.qeapp` and runs it in `qeaf-sim.exe`: lifecycle
+  8 MiB bound), signs a `.vqg` and runs it in `qeaf-sim.exe`: lifecycle
   create→destroy, permissions `0x0000000b`, the embedded Montserrat font
   loads, keys type into the search field, touches drive slider/switch/buttons,
   `outstanding allocs: 0`, `denied decisions: 0`.

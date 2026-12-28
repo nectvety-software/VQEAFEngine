@@ -2,15 +2,19 @@
 
 IDE PySide6 để phát triển ứng dụng **QEAPP native** chạy trên QEAF OS và
 **Máy ảo VQEAF**. SDK QEAF (**VQEAF SDK 0.1.0**) biên dịch C/C++17 hoặc Rust
-`no_std` freestanding thành module `.qen` (**ABI v2–v8**; hiện hành v8),
-đóng gói thành `.qeapp` có chữ ký, rồi chạy thử trên máy ảo host. Nhật ký
-thay đổi theo ABI/SDK: [CHANGELOG.md](CHANGELOG.md).
+`no_std` freestanding thành module `.qen` (**ABI cài trên QEAF OS: 2–11**; mặc
+định template là v6), đóng gói thành **`.vqg`** có chữ ký (ZIP chứa
+`manifest.json` format_version 2, module `.qen`, `assets/icon.rgba` và chữ ký)
+mà bộ cài `nova-package` của QEAF OS cài trực tiếp. **`.vqg` là định dạng gói
+duy nhất**; `.qeapp` và `.vqea` đã bị loại bỏ (SDK chỉ còn đọc `.qeapp` cũ để
+chuyển bằng `qeaf vqg`). Nhật ký thay đổi theo ABI/SDK:
+[CHANGELOG.md](CHANGELOG.md).
 
 > **VQEAFEngine và VXPEngine là hai dự án khác nhau.**
 > Chúng chỉ dùng chung vỏ giao diện người dùng/installer. VQEAFEngine không dùng
 > SDK MRE, `.vxp`, VXPEmu hay quy trình đóng gói của VXPEngine. Engine coremre,
 > template VXP, các gói core và tài liệu VXP đã được **loại bỏ khỏi kho mã này**;
-> khi làm việc với QEAPP, hãy dùng `qeaf.py`, `.qeapp`, `.qen` và QEAF OS.
+> khi làm việc với QEAPP, hãy dùng `qeaf.py`, `.vqg`, `.qen` và QEAF OS.
 
 OS đích duy nhất của SDK/runtime trong kho này là **LinuxViolet**
 (`D:\os-system\LinuxViolet`, hoặc `$env:VQEAF_OS_ROOT` khi cần ghim cây khác).
@@ -30,12 +34,13 @@ OS đích duy nhất của SDK/runtime trong kho này là **LinuxViolet**
 - **SDK QEAF**: `qeaf.py` (create/build/inspect/validate/preview/simulate/sign),
   compiler C/C++ và Rust, `qenlink`, simulator `qeaf-sim.exe`. Nằm ngay trong
   kho mã này tại `sdk/`, cùng header ABI ở `framework/application_api/`.
-- **Công cụ Rust**: workspace `crates/` (std) port các công cụ `.qen` /
-  `.qeapp` / `.vqea` sang Rust, binary `vqeaf`. Đây là công cụ kiểm tra/đóng
-  gói, không phải runtime; `qeaf-sim` vẫn là runtime host.
+- **Công cụ Rust**: workspace `crates/` (std) port các công cụ `.qen` / `.vqg`
+  sang Rust, binary `vqeaf`. Đây là công cụ kiểm tra/đóng gói, không phải
+  runtime; `qeaf-sim` vẫn là runtime host.
 - **QEAF OS**: giao diện thiết bị, launcher và runtime ứng dụng.
-- **`.vqea`**: gói phân phối nâng cao, bọc một `.qeapp` đã ký cùng font/tài
-  nguyên phụ trợ. Xem [đặc tả `.vqea`](docs/VQEA_FORMAT.md).
+- **`.vqg`**: gói cài đặt duy nhất — ZIP đã ký (manifest, module `.qen`,
+  icon, HMAC và chữ ký publisher Ed25519). Xem
+  [đặc tả `.vqg`](docs/VQG_FORMAT.md).
 
 ## Chạy từ mã nguồn
 
@@ -65,28 +70,99 @@ nằm trong `template_qeapp_rust/` và dùng `sdk/rust/`. Cấu trúc tối thi�
   assets/icon.png
   assets/icon.rgba
   packaging/package.json
-  build/releases/<ten>.qeapp
-  build/debug/<ten>.qeapp
+  build/releases/<ten>.vqg
+  build/debug/<ten>.vqg
 ```
 
-Template mới mặc định **arm64 cho điện thoại NovaLinux violet**. Trong IDE: **Tạo
-dự án → QEAPP native**, sau đó dùng thanh build:
+Template mới mặc định **arm64 cho QEAF OS (violet)**. Trong IDE: **Tạo dự án →
+QEAPP native**, sau đó dùng thanh build:
 
-- **Build .qeapp** — biên dịch và đóng gói bản release arm64 cho thiết bị;
-- **Run Máy ảo VQEAF** — tự build bản x86_64 từ cùng mã nguồn rồi mở máy ảo;
-- **Build .vqea** — build `.qeapp` arm64 rồi đóng gói bản nâng cao;
-- **Validate .qeapp** — kiểm tra manifest, module và chữ ký.
+- **Build .vqg** — biên dịch và đóng gói bản release arm64 ra `<tên>.vqg` để cài trên QEAF OS;
+- **Run máy ảo QEAPP** — tự build bản x86_64 từ cùng mã nguồn rồi mở máy ảo;
+- **Validate .vqg** — kiểm tra manifest, module `.qen`, chữ ký và điều kiện cài trên violet (`validate --device violet`).
 
 Từ CLI, cùng một dự án build cho cả hai kiến trúc:
 
 ```powershell
 python sdk\cli\qeaf.py build <project> --config release
 python sdk\cli\qeaf.py build <project> --target x86_64 --config release
-python sdk\cli\qeaf.py inspect <project>\build\releases\<ten>.qeapp
+python sdk\cli\qeaf.py validate <project>\build\releases\<ten>.vqg --device violet
+python sdk\cli\qeaf.py inspect <project>\build\releases\<ten>.vqg
 ```
 
+## Quy trình lập trình → build `.vqg` cài trên QEAF OS
+
+`.vqg` mà `nova-package` trên QEAF OS cài đặt là **gói ZIP đã ký** (không phải
+container VQFA) với các ràng buộc bắt buộc:
+
+- `manifest.json` có `"format": "qeapp"`, `"format_version": 2`, `"runtime": "native"`;
+- `abi_version` là số nguyên trong khoảng **2..11** và **khớp** `abi_version` trong
+  header 64 byte của module `.qen` (ABI 12 bị OS từ chối với `ABI_UNSUPPORTED`,
+  SDK đã chặn từ lúc validate/build);
+- `entry` là đường dẫn tương đối tới `.qen` (ví dụ `native/arm64/app.qen`), `architecture`
+  là mảng đúng 1 phần tử (`["arm64"]` khi cài lên điện thoại);
+- có `assets/icon.rgba` đúng **64×64 BGRA = 16.384 byte**;
+- chữ ký `SIGNATURE` (HMAC-SHA256 khóa dev mặc định) hợp lệ; khi cài trên máy thật bằng
+  Nova Files / `qeaf-install`, gói cần được ký publisher Ed25519 mà máy tin cậy
+  (xem mục **Ký publisher** bên dưới).
+
+Các bước từ đầu (chạy từ thư mục gốc VQEAFEngine):
+
+```powershell
+# 1. Kiểm tra toolchain: Zig 0.13.0 (cho C) và/hoặc Rust target bare-metal (cho Rust)
+python sdk\cli\qeaf.py doctor
+python sdk\cli\qeaf.py toolchain install   # nếu Zig chưa có; Rust: rustup target add aarch64-unknown-none x86_64-unknown-none
+
+# 2. Tạo dự án — MẶC ĐỊNH (không cần cờ) là native C ABI v6 arm64 -> .vqg
+python sdk\cli\qeaf.py create MyApp --id org.example.myapp --package-name my-app
+#    hoặc native Rust no_std (không cần Zig, chỉ cần rustup target):
+python sdk\cli\qeaf.py create MyRustApp --rust --id org.example.myrust --package-name my-rust
+
+# 3. Viết code trong MyApp/src/main.c (hoặc MyRustApp/src/main.rs), rồi build:
+python sdk\cli\qeaf.py build MyApp --config release
+#    Tệp kết quả: MyApp\build\releases\my-app.vqg
+
+# 4. Kiểm tra trước khi chép vào điện thoại:
+python sdk\cli\qeaf.py validate MyApp\build\releases\my-app.vqg --device violet
+python sdk\cli\qeaf.py inspect MyApp\build\releases\my-app.vqg
+```
+
+Tùy chọn `build` / `package` hữu ích:
+
+- `--config release|debug|all` (mặc định `release` từ `qeaf build`): bản debug có thêm
+  `debug/source-map.json` và bản sao nguồn trong `build/debug/<tên>.vqg`.
+- `--target arm64|aarch64|x86_64`: build sang kiến trúc khác mà không sửa `manifest.json`
+  trên đĩa; nếu khác kiến trúc gốc thì tên tệp có hậu tố `-x86_64.vqg` / `-arm64.vqg`.
+- `-o <path>` / `--output <path>`: ghi gói ra đúng đường dẫn chỉ định (tự tạo thư mục cha,
+  thay tệp nguyên tử). Yêu cầu `--config` là `release` hoặc `debug` (không đi kèm `all`),
+  và với dự án native đuôi tệp phải là `.vqg`. Ví dụ:
+  `python sdk\cli\qeaf.py build MyApp -o D:\dist\my-app-1.0.0.vqg`.
+
+**Script `.qe` v1 cũ (`--script`):** chỉ dùng cho công cụ cũ; build ra `<tên>.qeapp`
+kèm thông báo nhắc rõ. Muốn cài trên QEAF OS (`nova-package`, Nova Files, `qeaf-install`)
+hãy tạo dự án native mặc định hoặc `--rust`.
+
+### Ký publisher và cài lên điện thoại
+
+```powershell
+# Tạo cặp khóa publisher Ed25519 của nhà phát triển (giữ publisher.key bí mật)
+python sdk\cli\qeaf.py publisher init --name "TenBan" --out keys
+
+# Build kèm chữ ký publisher (đặt VQEAF_PUBLISHER_KEY trước khi build) rồi sign lại bằng khóa đó:
+$env:VQEAF_PUBLISHER_KEY = "keys\publisher.key"
+python sdk\cli\qeaf.py build MyApp --config release
+python sdk\cli\qeaf.py validate MyApp\build\releases\my-app.vqg --device violet
+# (Tùy chọn) Thêm khóa pub vào kho tin cậy cục bộ rồi kiểm bằng --require-trusted:
+# python sdk\cli\qeaf.py trust add keys\publisher.pub
+```
+
+Chép tệp `.vqg` sang điện thoại rồi cài bằng **Nova Files** (chạm tệp `.vqg`) hoặc lệnh
+`qeaf-install` trên QEAF OS. Khóa công khai của publisher phải được thêm vào danh sách
+tin cậy của thiết bị trước nếu máy đòi `--require-trusted`. Để chạy thử nhanh trên PC,
+build bản `x86_64` rồi `python sdk\cli\qeaf.py simulate <tệp>-x86_64.vqg`.
+
 Tab **Thiết kế UI** xem trước trực tiếp trong IDE và, khi Máy ảo VQEAF đang
-chạy đúng dự án, tự build lại và nạp lại `.qeapp` sau mỗi lần tự lưu thiết kế
+chạy đúng dự án, tự build lại và nạp lại `.vqg` sau mỗi lần tự lưu thiết kế
 (giống chu trình sửa giao diện trong Android Studio). Xem
 [docs/UI_DESIGNER.md](docs/UI_DESIGNER.md).
 
@@ -95,8 +171,8 @@ Lệnh SDK tương đương:
 ```powershell
 & ".venv\Scripts\python.exe" sdk\cli\qeaf.py build "D:\Projects\Demo" --config release
 & ".venv\Scripts\python.exe" sdk\cli\qeaf.py build "D:\Projects\Demo" --target x86_64 --config release
-& ".venv\Scripts\python.exe" sdk\cli\qeaf.py inspect "D:\Projects\Demo\build\releases\demo.qeapp"
-& ".venv\Scripts\python.exe" sdk\cli\qeaf.py simulate "D:\Projects\Demo\build\releases\demo-x86_64.qeapp"
+& ".venv\Scripts\python.exe" sdk\cli\qeaf.py inspect "D:\Projects\Demo\build\releases\demo.vqg"
+& ".venv\Scripts\python.exe" sdk\cli\qeaf.py simulate "D:\Projects\Demo\build\releases\demo-x86_64.vqg"
 ```
 
 IDE tìm SDK theo thứ tự: biến `VQEAF_SDK`, `sdk/cli/qeaf.py` trong cây dự án,
@@ -125,17 +201,21 @@ Bản cài đặt vào `%LOCALAPPDATA%\VQEAFEngine\toolchain\zig-0.13.0`. Thứ 
 Workspace `crates/` là bản port công cụ desktop sang Rust (`std`), tách biệt
 với `sdk/rust/` (API `no_std` chạy bên trong `.qen`). Sáu crate:
 `qeaf-format` (`.qen` + manifest), `qeaf-zip`, `qeaf-sign`, `qeaf-pack`
-(`.qeapp`), `qeaf-vqea` (`.vqea`) và `qeaf-cli` (binary `vqeaf`).
+(`.vqg`), `qeaf-vqea` (bundle đời cũ) và `qeaf-cli` (binary `vqeaf`).
 
 ```powershell
 cargo test --locked
 cargo run --locked -p qeaf-cli -- version
-cargo run --locked -p qeaf-cli -- inspect  "...\app.qeapp" --json
-cargo run --locked -p qeaf-cli -- validate "...\app.qeapp"
+cargo run --locked -p qeaf-cli -- package  "D:\Projects\MyApp" --config release
+cargo run --locked -p qeaf-cli -- inspect  "D:\Projects\MyApp\build\releases\my-app.vqg" --json
+cargo run --locked -p qeaf-cli -- validate "D:\Projects\MyApp\build\releases\my-app.vqg"
 ```
 
-`vqeaf package` đóng gói một project **đã có module** `.qen`; nó không biên
-dịch C/Rust và không thay `qeaf.py build`. Golden fixture của workspace sinh từ
+`vqeaf package` đóng gói một project **đã có module** `.qen` tại `entry` của
+`manifest.json` thành `build/releases/<name>.vqg` (`--config debug` → `build/debug/`);
+nó không biên dịch C/Rust và không thay `qeaf.py build` khi bạn vừa sửa `src/`.
+Với gói lớn/số entry nhiều hơn giới hạn mặc định của công cụ Rust, thêm `--unlimited`.
+Golden fixture của workspace sinh từ
 Python SDK, nên Python vẫn là oracle cho đến khi có bằng chứng byte-equal.
 `cargo test --offline` có thể lỗi nếu cache registry thiếu crate đúng version
 trong `Cargo.lock`; dùng `--locked` hoặc `cargo fetch` rồi thử lại.
@@ -143,14 +223,14 @@ Xem [crates/README.md](crates/README.md).
 
 ## Máy ảo VQEAF
 
-**Run Máy ảo VQEAF** build `.qeapp` bản release rồi mở simulator `qeaf-sim`
+**Run Máy ảo VQEAF** build `.vqg` bản release rồi mở simulator `qeaf-sim`
 trong khung **Redmi Note 7 Pro** (profile `violet`, canvas 720×1560). Cửa sổ
 không viền, không bezel: framebuffer của simulator được nhúng vào khung thiết bị
 và chạm/kéo trên đó được chuyển thành chuột trái cho ứng dụng đang chạy. Thanh
-công cụ bên phải cho chạy/dừng, nạp `.qeapp` khác, chụp màn hình, quay video
+công cụ bên phải cho chạy/dừng, nạp `.vqg` khác, chụp màn hình, quay video
 (10 FPS, cần ffmpeg) và toàn màn hình; ảnh/video lưu ở
 `Pictures\Máy ảo VQEAF`. Trước khi framebuffer sẵn sàng, khung hiển thị shell
-QEAF OS (boot → khoá → home/apps/control/settings) và chạy được các `.qeapp`
+QEAF OS (boot → khoá → home/apps/control/settings) và chạy được các `.vqg`
 mẫu đi kèm. Xem [docs/VM.md](docs/VM.md).
 
 ## Thiết kế giao diện
@@ -170,7 +250,7 @@ Xem [docs/UI_DESIGNER.md](docs/UI_DESIGNER.md).
 
 Một lớp engine 2D **header-only** nằm cạnh `qeaf_material.h` trong
 `framework/application_api/`. Không thêm ABI mới, không sửa OS: game build ra
-là `.qeapp` bình thường, chạy được ngay trên `qeaf-sim` và trên máy thật.
+là `.vqg` bình thường (bản `x86_64` chạy trên `qeaf-sim`, bản `arm64` cài trên máy thật).
 
 Có sẵn: fixed-point Q16.16, va chạm rect/circle, tile map + di chuyển từng
 pixel, sprite atlas và lật hình, animation theo `dt_ms`, entity/scene, camera
@@ -198,18 +278,17 @@ Xem [docs/GAME_ENGINE.md](docs/GAME_ENGINE.md).
 
 ## Hộp VQEAF Container Format v1.0
 
-Ngoài ba định dạng ZIP ở trên, SDK còn ghi được **hộp nhị phân v1.0** cùng đuôi
-tệp (`.qeapp`/`.vqea`/`.vqe`): header 64 B + manifest JSON/CBOR + payload +
-trailer 64 B chứa `archive_sha256`, kèm chữ ký **Ed25519** trên digest đó, **delta
-patch** `copy-range/1` dựng bản mới từ base đã xác thực, và asset theo
-`profile`/`stream`.
+Ngoài gói ZIP `.vqg`, SDK còn ghi được **hộp nhị phân v1.0** cho `.vqg`/`.vqe`:
+header 64 B + manifest JSON/CBOR + payload + trailer 64 B chứa `archive_sha256`,
+kèm chữ ký **Ed25519** trên digest đó, **delta patch** `copy-range/1` dựng bản mới
+từ base đã xác thực, và asset theo `profile`/`stream`.
 
 ```powershell
 # Ghi hộp v1.0 từ package đã build (kèm chữ ký publisher)
-python sdk\cli\qeaf.py container build\releases\demo.qeapp --sign-key keys\dev.json -o demo-vqea1.qeapp
+python sdk\cli\qeaf.py container build\releases\demo.vqg --sign-key keys\dev.json -o demo-vqg1.vqg
 # Delta từ bản trước (4 KB thay vì gửi lại cả gói)
-python sdk\cli\qeaf.py container build\releases\demo.qeapp --delta-from old\demo.qeapp --sign-key keys\dev.json -o demo-delta.qeapp
-python sdk\cli\qeaf.py inspect demo-vqea1.qeapp
+python sdk\cli\qeaf.py container build\releases\demo.vqg --delta-from old\demo.vqg --sign-key keys\dev.json -o demo-delta.vqg
+python sdk\cli\qeaf.py inspect demo-vqg1.vqg
 ```
 
 - Rust: `crates/qeaf-format` (`Container::parse`, `signature()`, `delta()`,
@@ -223,54 +302,28 @@ python sdk\cli\qeaf.py inspect demo-vqea1.qeapp
 - Writer vẫn **opt-in** (`--container v1`, `qeaf container`): mặc định đóng gói
   ZIP như cũ để máy chưa cập nhật loader vẫn cài được.
 
-## Gói nâng cao `.vqea`
+## Định dạng gói `.vqg`
 
-`.vqea` là định dạng **do dự án này định nghĩa**, không phải chuẩn công khai và
-không liên quan đến `.vxp`. Gói chứa:
+`.vqg` là định dạng gói **duy nhất** của VQEAFEngine/QEAF OS; `.qeapp` và
+`.vqea` đã bị loại bỏ. Gói là ZIP đã ký với các entry:
 
-- `manifest.vqea.json`;
-- payload `.qeapp` nguyên bản;
-- font TTF/OTF và giấy phép tùy chọn;
-- thư mục `advanced/` tùy chọn;
-- thư viện hình ảnh dưới `assets/` (tùy chọn; **OS hiện không chép `assets/`
-  ngoài payload khi cài**);
-- `SIGNATURE` HMAC-SHA256 trên toàn bộ entry.
-
-> LinuxViolet chỉ chép payload + `fonts/` + `advanced/` vào `/opt/apps/<id>`.
-> `assets/` ngoài payload bị bỏ; asset runtime phải nằm trong `advanced/` hoặc
-> trong `assets/` của chính `.qeapp` (SDK không đóng trần dung lượng). `qeaf-run` đọc trực tiếp
-> `package.size`/`package.sha256`, nên `asset_library`/`fonts` không còn gây
-> nhầm; bản `qeaf-run` cũ trước bản sửa có thể báo
-> `payload size does not match manifest`. Xem
-> [docs/OS_ALIGNMENT.md](docs/OS_ALIGNMENT.md).
+- `manifest.json` — `format: "qeapp"`, `format_version: 2`, `runtime: "native"`,
+  `abi_version` trong khoảng 2..11;
+- `native/<arch>/app.qen` — module QEN1 cho `arm64` (điện thoại) hoặc
+  `x86_64` (simulator host);
+- `assets/icon.rgba` — biểu tượng 64×64 BGRA;
+- `SIGNATURE` — HMAC-SHA256 phát hiện sửa gói;
+- `PUBLISHER.SIG` (tùy chọn) — chữ ký Ed25519 của nhà phát hành.
 
 ```powershell
-python product\vqeafengine\vqea.py build "D:\Projects\Demo" --config release
-python product\vqeafengine\vqea.py validate "D:\Projects\Demo\build\releases\demo.vqea"
-python product\vqeafengine\vqea.py library   # xem thư viện ảnh sẽ được gắn
+python sdk\cli\qeaf.py build "D:\Projects\Demo" --config release
+python sdk\cli\qeaf.py validate "D:\Projects\Demo\build\releases\demo.vqg" --device violet
+python sdk\cli\qeaf.py inspect "D:\Projects\Demo\build\releases\demo.vqg"
 ```
 
-### Kích thước và giới hạn
-
-Trần mặc định (16 MiB / 96 entry) là **hợp đồng của SDK/`vqea.py`**, không phải
-giới hạn `qeaf-install` đang áp. `qeaf-install` chỉ unzip và chép payload +
-`fonts/` + `advanced/`; `qeaf-run` mới kiểm module, và kiểm payload `.vqea` khi
-chạy trực tiếp. Bật `--unlimited` để nới mọi trần (cờ `--max-bundle` /
-`--max-entry` / `--max-entries`, hoặc biến `VQEAF_VQEA_MAX_*` và
-`VQEAF_QEAPP_MAX_*`, cho phép chỉnh từng cái). Trần cứng chống zip bomb
-(4 GiB gói / 2 GiB entry) **không bao giờ** bị nới. Riêng bản thân `.qeapp` khi
-build không có trần kích thước/số entry mặc định — xem
-[docs/OS_ALIGNMENT.md](docs/OS_ALIGNMENT.md).
-
-Nút **Build .vqea** trong IDE đã đặt sẵn `--unlimited` và tự gắn thư viện ảnh của
-VQEAFOS (`VQEAFOS\assets\imported`) khi tìm thấy — nhưng thư viện đó chỉ là
-metadata/phân phối, không được cài lên máy. Gói vượt quá mức trình đọc của SDK
-sẽ in cảnh báo, không chặn build.
-
-Trong bản cài, trình biên dịch nằm tại `sdk/cli/vqea.py`. `.vqea` hiện là lớp
-phân phối: QEAF OS vẫn cài/chạy payload `.qeapp`; dùng `vqea.py extract` để lấy
-payload khi cần. Chi tiết bố cục, giới hạn và thuật toán chữ ký ở
-[docs/VQEA_FORMAT.md](docs/VQEA_FORMAT.md).
+Bộ cài `nova-package` trên QEAF OS và `qeaf-verify` kiểm chữ ký, kiến trúc và
+module trước khi cài. Chi tiết bố cục ZIP, manifest, giới hạn và chữ ký ở
+[docs/VQG_FORMAT.md](docs/VQG_FORMAT.md).
 
 ## Font giao diện
 
@@ -294,7 +347,7 @@ chép 17 mặt chữ + 6 giấy phép vào `resources/fonts` khi đóng gói. Xe
 ```text
 sdk/cli/                     qeaf.py (create/build/validate/preview/simulate/sign), vqea.py
 sdk/compiler/                qecompile.py, qen.py, qenlink.py, qenrust.py, toolchain.py
-sdk/qeapp/                   đọc/kiểm gói .qeapp, chữ ký HMAC, publisher
+sdk/qeapp/                   đọc/kiểm gói .vqg, chữ ký HMAC, publisher
 sdk/simulator/, sdk/rust/, sdk/templates/   scanout, API Rust no_std, scaffold
 sdk/toolchain/               zig (tải bằng `qeaf toolchain install`, KHÔNG commit)
 crates/                      Rust tooling: qeaf-format/zip/sign/pack/vqea/cli
@@ -340,7 +393,7 @@ cargo test --locked
 # và mọi suite đều được nối vào lệnh test ở trên
 & ".venv\Scripts\python.exe" -m unittest -v product\vqeafengine\test_sdk.py
 
-# Kiểm thử container .vqea
+# Kiểm thử tương thích đọc gói cũ
 & ".venv\Scripts\python.exe" -m unittest -v product\vqeafengine\test_vqea.py
 
 # VQEAF Container Format v1.0: reader Rust, hằng số header, writer golden
@@ -373,7 +426,7 @@ python crates/qeaf-format/tests/test_container_writer.py
 - [Terminal QEAPP mẫu](examples/terminal-qeapp-native/README.md)
 - [Công cụ Rust `crates/`](crates/README.md)
 - [Mục tiêu build arm64 và ràng buộc GOT](docs/ARM64.md)
-- [Định dạng `.vqea`](docs/VQEA_FORMAT.md)
+- [Định dạng `.vqg`](docs/VQG_FORMAT.md)
 - [Font giao diện](docs/FONTS.md)
 - [Scaffold QEAPP native](template_qeapp_native/README.md)
 - [Audit chuyển đổi Rust](docs/RUST_MIGRATION_AUDIT.md)

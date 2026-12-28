@@ -33,12 +33,11 @@ def build_topics() -> list[DocumentationTopic]:
     return [
         _topic("overview", "Tổng quan VQEAFEngine", "fa5s.compass", "Bắt đầu",
                "IDE và SDK cho ứng dụng QEAPP native (ABI v6) trên QEAF OS và Máy ảo VQEAF.",
-               ("overview", "qeapp", "qeaf", "qen", "vqea", "máy ảo"),
+               ("overview", "qeapp", "qeaf", "qen", "vqg", "máy ảo"),
                f"""<div class="callout">VQEAFEngine {ENGINE_VERSION}</div>
                <ul><li>Dự án QEAPP native: <code>manifest.json</code> format 2,
                module <code>.qen</code> cho <code>x86_64</code> hoặc <code>arm64</code>.</li>
-               <li>Gói cài đặt có chữ ký: <code>.qeapp</code>.</li>
-               <li>Gói phân phối nâng cao: <code>.vqea</code> bọc một <code>.qeapp</code>.</li>
+               <li>Gói cài đặt có chữ ký cho QEAF OS: <code>.vqg</code> — định dạng gói duy nhất (ZIP manifest, module, icon, HMAC, chữ ký publisher Ed25519).</li>
                <li>Runtime duy nhất: Máy ảo VQEAF (<code>qeaf-sim</code>) và QEAF OS.</li></ul>"""),
         _topic("setup", "Cài đặt và kiểm tra", "fa5s.tools", "SDK",
                "Chạy IDE từ mã nguồn, kiểm tra SDK và bộ kiểm thử.",
@@ -56,16 +55,17 @@ def build_topics() -> list[DocumentationTopic]:
                      "& \".venv\\Scripts\\python.exe\" -m unittest -v product\\vqeafengine\\test_vqea.py\n"
                      "& \".venv\\Scripts\\python.exe\" product\\vqeafengine\\prepare_app.py", "powershell")),
         _topic("build", "Build và chạy QEAPP", "fa5s.hammer", "Build",
-               "Build `.qeapp`, chạy Máy ảo VQEAF, đóng gói `.vqea` và kiểm tra gói.",
-               ("build", "qeapp", "run", "validate", "vqea", "clean"),
-               """<ul><li><b>Build .qeapp</b> — biên dịch <code>src</code> và đóng gói bản release.</li>
-               <li><b>Run Máy ảo VQEAF</b> — build release rồi mở simulator trong khung thiết bị.</li>
-               <li><b>Build .vqea</b> — build <code>.qeapp</code> rồi bọc thành gói nâng cao.</li>
-               <li><b>Validate .qeapp</b> — kiểm tra manifest, module và chữ ký.</li>
+               "Build `.vqg` cài được trên QEAF OS, chạy Máy ảo VQEAF và kiểm tra gói.",
+               ("build", "vqg", "qeapp", "run", "validate", "clean"),
+               """<ul><li><b>Build .vqg</b> — biên dịch <code>src</code> và đóng gói bản release arm64 thành <code>build/releases/&lt;tên&gt;.vqg</code>.</li>
+               <li><b>Run Máy ảo VQEAF</b> — build bản x86_64 rồi mở simulator trong khung thiết bị.</li>
+               <li><b>Validate .vqg</b> — kiểm tra manifest, module, chữ ký và điều kiện cài trên thiết bị violet.</li>
+               <li><b>Build .vqg (bảo mật)</b> — mã hóa code/rodata/data trong <code>.qen</code> (ChaCha20, tự giải mã trong RAM lúc chạy) để chống dịch ngược; OS cài và chạy bình thường không cần nạp lại OS.</li>
                <li><b>Clean</b> — xoá <code>build/releases</code> và <code>build/debug</code>.</li></ul>""" +
-               _code("python sdk\\cli\\qeaf.py build \"D:\\Projects\\Demo\" --config release\n"
-                     "python sdk\\cli\\qeaf.py simulate Demo\\build\\releases\\demo.qeapp --device violet --ui\n"
-                     "python product\\vqeafengine\\vqea.py build \"D:\\Projects\\Demo\" --config release", "powershell")),
+               _code("python sdk\\cli\\qeaf.py create Demo --native --id org.example.demo\n"
+                     "python sdk\\cli\\qeaf.py build Demo --config release\n"
+                     "python sdk\\cli\\qeaf.py validate Demo\\build\\releases\\demo.vqg --device violet\n"
+                     "python sdk\\cli\\qeaf.py simulate Demo\\build\\releases\\demo-x86_64.vqg --device violet --ui", "powershell")),
         _topic("designer", "Thiết kế giao diện", "fa5s.object-group", "Công cụ",
                "Tab Thiết kế UI kéo-thả, sinh `design/ui.json` và `src/ui_design.c/h`; Run hiển thị đúng thiết kế này.",
                ("designer", "ui", "thiết kế", "layout", "tỉ lệ", "720x1560", "run", "máy ảo"),
@@ -146,25 +146,29 @@ def build_topics() -> list[DocumentationTopic]:
                "Khung Redmi Note 7 Pro (violet) 720×1560 nhúng framebuffer `qeaf-sim`.",
                ("máy ảo", "vm", "qeaf-sim", "violet", "chạm", "chụp màn hình"),
                """<ul><li>Profile <code>violet</code>, canvas 720×1560, cửa sổ không bezel;
-               thanh công cụ bên phải để chạy/dừng, nạp <code>.qeapp</code> khác, chụp màn hình,
+               thanh công cụ bên phải để chạy/dừng, nạp <code>.vqg</code> khác, chụp màn hình,
                quay video 10 FPS và toàn màn hình.</li>
                <li>Chạm/kéo trên khung được gửi thành chuột trái cho simulator.</li>
                <li>Trước khi framebuffer sẵn sàng, khung hiển thị shell QEAF OS
                (khoá → home/lưới ứng dụng/trung tâm điều khiển/settings) và chạy được
-               các <code>.qeapp</code> mẫu.</li>
+               các <code>.vqg</code> mẫu.</li>
                <li>Ảnh và video lưu ở <code>Pictures\\Máy ảo VQEAF</code>; quay video cần ffmpeg.</li></ul>"""),
-        _topic("vqea", "Gói nâng cao .vqea", "fa5s.file-archive", "Phân phối",
-               "Container ZIP có manifest và chữ ký HMAC-SHA256, bọc `.qeapp` và tài nguyên.",
-               ("vqea", "gói", "manifest", "chữ ký", "font", "advanced"),
-               _code("python product\\vqeafengine\\vqea.py build \"D:\\Projects\\Demo\" --config release\n"
-                     "python product\\vqeafengine\\vqea.py validate Demo\\build\\releases\\demo.vqea\n"
-                     "python product\\vqeafengine\\vqea.py extract Demo\\build\\releases\\demo.vqea --output D:\\Temp\\demo-vqea",
+        _topic("vqg", "Định dạng gói .vqg", "fa5s.file-archive", "Phân phối",
+               "Định dạng gói duy nhất: ZIP đã ký chứa manifest, module `.qen`, icon và chữ ký.",
+               ("vqg", "gói", "manifest", "chữ ký", "publisher", "ed25519"),
+               _code("python sdk\\cli\\qeaf.py build Demo --config release\n"
+                     "python sdk\\cli\\qeaf.py validate Demo\\build\\releases\\demo.vqg --device violet\n"
+                     "python sdk\\cli\\qeaf.py inspect Demo\\build\\releases\\demo.vqg",
                      "powershell") +
-               """<p>Giới hạn: 16 MiB cho gói và cho dữ liệu sau giải nén, 96 entry.
-               <code>validate</code> kiểm tra ZIP, manifest, SHA-256 của payload/font và chữ ký.
-               QEAF OS vẫn cài payload <code>.qeapp</code>; dùng <code>extract</code> khi cần.</p>"""),
+               """<p>Gói chứa <code>manifest.json</code> (format_version 2, ABI 2..11),
+               <code>native/&lt;arch&gt;/app.qen</code>, <code>assets/icon.rgba</code>,
+               <code>SIGNATURE</code> (HMAC-SHA256) và tùy chọn <code>PUBLISHER.SIG</code>
+               (Ed25519). <code>nova-package</code> trên QEAF OS cài trực tiếp tệp
+               <code>.vqg</code>. Các định dạng cũ <code>.qeapp</code>/<code>.vqea</code> đã bị
+               loại bỏ; SDK chỉ còn đọc <code>.qeapp</code> cũ để chuyển bằng
+               <code>qeaf vqg</code>.</p>"""),
         _topic("network", "Mạng & Dịch vụ hệ thống", "fa5s.network-wired", "Runtime",
-               "HTTP/HTTPS và năm dịch vụ host trong `sdk/net`; app `.qeapp` không tự gọi mạng được.",
+               "HTTP/HTTPS và năm dịch vụ host trong `sdk/net`; app `.vqg` không tự gọi mạng được.",
                ("mạng", "http", "https", "rest", "json", "dịch vụ", "net", "connectivity"),
                """<div class="warning">ABI v6 chỉ có 15 hàm vẽ/đọc file và <b>không có quyền mạng</b>.
                OkHttp, Retrofit, HttpURLConnection, gRPC, Bluetooth và USB/ADB không thể là API
@@ -197,5 +201,5 @@ def export_markdown() -> str:
         lines.extend((f"## {index}. {topic.title}", "", topic.summary, ""))
     lines.extend(("## Lệnh nhanh", "", "```bat", "run_windows.bat",
                   "python sdk\\cli\\qeaf.py build <project> --config release",
-                  "python product\\vqeafengine\\vqea.py build <project> --config release", "```", ""))
+                  "python sdk\\cli\\qeaf.py validate <project>\\build\\releases\\app.vqg --device violet", "```", ""))
     return "\n".join(lines)

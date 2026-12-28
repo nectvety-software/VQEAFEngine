@@ -5,7 +5,7 @@
 | Thành phần | Hiện tại |
 | --- | --- |
 | Ngôn ngữ | C11 freestanding (header-only), Rust `no_std` cho thư viện `.vqe`, Python cho SDK/IDE/test |
-| Build | `sdk/cli/qeaf.py build` (gói `.qeapp`), `zig cc` cho native, `rustc` cho Rust, `sdk/tools/vqe.py pack` cho `.vqe`; test qua `unittest` trong `run_windows.bat test` |
+| Build | `sdk/cli/qeaf.py build` (gói `.vqg`), `zig cc` cho native, `rustc` cho Rust, `sdk/tools/vqe.py pack` cho `.vqe`; test qua `unittest` trong `run_windows.bat test` |
 | Nền tảng | LinuxViolet/Redmi Note 7 Pro (arm64), simulator Windows x86_64 (`qeaf-run-host.exe`, `qeaf-sim.exe`) |
 | Game loop | Host gọi `on_input`/`on_tick` (ABI v7+ `on_tick`, `now_ms`); app tự giữ state, `render()` mỗi tick |
 | Render | `blit_pixels` RGB565 là primitive duy nhất của ABI. Rasterizer phần mềm nằm trong `framework/application_api/qeaf_game3d.h` (mesh, billboard, depth Q16.16), `qeaf_game.h` (2D/fixed-point), và VQGraphies (`libs/vqgraphies`, vector 2D). Demo `examples/game3d-qeapp-native`, `examples/fps-shooter-qeapp-native` |

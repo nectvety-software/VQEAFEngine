@@ -119,7 +119,7 @@ nhân `logical × percent / 100` làm tròn, `percent` kẹp `50..200`, kết qu
 `1..256`.
 
 > **Cài đặt font OS LinuxViolet (2026-12-20):** `font_scale_percent` là dịch vụ
-> **duy nhất** về font mà ABI v8/v9 cung cấp cho `.qeapp`; runtime LinuxViolet
+> **duy nhất** về font mà ABI v8/v9 cung cấp cho `.vqg`; runtime LinuxViolet
 > đọc `/opt/state/font_scale`, kẹp **85–150**, mặc định 100, và app đọc một lần
 > lúc khởi động (đổi trong Cài đặt có hiệu lực lần chạy sau). Các cài đặt
 > `font_family`/`font_weight`/`font_italic` (và zoom bố cục `display_scale` của

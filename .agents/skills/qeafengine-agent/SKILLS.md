@@ -18,15 +18,15 @@ cargo test --locked
 # Tạo / build / kiểm tra / chạy
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py create MyApp --native --arch x86_64
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build MyApp --config release
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate MyApp\build\releases\MyApp.qeapp
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py preview  MyApp\build\releases\MyApp.qeapp
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate MyApp\build\releases\MyApp.qeapp `
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate MyApp\build\releases\MyApp.vqg
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py preview  MyApp\build\releases\MyApp.vqg
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate MyApp\build\releases\MyApp.vqg `
     --device violet --screenshot out.png
 
 # Rust tooling (không phải runtime)
 cargo run --locked -p qeaf-cli -- version
-cargo run --locked -p qeaf-cli -- inspect  MyApp\build\releases\MyApp.qeapp --json
-cargo run --locked -p qeaf-cli -- validate MyApp\build\releases\MyApp.qeapp
+cargo run --locked -p qeaf-cli -- inspect  MyApp\build\releases\MyApp.vqg --json
+cargo run --locked -p qeaf-cli -- validate MyApp\build\releases\MyApp.vqg
 ```
 
 Chọn font app (mặc định **outline/TrueType**, không dùng pixel/bitmap font trừ
@@ -217,11 +217,11 @@ cd D:\desktop-webapps\VQEAFEngine
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build "C:\...\MyApp" --config release
 
 # Kiểm tra cấu trúc + chữ ký
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "C:\...\build\releases\myapp.qeapp"
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py preview  "C:\...\build\releases\myapp.qeapp"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "C:\...\build\releases\myapp.vqg"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py preview  "C:\...\build\releases\myapp.vqg"
 
 # Chạy headless + ảnh panel
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate "C:\...\build\releases\myapp.qeapp" `
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate "C:\...\build\releases\myapp.vqg" `
     --device violet --screenshot out.png
 ```
 
@@ -267,15 +267,15 @@ Ví dụ chạm nút ở canvas `(560, 1300)`:
 
 ```powershell
 # panel: 560*1.5 = 840, 1300*1.5 = 1950
-.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.qeapp" `
+.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.vqg" `
     --device violet --touches "840,1950,1;840,1950,0" --panel-fb tap.raw
 ```
 
 Chứng minh touch có tác dụng bằng hai lần chạy:
 
 ```powershell
-.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.qeapp" --device violet --fb before.raw
-.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.qeapp" --device violet `
+.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.vqg" --device violet --fb before.raw
+.\build\qeapp-simulator\qeaf-sim.exe "...\myapp.vqg" --device violet `
     --touches "840,1950,1;840,1950,0" --fb after.raw
 ```
 
@@ -349,7 +349,7 @@ dòng chữ; không vẽ thêm nền riêng bên dưới.
 >   qua `qeaf_fonts_scaled_size(logical, percent)` / `fonts::scaled_size`
 >   hoặc quy đổi ô 8 px tương đương. Không hard-code zoom riêng, không poll.
 > - **Phông/độ đậm/nghiêng:** ABI v8/v9 **chưa** có API cho `font_family`,
->   `font_weight`, `font_italic`; `.qeapp` không được đọc trực tiếp
+>   `font_weight`, `font_italic`; `.vqg` không được đọc trực tiếp
 >   `/opt/state/font_*` và không được tuyên bố các cài đặt đó đã áp dụng —
 >   dùng font outline riêng của app (`org.vqeafengine.fonts`/VQGraphies).
 > - App native OS (nova-ui) dùng `nv_text`/`nv_textw` để toolkit tự áp scale
@@ -407,8 +407,8 @@ if (Test-Path $d) { cmd /c rmdir /s /q $d }
 & $py -c "import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); m=json.loads(p.read_text(encoding='utf-8')); m['font']=sys.argv[2]; p.write_text(json.dumps(m,indent=2)+chr(10),encoding='utf-8')" `
     "$d\manifest.json" kanit
 & $py sdk\cli\qeaf.py build $d --config release
-& $py sdk\cli\qeaf.py validate "$d\build\releases\font-kanit.qeapp"
-& $py sdk\cli\qeaf.py simulate "$d\build\releases\font-kanit.qeapp" `
+& $py sdk\cli\qeaf.py validate "$d\build\releases\font-kanit.vqg"
+& $py sdk\cli\qeaf.py simulate "$d\build\releases\font-kanit.vqg" `
     --device violet --screenshot tmp\font-kanit.png
 ```
 
@@ -428,7 +428,7 @@ Quy tắc:
 - Thêm family mới = thêm vào `font_catalog.json` **và** `KNOWN_FONTS` trong
   `sdk/cli/qeaf.py` **và** runtime thiết bị (và simulator nếu nó hỗ trợ font).
   Không đổi id đã phát hành.
-- Trỏ vào file `.ttf` cụ thể không được: gói `.qeapp` không mang font; font
+- Trỏ vào file `.ttf` cụ thể không được: gói `.vqg` không mang font; font
   render do runtime/thiết bị cung cấp.
 - Python SDK từ chối id lạ; không dựa vào fallback im lặng.
 
@@ -479,7 +479,7 @@ Hai header **header-only**, không thêm ABI, không sửa OS:
 | `framework/application_api/qeaf_game.h` | tile map, entity, sprite atlas, camera, D-pad, RNG, SFX |
 | `framework/application_api/qeaf_game3d.h` | iso projection, camera + depth buffer, mesh, billboard, particle/flash/shake |
 
-Game build ra `.qeapp` bình thường. ABI v6 **không có đồng hồ/audio**; engine
+Game build ra `.vqg` bình thường. ABI v6 **không có đồng hồ/audio**; engine
 chạy theo `dt_ms` do app truyền vào, mỗi touch thường là một tick 16 ms. ABI v7
 thêm `now_ms`/`on_tick` (LinuxViolet) và storage, nhưng không thêm audio.
 
@@ -531,10 +531,10 @@ cargo test --locked
 cargo build --locked -p qeaf-cli
 .\target\debug\vqeaf.exe version
 .\target\debug\vqeaf.exe doctor
-.\target\debug\vqeaf.exe inspect  "...\app.qeapp" --json
-.\target\debug\vqeaf.exe validate "...\app.qeapp"
+.\target\debug\vqeaf.exe inspect  "...\app.vqg" --json
+.\target\debug\vqeaf.exe validate "...\app.vqg"
 .\target\debug\vqeaf.exe package  "...\project" --config release
-.\target\debug\vqeaf.exe vqea validate "...\demo.vqea"
+.\target\debug\vqeaf.exe vqea validate "...\demo.vqg"
 ```
 
 Sáu crate:
@@ -544,8 +544,8 @@ Sáu crate:
 | `qeaf-format` | `.qen` header/builder/validator, manifest |
 | `qeaf-zip` | ZIP reader stored+deflated, raw inflate |
 | `qeaf-sign` | SHA-256, HMAC-SHA256 |
-| `qeaf-pack` | lắp `.qeapp`, ký, verify |
-| `qeaf-vqea` | lắp/đọc/validate/extract `.vqea` |
+| `qeaf-pack` | lắp `.vqg`, ký, verify |
+| `qeaf-vqea` | lắp/đọc/validate/extract `bundle đời cũ` |
 | `qeaf-cli` | binary `vqeaf` |
 
 Quy tắc:
@@ -598,7 +598,7 @@ build tiếp.
 ## Recipe 12 — Live design sync (designer ↔ IDE ↔ máy ảo)
 
 Luồng: designer phát `designSaved` → `live_design_sync.on_design_saved` →
-debounce 250 ms → dừng VM → build lại `.qeapp` → chạy lại.
+debounce 250 ms → dừng VM → build lại `.vqg` → chạy lại.
 
 Kiểm chứng bằng harness:
 
@@ -612,7 +612,7 @@ Kỳ vọng: `LIVE_SYNC_OK embedded_preview=1 runtime_dialog=1 vm_reload=1 stopp
 Khi sửa module này:
 
 - Không build lại theo từng phím; phải debounce.
-- Phải dừng VM trước khi ghi đè `.qeapp` đang chạy.
+- Phải dừng VM trước khi ghi đè `.vqg` đang chạy.
 - Nếu build fail, giữ VM ở trạng thái dừng và hiện lỗi, không chạy gói cũ.
 - `live_design_sync` phải nằm trong `hiddenimports` của `VQEAFEngine.spec`,
   nếu không bản đóng băng sẽ lỗi import.
@@ -663,7 +663,7 @@ Kiểm chứng nhanh:
 
 ```powershell
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate `
-    "...\hello-qeapp-native.qeapp" --device violet --screenshot out.png
+    "...\hello-qeapp-native.vqg" --device violet --screenshot out.png
 ```
 
 rồi so `out.png` với khung preview của designer; lề trái, bề rộng và chiều cao
@@ -785,7 +785,7 @@ Montserrat thật) thay vì tự vẽ từng pixel bằng bảng v6:
 4. Build: `python sdk/cli/qeaf.py build <dự án> --target x86_64` (hoặc arm64).
    Gói ~417 KB (SDK không giới hạn dung lượng/số entry khi build), module ~400 KB,
    bss ~7,35 MiB (trần 256 MiB).
-5. Chạy: `qeaf simulate <gói.qeapp>` dùng `qeaf-sim.exe` ABI v9 (dựng từ
+5. Chạy: `qeaf simulate <gói.vqg>` dùng `qeaf-sim.exe` ABI v9 (dựng từ
    `sdk/simulator/win32`, `sim_abi = 9`) cho gói x86_64; hoặc `qeaf-run` trên
    máy. Log mong đợi: `vqg demo: create`,
    `font mounted: Montserrat-Medium.ttf (243180 bytes)`, `started`, dòng

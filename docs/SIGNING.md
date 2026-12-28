@@ -1,6 +1,6 @@
 # Ký ứng dụng và nhà phát hành tin cậy
 
-Gói `.qeapp` có **hai** lớp ký khác nhau. Biết lớp nào làm được gì là điều kiện
+Gói `.vqg` có **hai** lớp ký khác nhau. Biết lớp nào làm được gì là điều kiện
 để không hứa sai về bảo mật.
 
 | Lớp | Công cụ | Khoá | Trả lời câu hỏi |
@@ -12,8 +12,7 @@ Gói `.qeapp` có **hai** lớp ký khác nhau. Biết lớp nào làm được 
 > `/usr/bin/qeaf-verify` trước khi giải nén: HMAC-SHA256 `SIGNATURE` là bắt
 > buộc, `PUBLISHER.SIG` (Ed25519) được xác thực nếu có; gói bị sửa/thiếu chữ
 > ký bị từ chối (`SIGNATURE_MISSING`, `SIGNATURE_INVALID`,
-> `PUBLISHER_SIGNATURE_INVALID`) và UI hiện màn hình lỗi. `qeaf-run` chạy
-> trực tiếp `.vqea` vẫn chỉ kiểm hex + SHA-256 payload; xem
+> `PUBLISHER_SIGNATURE_INVALID`) và UI hiện màn hình lỗi; xem
 > [OS_ALIGNMENT.md](OS_ALIGNMENT.md). Vì HMAC dùng khoá công khai, chỉ coi HMAC
 > là kiểm tra toàn vẹn; tin cậy danh tính nhà phát hành dựa vào Ed25519.
 
@@ -39,7 +38,7 @@ Fingerprint đầy đủ dài 64 ký tự hex.
 
 ```powershell
 # ký lại một gói đã build
-python sdk\cli\qeaf.py sign demo.qeapp --key D:\keys\publisher.key
+python sdk\cli\qeaf.py sign demo.vqg --key D:\keys\publisher.key
 
 # hoặc để bước build tự ký: dùng cho IDE và build.py
 $env:VQEAF_PUBLISHER_KEY = "D:\keys\publisher.key"
@@ -58,7 +57,7 @@ biệt so với HMAC.
 
 ```powershell
 python sdk\cli\qeaf.py trust add D:\keys\publisher.pub
-python sdk\cli\qeaf.py trust add demo.qeapp        # lấy khoá từ PUBLISHER.SIG
+python sdk\cli\qeaf.py trust add demo.vqg        # lấy khoá từ PUBLISHER.SIG
 python sdk\cli\qeaf.py trust list
 python sdk\cli\qeaf.py trust remove e3d920bcd356931d
 ```
@@ -70,8 +69,8 @@ không chỉ key id ngắn.
 Kiểm tra gói và bắt buộc phải tin cậy:
 
 ```powershell
-python sdk\cli\qeaf.py preview demo.qeapp
-python sdk\cli\qeaf.py validate demo.qeapp --require-trusted
+python sdk\cli\qeaf.py preview demo.vqg
+python sdk\cli\qeaf.py validate demo.vqg --require-trusted
 ```
 
 `preview` in thêm `publisher_signed`, `publisher_key_id`, `publisher_fingerprint`,
@@ -114,7 +113,7 @@ python sdk\cli\qeaf.py validate demo.qeapp --require-trusted
 - HMAC-SHA256 dùng khoá phát triển công khai trong SDK nên chỉ phát hiện sửa
   đổi/hỏng gói; muốn xác thực danh tính nhà phát hành hãy ký bằng khoá
   `VQEAF_PUBLISHER_KEY` (Ed25519). Máy xác thực chữ ký số, **không** mã hóa
-  toàn bộ nội dung gói `.qeapp` (giống APK của Android: ký và kiểm chữ ký,
+  toàn bộ nội dung gói `.vqg` (giống APK của Android: ký và kiểm chữ ký,
   không mã hóa payload).
 - Khoá riêng là tệp văn bản thuần (hex) trong thư mục người dùng, đặt quyền
   0600 nếu hệ điều hành hỗ trợ. Trên Windows, quyền này không được áp; bảo vệ

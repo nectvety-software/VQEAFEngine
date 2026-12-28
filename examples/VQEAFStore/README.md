@@ -4,7 +4,7 @@
 cấu trúc dự án mẫu `template_qeapp_native` của **VQEAFEngine**. Danh mục ứng
 dụng được đồng bộ từ **Airtable** và nhúng vào module; app có thể tự tải lại
 danh mục qua socket TCP của ABI v9. Nút **Cài đặt** yêu cầu dịch vụ cửa hàng
-(`tools/catalog_server.py`, chạy trên host/thiết bị) tải `.qeapp` và cài thật
+(`tools/catalog_server.py`, chạy trên host/thiết bị) tải `.vqg` và cài thật
 lên hệ điều hành (`/opt/apps/<id>` qua `/usr/bin/qeaf-install`, hoặc trình cài
 đặt portable viết cùng bố cục khi không có `qeaf-install`), giống Google Play /
 App Store. Chữ trong app dùng **Roboto (Google Fonts) 4-bit khử răng cưa** kèm
@@ -22,14 +22,14 @@ tools/airtable_sync.py          ← HOST: sdk/net HttpClient (có TLS)
         ▼
 tools/catalog_server.py         ← DỊCH VỤ CỬA HÀNG (host/thiết bị): HTTP thuần
         │  /catalog.txt  /installed  /install  /status  /uninstall
-        │  tải .qeapp → /usr/bin/qeaf-install (hoặc portable) → /opt/apps/<id>
+        │  tải .vqg → /usr/bin/qeaf-install (hoặc portable) → /opt/apps/<id>
         ▼
 VQEAF Store QEAPP (ABI v9)       ← socket TCP do host mở qua qeaf_net.h
 ```
 
 Hai lý do phải có tầng host:
 
-1. App `.qeapp` không có `socket`/syscall - mọi kết nối đi qua broker của
+1. App `.vqg` không có `socket`/syscall - mọi kết nối đi qua broker của
    runtime (ABI v9, quyền `net.internet`), và **ABI không có lời gọi nào để cài
    gói**: việc tải + cài do dịch vụ cửa hàng trên host làm, app chỉ gửi yêu cầu
    và theo dõi tiến trình.
@@ -51,7 +51,7 @@ src/store_config.h            parser/validate host:port, store.conf và data/sto
 src/store_data.h              interface catalog ổn định
 src/store_data.c              SINH TỰ ĐỘNG từ Airtable (đừng sửa tay)
 src/font_data.h/.c            Roboto 4-bit khử răng cưa (22/30 px, tiếng Việt), sinh bởi tools/make_font.py
-tools/airtable_sync.py        đồng bộ Airtable → JSON + C (giữ dấu tiếng Việt), tải icon, tải .qeapp
+tools/airtable_sync.py        đồng bộ Airtable → JSON + C (giữ dấu tiếng Việt), tải icon, tải .vqg
 tools/make_font.py            raster hoá Roboto (Google Fonts, OFL) thành font alpha 4-bit
 tools/catalog_server.py       dịch vụ cửa hàng: catalog + cài/gỡ thật lên hệ điều hành
 data/catalog.json             cache lần đồng bộ gần nhất
@@ -114,7 +114,7 @@ RGB565, rồi ghi `data/catalog.json` + `src/store_data.c`. Token không bao gi�
 | --- | --- | --- |
 | `Name` | có | tên ứng dụng |
 | `describe` | không | mô tả (hiển thị ở màn hình chi tiết) |
-| `URL_Downloads` | không | link `.qeapp` (tải bằng `download`) |
+| `URL_Downloads` | không | link `.vqg` (tải bằng `download`) |
 | `app_icon` | không | URL PNG; nhúng vào app tối đa 96×96 |
 | `screenshots` | không | nhiều URL, mỗi dòng một URL; đồng bộ nhúng tối đa 3 thumbnail vào app |
 | `Category`, `Version` | không | nếu bảng có thêm cột này thì được dùng; không có thì lấy nhãn bảng / `1.0.0` |
@@ -154,7 +154,7 @@ thầm thay bằng mặc định: app báo `config` kèm tên file và lý do, �
 không gửi yêu cầu mạng. Khi đổi cấu hình rồi bấm **Thử lại** / mở lại màn hình
 dịch vụ, app đọc lại file, đóng socket cũ (nếu có) và mở lại từ địa chỉ mới.
 
-Vì ABI v9 **không có lời gọi cài gói**, app không tự giải nén `.qeapp` được.
+Vì ABI v9 **không có lời gọi cài gói**, app không tự giải nén `.vqg` được.
 `tools/catalog_server.py` là dịch vụ cửa hàng đứng thay PackageInstaller:
 
 | Endpoint | Ý nghĩa |
@@ -162,7 +162,7 @@ Vì ABI v9 **không có lời gọi cài gói**, app không tự giải nén `.q
 | `GET /health` | health check ngắn: `{"ok":true,"version":"2.0","apps":N}` (JSON) |
 | `GET /catalog.txt` | danh mục cho giao diện (giao thức `VQSTORE 2`, có id) |
 | `GET /installed` | các app đã cài thật trên hệ thống (`/opt/apps/<id>/.qeaf-install`) |
-| `POST /install?id=<key>` | tải `.qeapp` + cài lên hệ điều hành (GET cùng URL cũng chạy) |
+| `POST /install?id=<key>` | tải `.vqg` + cài lên hệ điều hành (GET cùng URL cũng chạy) |
 | `GET /status?id=<key>` | tiến trình cài: `state`, `percent`, `message` |
 | `POST /uninstall?id=<key>` | gỡ app đã cài qua cửa hàng |
 
@@ -268,12 +268,12 @@ và gợi ý IP LAN dạng `LAN (phone/PC): http://192.168.x.x:8099 -> assets/st
 
 ## Ứng dụng mặc định của NovaLinux
 
-Bản build arm64 release (`build/releases/vqeaf-store.qeapp`,
+Bản build arm64 release (`build/releases/vqeaf-store.vqg`,
 `org.vqeaf.store`, ABI v9) được **nhúng sẵn trong ảnh NovaLinux** như ứng dụng
 mặc định của hệ thống (từ 2026-12-17):
 
 - Package nằm ở
-  `D:/os-system/LinuxViolet/rootfs-overlay/usr/share/qeaf/preload/vqeaf-store.qeapp`
+  `D:/os-system/LinuxViolet/rootfs-overlay/usr/share/qeaf/preload/vqeaf-store.vqg`
   (sha256 `caa43904d584f0f8f3efbfcc56e30fd6728d8f0a42ee38f4d0f7b34c545b7638`,
   1.037.570 B; bản 2026-12-19 thêm cấu hình địa chỉ, `/health`, banner/màn hình
   dịch vụ và mã lỗi).
@@ -315,7 +315,7 @@ D:\desktop-webapps\VQEAFEngine\sdk\simulator\win32\build\qeaf-run-host.exe <thư
 
 `QEAF_TEST_TOUCHES="x,y,down;x,y,up"` gửi chạm giả lập ngay sau `start()` (toạ độ
 canvas 720×1560), `QEAF_TEST_TICKS`/`QEAF_TICK_MS` chạy đồng hồ giả lập; gói
-`.qeapp` là zip nên giải nén ra thư mục rồi truyền thư mục đó cho host.
+`.vqg` là zip nên giải nén ra thư mục rồi truyền thư mục đó cho host.
 
 Ngoài ra vẫn dùng được `tools\run_host.ps1` (WSL/LinuxViolet runtime) - xem
 README trong `sdk\simulator\win32` cho bản port native Windows.
@@ -335,11 +335,11 @@ cùng `src/` (manifest riêng trong `build\vm-project`, **không sửa**
 ```powershell
 python "D:\desktop-webapps\VQEAFEngine\sdk\cli\qeaf.py" build "D:\desktop-webapps\VQEAFEngine\examples\VQEAFStore" --config release --target x86_64   # main ABI v9
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_vm.ps1
-# -> build\vm\vqeaf-store-vm-x86_64.qeapp
+# -> build\vm\vqeaf-store-vm-x86_64.vqg
 ```
 
-Chạy gói đó trong máy ảo: mở **Run Máy ảo VQEAF** rồi bấm **Nạp .qeapp** trong
-cửa sổ máy ảo và chọn `build\vm\vqeaf-store-vm-x86_64.qeapp` - nút Run của IDE
+Chạy gói đó trong máy ảo: mở **Run Máy ảo VQEAF** rồi bấm **Nạp .vqg** trong
+cửa sổ máy ảo và chọn `build\vm\vqeaf-store-vm-x86_64.vqg` - nút Run của IDE
 luôn build dự án chính (ABI v9) nên máy ảo sẽ từ chối gói đó. Hoặc mở cửa sổ
 máy ảo độc lập bằng một lệnh:
 
@@ -435,7 +435,7 @@ dải ảnh chụp để cuộn ảnh, kéo ngang trên thẻ nổi bật để 
   `127.0.0.1:8099`).
 - **Không có TLS trong ABI v9** → app không gọi được Airtable trực tiếp;
   chỉ tải được catalog và yêu cầu cài qua HTTP thuần từ dịch vụ cửa hàng.
-- Tải `.qeapp` do dịch vụ cửa hàng thực hiện trên host (dùng `urllib`, có
+- Tải `.vqg` do dịch vụ cửa hàng thực hiện trên host (dùng `urllib`, có
   `--timeout`, mặc định 30 s); app chỉ chờ và hỏi tiến trình mỗi 250 ms, tự bỏ
   yêu cầu sau 45 s không có dữ liệu.
 - Mỗi lúc app chỉ có một yêu cầu mạng đang bay và một lượt cài đặt; bấm **Cài
@@ -445,10 +445,10 @@ dải ảnh chụp để cuộn ảnh, kéo ngang trên thẻ nổi bật để 
   vẫn nằm trong `data/catalog.json`. Điều chỉnh bằng `--shot-width` /
   `--shot-max` khi pull.
 - Giới hạn dung lượng gói đã được gỡ trong SDK hiện tại (mặc định không giới
-  hạn, chỉ còn hard guard 4 GiB chống zip bomb); `.qeapp` của dự án hiện
+  hạn, chỉ còn hard guard 4 GiB chống zip bomb); `.vqg` của dự án hiện
   khoảng 1 MB (phần lớn là bảng font 4-bit).
 - Credentials: `connect.txt`/`connect.enc` chứa token - đừng commit/chia sẻ
-  (đã có trong `.gitignore`). Không file nào được đóng gói vào `.qeapp` (có
+  (đã có trong `.gitignore`). Không file nào được đóng gói vào `.vqg` (có
   test kiểm tra điều đó).
 
 ## Bảo mật thông tin kết nối

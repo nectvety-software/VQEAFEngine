@@ -56,7 +56,9 @@ TYPE_ASSET = 2
 TYPE_MODULE = 3
 TYPE_BY_KIND = {"app": TYPE_APP, "asset": TYPE_ASSET, "module": TYPE_MODULE}
 KIND_BY_TYPE = {value: key for key, value in TYPE_BY_KIND.items()}
-EXTENSION_BY_KIND = {"app": ".qeapp", "asset": ".vqea", "module": ".vqe"}
+EXTENSION_BY_KIND = {"app": ".vqg", "asset": ".vqea", "module": ".vqe"}
+# Older SDK/OS packages still carry the .qeapp extension for kind=app.
+LEGACY_EXTENSION_BY_KIND = {"app": ".qeapp", **EXTENSION_BY_KIND}
 
 FLAG_HAS_TRAILER = 1 << 0
 FLAG_SIGNED = 1 << 1
@@ -204,7 +206,7 @@ def is_container(data: bytes) -> bool:
 def kind_for_path(path: Path | str) -> str | None:
     """The `type_id` a file name promises, or None for an unknown suffix."""
     suffix = Path(path).suffix.lower()
-    for kind, extension in EXTENSION_BY_KIND.items():
+    for kind, extension in LEGACY_EXTENSION_BY_KIND.items():
         if suffix == extension:
             return kind
     return None

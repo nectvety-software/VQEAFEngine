@@ -10,9 +10,9 @@ Không có MRE, `.vxp`, VXPEmu trong bất kỳ bước nào dưới đây.
 ```powershell
 cd D:\desktop-webapps\VQEAFEngine
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py doctor
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "...\app.qeapp"
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py preview  "...\app.qeapp"
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate "...\app.qeapp" --device violet --screenshot out.png
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "...\app.vqg"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py preview  "...\app.vqg"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate "...\app.vqg" --device violet --screenshot out.png
 ```
 
 Bốn output này trả lời phần lớn câu hỏi. Không sửa gì trước khi có chúng.
@@ -58,7 +58,7 @@ trong gói được viết lại.
 |---|---|
 | `the host simulator cannot be built` | thiếu `build\qeapp-simulator\qeaf-sim.exe`; source simulator không còn trong repo, phải stage binary |
 | `host simulator executes x86_64 modules only` | gói arm64; build `--target x86_64` để chạy host |
-| `package not found` | đường dẫn `.qeapp` sai hoặc chưa build |
+| `package not found` | đường dẫn `.vqg` sai hoặc chưa build |
 | Ảnh trắng | thiếu `ui.display`, `start` trả lỗi sớm, hoặc app không vẽ |
 | Ảnh đen | app không gọi `fill_rounded_rect`/`draw_*` nào |
 | Crash ngay sau `start` | callback sai ABI, relocation tuyệt đối, hoặc module không PIC |
@@ -91,7 +91,7 @@ hash`. Dùng các dòng này làm bằng chứng, không chỉ nhìn ảnh.
 
 Hai nơi phải khớp: `app/font_manager.py` và `sdk/cli/qeaf.py`.
 LinuxViolet và `qeaf-sim` đều dùng face 8×8, nên không dùng hash host/thiết bị
-để xác nhận đổi font. Font không nằm trong gói `.qeapp`; muốn TTF phải tự render.
+để xác nhận đổi font. Font không nằm trong gói `.vqg`; muốn TTF phải tự render.
 
 **Quy tắc font mới (2026-12-20):** mặc định dùng font **outline/TrueType** cho
 UI; **không dùng font pixel/bitmap/8×8/8×16 khi thiết kế**, trừ khi developer
@@ -104,7 +104,7 @@ yêu cầu rõ ràng (ghi phạm vi ngoại lệ). Dùng `org.vqeafengine.fonts`
 động và nhân mọi cỡ chữ (`qeaf_fonts_scaled_size`/`fonts::scaled_size`). Nếu
 cỡ chữ không đổi: kiểm app có gọi hàm này không, app đã chạy lại sau khi đổi
 Cài đặt chưa, và có hard-code hệ số zoom khác không. ABI v8/v9 **không** cung
-cấp `font_family`/`font_weight`/`font_italic` cho `.qeapp` — đừng tìm cách đọc
+cấp `font_family`/`font_weight`/`font_italic` cho `.vqg` — đừng tìm cách đọc
 `/opt/state/font_*`; đó là cài đặt native OS (`nv_text`/`nv_textw`).
 
 ## 6. Thiết kế → Run

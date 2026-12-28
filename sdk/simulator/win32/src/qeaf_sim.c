@@ -206,7 +206,7 @@ typedef struct {
 static void usage(const char *argv0)
 {
     fprintf(stderr,
-            "usage: %s package.qeapp [--device id] [--fb out.raw] "
+            "usage: %s package.vqg [--device id] [--fb out.raw] "
             "[--panel-fb out.raw] [--scope prefix] [--mem-bytes N] "
             "[--call-ms N] [--keys code[,code...]] "
             "[--touches x,y,pressed;...] [--list-devices]\n",

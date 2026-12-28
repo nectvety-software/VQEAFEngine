@@ -41,7 +41,7 @@ $env:QEAF_TEST_TICKS = "120"
 $env:QEAF_TICK_MS = "16"
 $env:QEAF_TEST_TOUCHES = "1440,620,1"   # giữ ga
 $env:QEAF_SNAPSHOT = "$env:TEMP\racer.ppm"
-.\sdk\simulator\win32\build\qeaf-run-host.exe examples\night-racer-qeapp-native\build\releases\night-racer-x86_64.qeapp
+.\sdk\simulator\win32\build\qeaf-run-host.exe examples\night-racer-qeapp-native\build\releases\night-racer-x86_64.vqg
 ```
 
 ## Kiểm chứng

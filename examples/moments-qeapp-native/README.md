@@ -47,7 +47,7 @@ $env:QEAF_HEADLESS = "1"
 $env:QEAF_TEST_TICKS = "30"
 $env:QEAF_TICK_MS = "16"
 $env:QEAF_SNAPSHOT = "$env:TEMP\moments.ppm"
-.\sdk\simulator\win32\build\qeaf-run-host.exe examples\moments-qeapp-native\build\releases\moments-lab-x86_64.qeapp
+.\sdk\simulator\win32\build\qeaf-run-host.exe examples\moments-qeapp-native\build\releases\moments-lab-x86_64.vqg
 ```
 
 ## Kiểm chứng

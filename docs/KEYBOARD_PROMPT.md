@@ -63,7 +63,7 @@ void qeaf_ime_cancel(const qeaf_app_api_v6 *api);
   [OS_SERVICES.md](OS_SERVICES.md). Không giữ clipboard riêng.
 - Cỡ chữ của app nhân theo `qeaf_font_scale_percent()` (85–150, mặc định
   100), đọc một lần lúc khởi động. ABI v8/v9 chỉ truyền cỡ chữ; family/weight/
-  italic của OS là cài đặt native, không có API cho `.qeapp` (xem
+  italic của OS là cài đặt native, không có API cho `.vqg` (xem
   `ai/prompts/font-no-pixel-prompt.md`,
   `D:\os-system\LinuxViolet\docs\fonts.md`).
 - Menu nhấn giữ do app vẽ được phép: bôi đen vùng chọn, vẽ hai handle ở hai

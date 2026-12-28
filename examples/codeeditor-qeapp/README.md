@@ -8,11 +8,11 @@ frame.
 ```powershell
 # Thiết bị LinuxViolet (arm64 - mặc định manifest)
 python sdk\cli\qeaf.py build examples\codeeditor-qeapp --config all
-python sdk\cli\qeaf.py validate examples\codeeditor-qeapp\build\releases\codeeditor-qeapp.qeapp
+python sdk\cli\qeaf.py validate examples\codeeditor-qeapp\build\releases\codeeditor-qeapp.vqg
 
 # Host simulator (x86_64)
 python sdk\cli\qeaf.py build examples\codeeditor-qeapp --config release --target x86_64
-python sdk\cli\qeaf.py validate examples\codeeditor-qeapp\build\releases\codeeditor-qeapp-x86_64.qeapp
+python sdk\cli\qeaf.py validate examples\codeeditor-qeapp\build\releases\codeeditor-qeapp-x86_64.vqg
 
 python examples\codeeditor-qeapp\tests\test_project.py
 ```

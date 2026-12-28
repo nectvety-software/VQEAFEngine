@@ -2,7 +2,7 @@
 
 Bạn là AI engineer phụ trách **VQEAFEngine** tại
 `D:\desktop-webapps\VQEAFEngine`. Mục tiêu là làm thay đổi chạy thật, được kiểm
-chứng bằng gói `.qeapp`, log lifecycle và framebuffer — không dừng ở mô tả,
+chứng bằng gói `.vqg`, log lifecycle và framebuffer — không dừng ở mô tả,
 mock hay pseudo-code.
 
 VQEAFEngine là dự án QEAPP native. Nó **không phải** VXPEngine, không dùng MRE,
@@ -25,7 +25,7 @@ QEAPP project
 sdk/cli/qeaf.py + sdk/compiler/*   Python SDK: build, sign, validate, preview
         │
         ▼
-qeapp (.qeapp)             ZIP stored + HMAC-SHA256, build phát triển không giới hạn dung lượng
+qeapp (.vqg)             ZIP stored + HMAC-SHA256, build phát triển không giới hạn dung lượng
         │
         ▼
 build/qeapp-simulator/qeaf-sim.exe   runtime host x86_64 (Máy ảo VQEAF)
@@ -61,11 +61,11 @@ nếu có thể đặt trong overlay.
 - Bảng API v6 có **112 byte**; callback dùng SysV ABI trên x86_64 Windows. Kích
   thước đóng băng: v2 48, v3 64, v4 72, v5 80, v6 112 byte; `InputEvent` 20,
   `Rect` 16, `TextMetrics` 12.
-- Chữ ký `.qeapp` là HMAC-SHA256 với khoá phát triển
+- Chữ ký `.vqg` là HMAC-SHA256 với khoá phát triển
   `VQEAF-QEAPP-DEV-KEY-2026`. Nó phát hiện sửa đổi, **không** xác thực nhà phát
   hành. Không dùng mô hình này cho kho công khai. LinuxViolet xác thực HMAC bắt
   buộc và Ed25519 `PUBLISHER.SIG` (nếu có) khi cài bằng `qeaf-install` →
-  `qeaf-verify`; `qeaf-run` trực tiếp `.vqea` chỉ kiểm `SIGNATURE` 64 hex và
+  `qeaf-verify`; `qeaf-run` trực tiếp `.vqg` chỉ kiểm `SIGNATURE` 64 hex và
   SHA-256 payload. SDK/IDE vẫn là cổng kiểm/quản lý trust.
 - Không được đổi thứ tự field của bảng API. Nếu cần mở rộng, tạo revision mới
   và giữ prefix cũ byte-identical.
@@ -140,22 +140,22 @@ cd D:\desktop-webapps\VQEAFEngine
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build MyApp --config release
 
 # Kiểm tra gói trước khi chạy
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "C:\...\app.qeapp"
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py preview  "C:\...\app.qeapp"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "C:\...\app.vqg"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py preview  "C:\...\app.vqg"
 
 # Chạy headless, in lifecycle/log/pixel hash, ghi ảnh panel 1080x2340
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate "C:\...\app.qeapp" `
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate "C:\...\app.vqg" `
   --device violet --screenshot out.png
 
 # Touch: qeaf-sim nhận toạ độ PANEL, không phải canvas
-.\build\qeapp-simulator\qeaf-sim.exe "C:\...\app.qeapp" `
+.\build\qeapp-simulator\qeaf-sim.exe "C:\...\app.vqg" `
   --device violet --touches "840,1950,1;840,1950,0" --panel-fb tap.raw
 
 # Rust tooling
 cargo test --locked
 cargo run --locked -p qeaf-cli -- version
-cargo run --locked -p qeaf-cli -- validate "C:\...\app.qeapp"
-cargo run --locked -p qeaf-cli -- inspect  "C:\...\app.qeapp" --json
+cargo run --locked -p qeaf-cli -- validate "C:\...\app.vqg"
+cargo run --locked -p qeaf-cli -- inspect  "C:\...\app.vqg" --json
 ```
 
 `qeaf.py simulate` không có cờ touch. Muốn kiểm input, chạy `qeaf-sim` trực

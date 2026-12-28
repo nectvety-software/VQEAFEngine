@@ -1,4 +1,4 @@
-# neon-files — native `.qeapp` (ABI v6)
+# neon-files — native `.vqg` (ABI v6)
 
 The file manager from `../filemanager-qeapp-rust`, rebuilt as a real QEAPP
 module so it runs inside the device VM (`qeaf-sim.exe`) instead of as a desktop
@@ -42,7 +42,7 @@ rejected it with `load failed: too many exports` (limit 256).
 ## Run on the phone
 
 ```sh
-qeaf-install build/releases/neon-files.qeapp
+qeaf-install build/releases/neon-files.vqg
 qeaf-run /opt/apps/org.vqeaf.neon-files
 ```
 
@@ -52,7 +52,7 @@ The host simulator executes x86_64 modules only; build the x86_64 package first:
 
 ```sh
 .venv/Scripts/python.exe build.py --target x86_64
-../build/qeapp-simulator/qeaf-sim.exe build/releases/neon-files-x86_64.qeapp \
+../build/qeapp-simulator/qeaf-sim.exe build/releases/neon-files-x86_64.vqg \
     --fb frame.raw --touches "360,660,1;360,660,0"
 ```
 

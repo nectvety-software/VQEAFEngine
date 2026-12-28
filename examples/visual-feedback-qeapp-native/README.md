@@ -31,7 +31,7 @@ $env:QEAF_TEST_TICKS = "6"
 $env:QEAF_TICK_MS = "16"
 $env:QEAF_TEST_TOUCHES = "360,174,1"   # giữ nút Scale
 $env:QEAF_SNAPSHOT = "$env:TEMP\vf.ppm"
-.\sdk\simulator\win32\build\qeaf-run-host.exe examples\visual-feedback-qeapp-native\build\releases\visual-feedback-lab-x86_64.qeapp
+.\sdk\simulator\win32\build\qeaf-run-host.exe examples\visual-feedback-qeapp-native\build\releases\visual-feedback-lab-x86_64.vqg
 ```
 
 ## Kiểm chứng

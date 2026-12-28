@@ -15,7 +15,7 @@ VXPEngine** (05/12/2026). Sự cố đã được xử lý: `VXPEngine/main` đ�
 | | **VQEAFEngine** (dự án này) | **VXPEngine** (dự án khác) |
 |---|---|---|
 | Thư mục | `D:\desktop-webapps\VQEAFEngine` | `C:\Program Files\VXPEngine` (bản cài) |
-| Định dạng gói | `.qeapp`, `.vqea` | `.vxp` |
+| Định dạng gói | `.vqg` | `.vxp` |
 | Runtime | QEAF OS / Máy ảo VQEAF, ABI v6 | MRE / VXPEmu, `coremre` |
 | Toolchain | `qeaf.py`, `qenlink`, Zig, C/C++17 freestanding | ARM GCC (`arm-none-eabi`), MediaTek MRE SDK |
 | Ngôn ngữ UI | Python + PySide6 | Python + PySide6 *(dùng chung vỏ)* |

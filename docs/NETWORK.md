@@ -9,7 +9,7 @@ Tài liệu này mô tả hai tầng **chạy trong tiến trình host**:
 
 ## Giới hạn phải biết trước
 
-Đây **không** phải Android. Ứng dụng `.qeapp` chạy trong một sandbox rất hẹp:
+Đây **không** phải Android. Ứng dụng `.vqg` chạy trong một sandbox rất hẹp:
 
 - Bảng ABI v6 (`framework/application_api/qeaf_api.h`) có **15 hàm** vẽ/đọc
   file/quyền; ABI v7 thêm `write_file`, `list_dir`, `remove_file`, `now_ms`;

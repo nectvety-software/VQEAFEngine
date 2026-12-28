@@ -38,7 +38,7 @@ zoom/reset) and Settings → Accessibility → Font size. Reset clears
 `font_family`/`font_weight`/`font_italic` and sets `font_scale=100`; it does not
 reset `display_scale`.
 
-### QEAF apps (`.qeapp` under `qeaf-run`)
+### QEAF apps (`.vqg` under `qeaf-run`)
 
 - Only **font size** is exposed: `qeaf_font_scale_percent(api)` (ABI v8) reads
   `/opt/state/font_scale`, default 100, **clamped 85–150**; ABI v6/v7 or no v8
@@ -49,7 +49,7 @@ reset `display_scale`.
   separate zoom factor.
 - **ABI v8/v9 does not expose `font_family`, `font_weight` or `font_italic`.**
   Never claim the OS family/weight/italic apply, never read `/opt/state/font_*`
-  directly from a `.qeapp`, and keep using the app's own outline family
+  directly from a `.vqg`, and keep using the app's own outline family
   (`org.vqeafengine.fonts` / VQGraphies).
 - `manifest.font` / `fonts/font_catalog.json` are design/SDK metadata only;
   LinuxViolet and `qeaf-sim` never read them, and a framebuffer hash change does

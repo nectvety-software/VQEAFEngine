@@ -4,7 +4,7 @@
 **mô tả**, **giá**, và **nút giỏ hàng** kèm số lượng.
 
 Đây là dự án tham chiếu cho **toàn bộ đường đi** của một app QEAPP: thiết kế
-kéo-thả → sinh C → biên dịch freestanding → link `.qen` → đóng gói `.qeapp` →
+kéo-thả → sinh C → biên dịch freestanding → link `.qen` → đóng gói `.vqg` →
 chạy thật. Nếu bạn muốn biết "một app QEAPP trông như thế nào khi đã xong", đọc
 file này; muốn biết từng thành phần có những trường gì, đọc
 [`docs/COMPONENTS.md`](../../docs/COMPONENTS.md).
@@ -20,7 +20,7 @@ Nó cũng là nơi hai thành phần sau được thêm vào UI Designer để l
 
 ```powershell
 python sdk\cli\qeaf.py build examples\productlist-qeapp --config release
-python sdk\cli\qeaf.py validate examples\productlist-qeapp\build\releases\productlist-qeapp.qeapp
+python sdk\cli\qeaf.py validate examples\productlist-qeapp\build\releases\productlist-qeapp.vqg
 python -m unittest discover -s examples\productlist-qeapp\tests -v
 ```
 
@@ -152,7 +152,7 @@ zig cc -I framework/application_api -I examples/productlist-qeapp/src `
 
 PASS khi in `HARNESS OK (0 failures)`.
 
-**3. Gói thật** — `validate` trên `.qeapp` đã build, và `test_project.py` kiểm
+**3. Gói thật** — `validate` trên `.vqg` đã build, và `test_project.py` kiểm
 tra module export đủ `create/start/pause/resume/stop/destroy`.
 
 Vì sao cần harness: `qeaf simulate` **không chạy được** với dự án này —

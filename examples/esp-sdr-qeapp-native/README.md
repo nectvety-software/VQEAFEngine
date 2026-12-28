@@ -87,7 +87,7 @@ Nút điều khiển (toạ độ tâm để kiểm thử headless):
 Chạy trong host runner (chạm được chèn sau `start()`, trước vòng tick):
 
 ```powershell
-build\qeapp-host\qeaf-run-host.exe <thư-mục-đã-giải-nén-espsdr.qeapp>
+build\qeapp-host\qeaf-run-host.exe <thư-mục-đã-giải-nén-espsdr.vqg>
 # hoặc với biến môi trường
 $env:QEAF_HEADLESS="1"; $env:QEAF_TEST_TICKS="25"; $env:QEAF_TICK_MS="100"
 $env:QEAF_TEST_TOUCHES="189,1503,1;189,1503,0;572,1119,1;572,1119,0;300,251,1;300,251,0"
@@ -111,9 +111,9 @@ Snapshot khung hình: đặt `QEAF_SNAPSHOT=<tệp.ppm>`.
 
 ```powershell
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build "examples\esp-sdr-qeapp-native" --config release --target x86_64
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "examples\esp-sdr-qeapp-native\build\releases\espsdr.qeapp"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "examples\esp-sdr-qeapp-native\build\releases\espsdr.vqg"
 
-# arm64 cho thiết bị LinuxViolet -> build\releases\espsdr-arm64.qeapp
+# arm64 cho thiết bị LinuxViolet -> build\releases\espsdr-arm64.vqg
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build "examples\esp-sdr-qeapp-native" --config release --target arm64
 
 .\.venv\Scripts\python.exe examples\esp-sdr-qeapp-native\tests\test_project.py
@@ -123,8 +123,8 @@ Kết quả (bản 1.0.0):
 
 | Gói | Kích thước | Module | SHA-256 |
 | --- | --- | --- | --- |
-| `espsdr.qeapp` (arm64, thiết bị) | 421 935 B | `native/arm64/app.qen` 400 440 B | `2a654bf7378ea21cdc9b15d7192327d791e8a5f2f4fd50359e85b8bac14b5764` |
-| `espsdr-x86_64.qeapp` (host) | 380 474 B | `native/x86_64/app.qen` 359 000 B | `f6cf476f8274a9d4ef3e2ae2cb22b19c058c3495a7ea4c7fc6eae922009eb824` |
+| `espsdr.vqg` (arm64, thiết bị) | 421 935 B | `native/arm64/app.qen` 400 440 B | `2a654bf7378ea21cdc9b15d7192327d791e8a5f2f4fd50359e85b8bac14b5764` |
+| `espsdr-x86_64.vqg` (host) | 380 474 B | `native/x86_64/app.qen` 359 000 B | `f6cf476f8274a9d4ef3e2ae2cb22b19c058c3495a7ea4c7fc6eae922009eb824` |
 
 Cả hai qua `qeaf validate` → `QEAPP package valid`, chữ ký
 `development-hmac-sha256`, `bss` ≈ 539 KB (arena 8 MiB). `tests/test_project.py`

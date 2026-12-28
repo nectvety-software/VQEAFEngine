@@ -96,9 +96,10 @@ BUILD_TARGETS = (
     ("Clean", "fa5s.broom", "clean"),
 )
 QEAPP_BUILD_TARGETS = (
-    ("Build .qeapp", "fa5s.box", "qeapp_build"),
+    ("Build .vqg", "fa5s.box", "qeapp_build"),
     ("Run máy ảo QEAPP", "fa5s.play", "qeapp_run"),
-    ("Validate .qeapp", "fa5s.check-circle", "qeapp_validate"),
+    ("Validate .vqg", "fa5s.check-circle", "qeapp_validate"),
+    ("Build .vqg (bảo mật)", "fa5s.shield-alt", "qeapp_protect"),
     ("Clean", "fa5s.broom", "clean"),
 )
 
@@ -1190,7 +1191,7 @@ class MainWindow(QWidget):
             cli = qeapp_sdk.resolve_sdk_cli(project.path)
             if cli is None:
                 project_notices.append(
-                    "[QEAPP] Chưa tìm thấy SDK VQEAF — đặt VQEAF_SDK tới sdk/cli/qeaf.py để build .qeapp."
+                    "[QEAPP] Chưa tìm thấy SDK VQEAF — đặt VQEAF_SDK tới sdk/cli/qeaf.py để build .vqg."
                 )
             else:
                 project_notices.append(f"[QEAPP] SDK: {cli}")
@@ -1298,7 +1299,7 @@ class MainWindow(QWidget):
         layout.addStretch()
 
         self.run_button = self._command_button(
-            "RunBtn", "Run", "fa5s.play", "Build .qeapp rồi chạy máy ảo QEAPP (F6)",
+            "RunBtn", "Run", "fa5s.play", "Build .vqg rồi chạy máy ảo QEAPP (F6)",
             lambda: self._build_target("qeapp_run"),
         )
         layout.addWidget(self.run_button)
@@ -3037,6 +3038,8 @@ class MainWindow(QWidget):
                     ok = self.runner.run_qeapp(path)
                 elif command == "qeapp_validate":
                     ok = self.runner.validate_qeapp(path)
+                elif command == "qeapp_protect":
+                    ok = self.runner.build_qeapp(path, config="release", protect=True)
                 elif command == "clean":
                     ok = self.runner.clean(path)
                 else:
@@ -3111,9 +3114,12 @@ class MainWindow(QWidget):
         short_label = {
             "Build ARM (.vxp)": "ARM",
             "Build ARM Signed": "ARM Signed",
+            "Build .vqg": ".vqg",
             "Build .qeapp": ".qeapp",
             "Run máy ảo QEAPP": "Run VM",
             "Build .vqea": ".vqea",
+            "Validate .vqg": "Validate",
+            "Build .vqg (bảo mật)": ".vqg bảo mật",
             "Validate .qeapp": "Validate",
             "Clean": "Clean",
         }.get(label, label)

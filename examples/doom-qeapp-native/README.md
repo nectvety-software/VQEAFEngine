@@ -1,6 +1,6 @@
 # DOOM — native QEAPP (doomgeneric port)
 
-DOOM shareware (`doom1.wad`) running inside a `.qeapp` module. Doom keeps its
+DOOM shareware (`doom1.wad`) running inside a `.vqg` module. Doom keeps its
 native 320×200 palette framebuffer; the QEAF platform layer expands it to
 RGB565 and blits it at 3× into the 1560×720 landscape canvas (960×600,
 centred).
@@ -22,7 +22,7 @@ ceiling, so no environment override is needed:
 python sdk/cli/qeaf.py build examples/doom-qeapp-native --config release
 ```
 
-Output: `build/releases/vqeaf-doom.qeapp` (~4.8 MiB).
+Output: `build/releases/vqeaf-doom.vqg` (~4.8 MiB).
 
 ## Icon
 
@@ -56,7 +56,7 @@ LinuxViolet's `qen_loader.c` maps modules at `0x40000000`. A stock older
 ## Install
 
 ```sh
-/usr/bin/qeaf-install /opt/storage/doom.qeapp
+/usr/bin/qeaf-install /opt/storage/doom.vqg
 # restart nova-shell so it rescans /opt/apps, then tap DOOM
 ```
 

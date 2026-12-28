@@ -12,7 +12,7 @@ VQEAFEngine/
   sdk/                     Python SDK đang build gói
   sdk/cli/                 qeaf.py (create/build/validate/preview/simulate/sign), vqea.py
   sdk/compiler/            qecompile.py, qen.py, qenlink.py, qenrust.py, toolchain.py
-  sdk/qeapp/               đọc/kiểm gói .qeapp, chữ ký, publisher, device rules
+  sdk/qeapp/               đọc/kiểm gói .vqg, chữ ký, publisher, device rules
   sdk/rust/                crate no_std cho app Rust trong .qen
   sdk/simulator/           helper scanout cho qeaf-sim
   sdk/tools/               sim_arena_bound.py và công cụ SDK
@@ -48,13 +48,13 @@ Rust hiện có ba chỗ với ba mục đích khác nhau: `crates/` (tooling st
 | `product/vqeafengine/verify.py` | Smoke test bản đóng băng | **Có** |
 | `sdk/cli/qeaf.py` | Mặt tiền SDK: create/build/validate/preview/simulate/sign | **Có** |
 | `sdk/compiler/qen.py`, `qenlink.py`, `qecompile.py`, `qenrust.py` | Sinh/kiểm `.qen`, link PIC, orchestrate build | **Có** — giữ ABI/format |
-| `sdk/qeapp/` | Đọc/kiểm `.qeapp`, HMAC, publisher, device rules | **Có** |
+| `sdk/qeapp/` | Đọc/kiểm `.vqg`, HMAC, publisher, device rules | **Có** |
 | `sdk/rust/` | API no_std cho app `.qen` | **Có**, nhưng giữ hợp đồng ABI |
 | `crates/qeaf-format` | `.qen` + manifest cho tooling | **Có** — golden test với Python |
 | `crates/qeaf-zip` | ZIP reader/inflate | **Có** |
 | `crates/qeaf-sign` | SHA-256/HMAC | **Có** |
-| `crates/qeaf-pack` | `.qeapp` assembly/sign/verify | **Có** |
-| `crates/qeaf-vqea` | `.vqea` | **Có** |
+| `crates/qeaf-pack` | `.vqg` assembly/sign/verify | **Có** |
+| `crates/qeaf-vqea` | `bundle đời cũ` | **Có** |
 | `crates/qeaf-cli` | binary `vqeaf` | **Có** |
 | `framework/application_api/qeaf_api.h` | ABI v2–v6 đóng băng | **Có**, nhưng không đổi layout cũ |
 | `framework/application_api/qeaf_material.h` | Material helpers | **Có** |
@@ -120,7 +120,7 @@ khai báo id trong `manifest.json`. Host `qeaf-sim` hiện dùng font mặc đ�
 | `.qen` header và bảng import/export | `sdk/compiler/qen.py` + `crates/qeaf-format/src/qen.rs` |
 | Manifest và giới hạn | `sdk/cli/qeaf.py` + `crates/qeaf-format/src/manifest.rs` |
 | Đóng gói Rust (`vqeaf`) | `crates/qeaf-pack`, `crates/qeaf-cli` |
-| `.vqea` | `sdk/cli/vqea.py` + `crates/qeaf-vqea` |
+| `bundle đời cũ` | `sdk/cli/vqea.py` + `crates/qeaf-vqea` |
 | Máy ảo, khung thiết bị, touch | `simulator/`, `docs/VM.md`, `build/qeapp-simulator/qeaf-sim.exe` |
 | Designer và live sync | `app/widgets/ui_designer*.py`, `app_overlay/live_design_sync.py` |
 | Font trong IDE/preview | `app/font_manager.py`, `docs/FONTS.md` |

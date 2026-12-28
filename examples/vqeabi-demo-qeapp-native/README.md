@@ -49,7 +49,7 @@ LinuxViolet host runtime:
 
 ```bash
 cd /mnt/d/os-system/LinuxViolet/tools/qeaf
-QEAF_HEADLESS=1 ./qeaf-run-host /mnt/d/desktop-webapps/VQEAFEngine/examples/vqeabi-demo-qeapp-native/build/releases/vqgraphies-demo-x86_64.qeapp
+QEAF_HEADLESS=1 ./qeaf-run-host /mnt/d/desktop-webapps/VQEAFEngine/examples/vqeabi-demo-qeapp-native/build/releases/vqgraphies-demo-x86_64.vqg
 ```
 
 Expected log lines (the page's own lines are prefixed `vqg-demo:`):

@@ -5,7 +5,7 @@ mã, đọc template, luồng build, API runtime và mã hiện có. Giữ đún
 720×1560, đúng ABI v6 và đúng cơ chế Material Design.
 
 Không dùng MRE, `.vxp`, VXPEmu, `coremre`, ARM GCC hay S30+. Định dạng đầu ra là
-`.qeapp`, entry là `.qen` đúng kiến trúc đích: **x86_64 cho host simulator**,
+`.vqg`, entry là `.qen` đúng kiến trúc đích: **x86_64 cho host simulator**,
 **arm64 cho điện thoại thật** (xem mục chọn kiến trúc bên dưới).
 
 OS đích duy nhất là **LinuxViolet** (`D:\os-system\LinuxViolet` hoặc
@@ -34,7 +34,7 @@ packaging/        package.json với format=qeapp-packaging, format_version=1
 
 Không khai báo quyền không dùng.
 
-## Chọn kiến trúc `.qeapp`: x86_64 hay arm64
+## Chọn kiến trúc `.vqg`: x86_64 hay arm64
 
 Kiến trúc phải khớp **nơi chạy**, không phải nơi dev:
 
@@ -49,7 +49,7 @@ Quy tắc:
   `arm64`.
 - `--target` chỉ đổi manifest **bên trong gói**, không sửa `manifest.json` trên
   đĩa. Khi target khác kiến trúc manifest nguồn, tên file có hậu tố
-  `-arm64`/`-x86_64`; **manifest trong `.qeapp` là nguồn sự thật**, không đoán
+  `-arm64`/`-x86_64`; **manifest trong `.vqg` là nguồn sự thật**, không đoán
   theo tên file.
 - Không cài gói `x86_64` lên máy `arm64`: loader báo `ARCH_UNSUPPORTED`
   ("Ứng dụng chỉ hỗ trợ kiến trúc x86_64; thiết bị này cần arm64").
@@ -62,7 +62,7 @@ Quy tắc:
 - Kiểm tra nhanh manifest trong gói:
 
   ```powershell
-  python -c "import zipfile,json; m=json.loads(zipfile.ZipFile(r'app.qeapp').read('manifest.json')); print(m['architecture'], m['entry'])"
+  python -c "import zipfile,json; m=json.loads(zipfile.ZipFile(r'app.vqg').read('manifest.json')); print(m['architecture'], m['entry'])"
   ```
 
 ## Khởi động và vẽ chia lát
@@ -157,8 +157,8 @@ Không báo xong nếu chưa chạy gói thật.
 
 ```powershell
 cd D:\desktop-webapps\VQEAFEngine
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "...\build\releases\app.qeapp"
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate "...\app.qeapp" `
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "...\build\releases\app.vqg"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py simulate "...\app.vqg" `
     --device violet --screenshot out.png
 ```
 
@@ -179,10 +179,10 @@ trực tiếp với **toạ độ panel** (canvas × 1.5):
 
 ```powershell
 # trước
-.\build\qeapp-simulator\qeaf-sim.exe "...\app.qeapp" --device violet --fb before.raw
+.\build\qeapp-simulator\qeaf-sim.exe "...\app.vqg" --device violet --fb before.raw
 
 # chạm canvas (360,1162) -> panel (540,1743)
-.\build\qeapp-simulator\qeaf-sim.exe "...\app.qeapp" --device violet `
+.\build\qeapp-simulator\qeaf-sim.exe "...\app.vqg" --device violet `
     --touches "540,1743,1;540,1743,0" --fb after.raw
 ```
 

@@ -458,7 +458,7 @@ def write_bundle(entries: dict[str, bytes], output: Path,
                 if _over(max_entry, len(data)):
                     raise VQEAError("ENTRY_TOO_LARGE", name)
                 info = zipfile.ZipInfo(name, date_time=ZIP_TIME)
-                info.compress_type = (zipfile.ZIP_STORED if name.endswith(".qeapp")
+                info.compress_type = (zipfile.ZIP_STORED if name.endswith((".vqg", ".qeapp"))
                                       or name == SIGNATURE_NAME else zipfile.ZIP_DEFLATED)
                 info.external_attr = 0o644 << 16
                 archive.writestr(info, data)
@@ -713,7 +713,9 @@ def build_bundle(project: Path, config: str, *,
         raise VQEAError("CONFIG_INVALID", config)
     package_name = _package_name(project)
     folder = "releases" if config == "release" else "debug"
-    package = project / "build" / folder / f"{package_name}.qeapp"
+    package = project / "build" / folder / f"{package_name}.vqg"
+    if not package.is_file() and no_build:
+        package = project / "build" / folder / f"{package_name}.qeapp"
     if not no_build:
         if sdk_cli is None:
             raise VQEAError("SDK_NOT_FOUND", "cannot build without qeaf.py")

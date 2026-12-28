@@ -117,6 +117,8 @@ def validate_packaging(config):
         if unknown:
             raise ValueError("unknown libraries: %s (known: %s)"
                              % (", ".join(unknown), ", ".join(KNOWN_LIBRARIES)))
+    if "protect" in config and not isinstance(config["protect"], bool):
+        raise ValueError("protect must be a boolean (true or false)")
     return name
 
 
@@ -146,6 +148,14 @@ def load_qenlink():
 def load_qenrust():
     source = Path(__file__).resolve().with_name("qenrust.py")
     spec = importlib.util.spec_from_file_location("qeaf_qenrust", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_qenseal():
+    source = Path(__file__).resolve().with_name("qenseal.py")
+    spec = importlib.util.spec_from_file_location("qeaf_qenseal", source)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -230,19 +240,22 @@ def _run_native_compile(cmd, label):
 
 
 def compile_native(qen, project, arch, c_sources, entry, abi_version=6,
-                   libraries=()):
+                   libraries=(), protect=False):
     """Compile freestanding PIC C sources into a real .qen module.
 
     @p libraries lists bundled libraries from packaging/package.json
     (`libraries`: ["vqgraphies"]). With "vqgraphies" the module also links
     the VQGraphies engine, QEAF components, VQEABI bridge, default lifecycle,
     freestanding libc and the embedded Montserrat font; app sources get the
-    library include paths.
+    library include paths. When @p protect is true, code/rodata/data of the
+    application are encrypted in-module (see qenseal.py) behind a standard
+    QEN1 header with `qseal_wrap_*` lifecycle entry points.
     """
     if arch not in NATIVE_TARGETS:
         raise ValueError("unsupported native architecture: %s" % arch)
-    if abi_version not in qen.SUPPORTED_ABI_VERSIONS:
-        raise ValueError("unsupported native abi_version: %s" % abi_version)
+    if abi_version not in qen.SUPPORTED_ABI_VERSIONS or not 2 <= abi_version <= 11:
+        raise ValueError("native abi_version must be between 2 and 11 (QEAF OS .qen modules support ABI 2..11), got %s"
+                         % abi_version)
     libraries = tuple(libraries or ())
     unknown = [name for name in libraries if name not in KNOWN_LIBRARIES]
     if unknown:
@@ -279,25 +292,52 @@ def compile_native(qen, project, arch, c_sources, entry, abi_version=6,
                                          includes=extra_includes)
             _run_native_compile(cmd, source.name)
             objects.append(obj)
-        linked = qenlink.link_objects(objects, arch)
-    if not linked["code"]:
-        raise ValueError("native module has no code section")
-    module = qen.build_module(linked["code"], linked["rodata"], linked["data"],
-                              linked["bss_size"], linked["exports"], arch=arch,
-                              min_api=abi_version, abi_version=abi_version,
-                              entry_offset=linked["entry_offset"])
+        if protect:
+            module = load_qenseal().seal_objects(
+                qen, qenlink, zig, arch, abi_version, objects, temp_path)
+        else:
+            linked = qenlink.link_objects(objects, arch)
+            if not linked["code"]:
+                raise ValueError("native module has no code section")
+            module = qen.build_module(
+                linked["code"], linked["rodata"], linked["data"],
+                linked["bss_size"], linked["exports"], arch=arch,
+                min_api=abi_version, abi_version=abi_version,
+                entry_offset=linked["entry_offset"])
     output = project / entry
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(module)
     return module
 
 
-def compile_project(project, mode, sdk, target=None):
+def resolve_protect(config, protect=None):
+    """Tri-state --protect flag > package.json "protect" > VQEAF_PROTECT env."""
+    if protect is None:
+        if isinstance(config.get("protect"), bool):
+            protect = config["protect"]
+        elif os.environ.get("VQEAF_PROTECT", "").strip().lower() in ("1", "true", "yes", "on"):
+            protect = True
+        else:
+            protect = False
+    return bool(protect)
+
+
+def compile_project(project, mode, sdk, target=None, output=None, protect=None):
     if mode not in ("release", "debug"):
         raise ValueError("Build mode must be release or debug")
+    output_path = None
+    if output is not None:
+        output_path = Path(output).expanduser()
+        if not output_path.is_absolute():
+            output_path = (Path.cwd() / output_path).resolve()
+        else:
+            output_path = output_path.resolve()
+        if output_path.suffix.lower() not in (".vqg", ".qeapp"):
+            raise ValueError("--output must end with .vqg (or .qeapp for legacy script projects)")
     project = project.resolve()
     config = json.loads(project_file(project, "packaging/package.json").read_bytes())
     package_name = validate_packaging(config)
+    protect = resolve_protect(config, protect)
     manifest_data = project_file(project, "manifest.json").read_bytes()
     manifest = json.loads(manifest_data)
     errors = sdk.validate_manifest(manifest)
@@ -327,6 +367,8 @@ def compile_project(project, mode, sdk, target=None):
             if errors:
                 raise ValueError("\n".join(errors))
     native = manifest.get("runtime") == "native" or str(entry).endswith(".qen")
+    if protect and not native:
+        raise ValueError("--protect only applies to native format_version 2 .vqg projects")
     if target_arch and not native:
         raise ValueError("--target only applies to native QEAPP projects")
     language = None
@@ -369,8 +411,8 @@ def compile_project(project, mode, sdk, target=None):
         qen = load_qen()
         arch = canonical_arch((manifest.get("architecture") or ["arm64"])[0])
         abi_version = int(manifest.get("abi_version") or 6)
-        if abi_version not in qen.SUPPORTED_ABI_VERSIONS:
-            raise ValueError("native abi_version must be 2..10, got %s"
+        if abi_version not in qen.SUPPORTED_ABI_VERSIONS or not 2 <= abi_version <= 11:
+            raise ValueError("native abi_version must be between 2 and 11 (QEAF OS .qen modules support ABI 2..11), got %s"
                              % abi_version)
         language = config.get("language")
         if language not in (None, "c", "rust"):
@@ -394,12 +436,22 @@ def compile_project(project, mode, sdk, target=None):
             local_sdk = project / "sdk" / "rust" / "src"
             module = load_qenrust().compile_rust(
                 qen, load_qenlink(), sdk, project, arch, entry, abi_version,
-                mode, local_sdk if local_sdk.is_dir() else None)
+                mode, local_sdk if local_sdk.is_dir() else None, protect=protect)
         elif c_sources:
             module = compile_native(qen, project, arch, c_sources, entry,
                                     abi_version,
-                                    libraries=config.get("libraries") or ())
+                                    libraries=config.get("libraries") or (),
+                                    protect=protect)
         elif entry_path.is_file():
+            if protect:
+                # Projects built by an external toolchain (for example the C++
+                # Open City game) ship a prebuilt `.qen` and keep their sources
+                # outside src/, so there are no objects for qenseal to encrypt.
+                # Package the module as-is instead of failing the whole build;
+                # the notice names the file so the caller knows it is unsealed.
+                print("[protect] %s is a prebuilt module and cannot be sealed "
+                      "without C or Rust sources under src/; packaging it as-is"
+                      % entry, file=sys.stderr)
             module = project_file(project, entry).read_bytes()
         else:
             # No sources and no prebuilt module. This used to fall through to
@@ -434,7 +486,7 @@ def compile_project(project, mode, sdk, target=None):
     if icon != "assets/icon.rgba" or icon not in entries or len(entries[icon]) != 64 * 64 * 4:
         raise ValueError("Runtime icon must be assets/icon.rgba, 64x64 BGRA (16384 bytes)")
 
-    if mode == "debug":
+    if mode == "debug" and not protect:
         source_map = {"format": "qe-debug", "format_version": 1,
                       "entry": entry, "lines": mapping}
         entries["debug/source-map.json"] = (
@@ -463,8 +515,24 @@ def compile_project(project, mode, sdk, target=None):
     output_dir = project / "build" / ("releases" if mode == "release" else "debug")
     output_dir.mkdir(parents=True, exist_ok=True)
     suffix = "-%s" % target_arch if target_arch and target_arch != project_arch else ""
-    output = output_dir / f"{package_name}{suffix}.qeapp"
-    with tempfile.TemporaryDirectory(prefix="qecompile-", dir=output_dir) as temp:
+    # .vqg is the compiled QEAF app package (signed ZIP with manifest.json,
+    # native/<arch>/app.qen, assets/icon.rgba, SIGNATURE and optional
+    # PUBLISHER.SIG — byte-compatible with .qeapp). QEAF Os installs and runs
+    # native format_version 2 .vqg exclusively. Legacy format_version 1 .qe
+    # scripts are NOT accepted by nova-package, so they keep the .qeapp name
+    # instead of masquerading as an installable .vqg.
+    ext = ".vqg" if native else ".qeapp"
+    if output_path is not None:
+        if native and output_path.suffix.lower() != ".vqg":
+            raise ValueError("native format_version 2 projects must output .vqg, got %s" % output_path)
+        output = output_path
+    else:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        output = output_dir / f"{package_name}{suffix}{ext}"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    # Temp dir lives beside the destination so Path.replace is same-volume atomic
+    # even when --output points at another Windows drive.
+    with tempfile.TemporaryDirectory(prefix="qecompile-", dir=output.parent) as temp:
         package = Path(temp) / output.name
         with zipfile.ZipFile(package, "w", zipfile.ZIP_STORED) as archive:
             for name, data in sorted(entries.items()):
@@ -482,22 +550,39 @@ def compile_project(project, mode, sdk, target=None):
             sdk.load_qeapp().preview_package(package)
         package.replace(output)
     print(f"{mode}: compiled {len(sources)} sources, signed and validated {output}")
+    if protect:
+        print("protect: ChaCha20-encrypted code/rodata/data inside a standard QEN1 .qen"
+              " (decrypts in RAM on first lifecycle call; debug source files omitted)")
+    if not native:
+        print("note: format_version 1 script package uses .qeapp for legacy tooling; "
+              "QEAF OS (nova-package) installs native format_version 2 .qen packages (.vqg).")
     return output
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Compile declarative QEAPP sources and libraries")
+    parser = argparse.ArgumentParser(description="Compile QEAPP projects into signed packages (.vqg native, .qeapp legacy script)")
     parser.add_argument("--config", choices=("release", "debug", "all"), default="all")
     parser.add_argument("--target", choices=("arm64", "aarch64", "x86_64"),
                         default=None, help="Override the native architecture")
     parser.add_argument("--project", type=Path, default=Path.cwd())
+    parser.add_argument("--output", "-o", type=Path, default=None,
+                        help="Write package to this path (requires a single --config, not 'all')")
+    parser.add_argument("--protect", dest="protect", action="store_true", default=None,
+                        help="Encrypt native .qen code/rodata/data with a fresh ChaCha20 key "
+                             "(standard QEN1 header, decrypts in RAM at runtime)")
+    parser.add_argument("--no-protect", dest="protect", action="store_false",
+                        help="Override packaging/package.json protect=true for this build")
     parser.add_argument("--sdk", type=Path,
                         default=Path(__file__).resolve().parents[1] / "cli" / "qeaf.py")
     args = parser.parse_args(argv)
+    if args.output is not None and args.config == "all":
+        print("ERROR: --output requires a single --config (release or debug), not 'all'", file=sys.stderr)
+        return 1
     try:
         sdk = load_sdk(args.sdk)
         for mode in (("release", "debug") if args.config == "all" else (args.config,)):
-            compile_project(args.project, mode, sdk, target=args.target)
+            compile_project(args.project, mode, sdk, target=args.target,
+                            output=args.output, protect=args.protect)
     except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

@@ -152,9 +152,9 @@ class ArenaBoundToolTests(unittest.TestCase):
         if built.returncode != 0:
             raise unittest.SkipTest("build failed (no toolchain?):\n"
                                     + (built.stdout + built.stderr)[-1200:])
-        produced = list(project.glob("build/releases/*.qeapp"))
+        produced = list(project.glob("build/releases/*.vqg"))
         if not produced:
-            raise unittest.SkipTest("build produced no .qeapp")
+            raise unittest.SkipTest("build produced no .vqg")
         shutil.copy2(produced[0], package)
 
         # The whole point: this package is over the old bound.

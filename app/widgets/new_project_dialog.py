@@ -39,9 +39,9 @@ class NewProjectDialog(CustomDialog):
     ACTION_CREATE_OPEN = "create_open"
 
     KIND_PRESETS = {
-        "QEAPP native — C/.qen (khuyên dùng)": "qeapp-native",
-        "QEAPP native — Rust/.qen": "qeapp-rust",
-        "QEAPP — .qe (khai báo, chạy trên thiết bị)": "qeapp",
+        "QEAPP native — C/.qen → .vqg (khuyên dùng)": "qeapp-native",
+        "QEAPP native — Rust/.qen → .vqg": "qeapp-rust",
+        "QEAPP script cũ — .qe → .qeapp (không cài QEAF OS)": "qeapp",
     }
 
     def __init__(self, default_path: str, parent=None):
@@ -54,7 +54,7 @@ class NewProjectDialog(CustomDialog):
         self.intro_label = QLabel(
             "Khởi tạo project QEAPP native ABI v6 như template_qeapp_native "
             "(manifest.json, src/main.c, native/arm64/app.qen, assets/, packaging/, compiler/, build.py, tests/); "
-            "Build .qeapp cho thiết bị arm64, Run tự build x86_64 cho máy ảo QEAPP (qeaf-sim)."
+            "Build .vqg cài được trên QEAF OS (arm64), Run tự build x86_64 cho máy ảo QEAPP (qeaf-sim)."
         )
         self.intro_label.setObjectName("DialogDescription")
         self.intro_label.setWordWrap(True)
@@ -82,7 +82,7 @@ class NewProjectDialog(CustomDialog):
         self.kind_combo = QComboBox()
         self.kind_combo.addItems(self.KIND_PRESETS.keys())
         self.kind_combo.setToolTip(
-            "QEAPP: cấu trúc như examples/hello-qeapp, build .qeapp bằng SDK VQEAF và chạy máy ảo QEAPP.\n"
+            "QEAPP: cấu trúc như examples/hello-qeapp, build .vqg (native) bằng SDK VQEAF và chạy máy ảo QEAPP.\n"
             "MRE VXP: khung C/coremre cũ, build ARM .vxp và chạy VXPEmu."
         )
         self.add_body_widget(self.kind_combo)
@@ -220,7 +220,7 @@ class NewProjectDialog(CustomDialog):
 
     @property
     def template_key(self) -> str:
-        return self.KIND_PRESETS.get(self.kind_combo.currentText(), "qeapp")
+        return self.KIND_PRESETS.get(self.kind_combo.currentText(), "qeapp-native")
 
     @property
     def is_qeapp(self) -> bool:
@@ -277,16 +277,15 @@ class NewProjectDialog(CustomDialog):
         if qeapp:
             self.intro_label.setText(
                 "Khởi tạo project QEAPP native ABI v6 như template_qeapp_rust "
-                "(src/main.rs, sdk/rust/, native/arm64/app.qen); Build .qeapp cho thiết bị arm64, "
+                "(src/main.rs, sdk/rust/, native/arm64/app.qen); Build .vqg cho QEAF OS arm64, "
                 "Run tự build x86_64 cho máy ảo QEAPP (qeaf-sim)."
                 if self.template_key == "qeapp-rust" else
                 "Khởi tạo project QEAPP native ABI v6 như template_qeapp_native "
-                "(src/main.c, native/arm64/app.qen); Build .qeapp cho thiết bị arm64, "
+                "(src/main.c, native/arm64/app.qen); Build .vqg cho QEAF OS arm64, "
                 "Run tự build x86_64 cho máy ảo QEAPP (qeaf-sim)."
                 if self.template_key == "qeapp-native" else
-                "Khởi tạo project QEAPP khai báo theo cấu trúc examples/hello-qeapp "
-                "(manifest.json, src/main.qe, libs/, assets/, packaging/, compiler/, build.py, tests/). "
-                "Build/validate .qeapp trên host; gói .qe v1 chạy trên thiết bị violet."
+                "Dự án kịch bản khai báo format_version 1 cũ (src/main.qe). "
+                "Build ra <tên>.qeapp cho công cụ cũ — KHÔNG phải gói .vqg format 2 mà nova-package của QEAF OS cài đặt."
             )
         else:
             self.intro_label.setText(
@@ -354,13 +353,14 @@ class NewProjectDialog(CustomDialog):
         name = self.project_name or "Tên dự án"
         base = self.base_directory or "Thư mục lưu"
         if self.is_qeapp:
-            kind = ("QEAPP native Rust (.qen)" if self.template_key == "qeapp-rust" else
-                    "QEAPP native C (.qen)" if self.template_key == "qeapp-native" else
-                    "QEAPP (.qe)")
+            kind = ("QEAPP native Rust (.qen → .vqg)" if self.template_key == "qeapp-rust" else
+                    "QEAPP native C (.qen → .vqg)" if self.template_key == "qeapp-native" else
+                    "QEAPP script cũ (.qe → .qeapp)")
+            ext_label = ".qeapp (cũ)" if self.template_key == "qeapp" else ".vqg"
             self.preview_path.setText(
                 f"Tạo tại: {Path(base) / name}\n"
                 f"Package: {self.package_name or self._last_auto_package}  •  {kind}\n"
-                f"Build: .qeapp  •  Máy ảo QEAPP (qeaf-sim)"
+                f"Build: {ext_label}  •  Máy ảo QEAPP (qeaf-sim)"
             )
         else:
             native = "C/C++ coremre" if self.native_enabled else "chỉ tài nguyên"

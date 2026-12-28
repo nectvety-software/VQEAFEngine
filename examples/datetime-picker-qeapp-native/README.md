@@ -32,7 +32,7 @@ $env:QEAF_HEADLESS = "1"
 $env:QEAF_TEST_TICKS = "30"
 $env:QEAF_TICK_MS = "16"
 $env:QEAF_SNAPSHOT = "$env:TEMP\schedule.ppm"
-.\sdk\simulator\win32\build\qeaf-run-host.exe examples\datetime-picker-qeapp-native\build\releases\schedule-x86_64.qeapp
+.\sdk\simulator\win32\build\qeaf-run-host.exe examples\datetime-picker-qeapp-native\build\releases\schedule-x86_64.vqg
 ```
 
 ## Kiểm chứng

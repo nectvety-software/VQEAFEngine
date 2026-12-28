@@ -23,7 +23,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ai/agents/check-repo-identit
 
 | | VQEAFEngine (đây) | VXPEngine |
 |---|---|---|
-| Gói | `.qeapp`, `.vqea` | `.vxp` |
+| Gói | `.vqg` | `.vxp` |
 | Runtime | QEAF OS / VM VQEAF, ABI v6 | MRE / VXPEmu, `coremre` |
 | Toolchain | `qeaf.py`, `qenlink`, Zig | ARM GCC, MediaTek MRE SDK |
 | Phiên bản | 1.0.0 | 2.0.0 |

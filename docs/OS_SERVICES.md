@@ -93,7 +93,7 @@ int percent = qeaf_font_scale_percent(api); /* 85..150, mặc định 100 */
 - **Giới hạn phạm vi:** ABI v8/v9 chỉ ánh xạ **cỡ chữ** xuống QEAF. Các cài
   đặt `font_family`, `font_weight`, `font_italic` và zoom bố cục
   `display_scale` của shell chỉ dành cho native OS (`nv_text`/`nv_textw`,
-  `shell_font`, `SDP()`); `.qeapp` không có API cho chúng, không được đọc trực
+  `shell_font`, `SDP()`); `.vqg` không có API cho chúng, không được đọc trực
   tiếp `/opt/state/font_*` và không được tuyên bố đã theo cài đặt đó. Nguồn sự
   thật đầy đủ: `D:\os-system\LinuxViolet\docs\fonts.md`.
 

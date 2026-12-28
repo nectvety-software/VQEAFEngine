@@ -20,7 +20,7 @@ VQEAFEngine.
 ## Chạy máy ảo
 
 Trong IDE, chọn **Run Máy ảo VQEAF** ở thanh build của dự án QEAPP. Mục tiêu này
-build `.qeapp` bản release trước, sau đó mở simulator với gói vừa tạo. Nút play
+build `.vqg` bản release trước, sau đó mở simulator với gói vừa tạo. Nút play
 trong cửa sổ máy ảo chạy lại hoặc dừng ứng dụng hiện tại.
 
 Lệnh SDK tương đương:
@@ -28,11 +28,11 @@ Lệnh SDK tương đương:
 ```powershell
 # Bản cài: simulator đóng gói sẵn
 & "C:\Program Files\VQEAFEngine\build\qeapp-simulator\qeaf-sim.exe" `
-    "D:\Projects\Demo\build\releases\demo.qeapp" --device violet --ui
+    "D:\Projects\Demo\build\releases\demo.vqg" --device violet --ui
 
 # Bản mã nguồn: SDK tự dựng simulator nếu có mã nguồn, không thì dùng bản có sẵn
 python sdk\cli\qeaf.py simulate `
-    "D:\Projects\Demo\build\releases\demo.qeapp" --device violet --ui
+    "D:\Projects\Demo\build\releases\demo.vqg" --device violet --ui
 ```
 
 > **Simulator dựng từ mã nguồn trong kho này** (`sdk/simulator/win32/`): bản
@@ -65,8 +65,8 @@ của thiết bị. Nhờ vậy kiểm tra giao diện trên CI hoặc trên má
 hình mà không cần mở cửa sổ:
 
 ```powershell
-python sdk\cli\qeaf.py simulate "...\demo.qeapp" --screenshot out.png
-python sdk\cli\qeaf.py simulate "...\demo.qeapp" --screenshot out.bmp
+python sdk\cli\qeaf.py simulate "...\demo.vqg" --screenshot out.png
+python sdk\cli\qeaf.py simulate "...\demo.vqg" --screenshot out.bmp
 ```
 
 Ảnh có kích thước **panel** (1080×2340 với `violet`), không phải canvas
@@ -80,7 +80,7 @@ có `--device` — thiếu cờ đó trước đây cho ra tệp rỗng mà khô
 framebuffer **canvas** để assert pixel/màu, chạy simulator trực tiếp:
 
 ```powershell
-.\build\qeapp-simulator\qeaf-sim.exe "...\demo.qeapp" --device violet --fb out.raw
+.\build\qeapp-simulator\qeaf-sim.exe "...\demo.vqg" --device violet --fb out.raw
 ```
 
 `--fb` ghi XRGB8888 canvas 720×1560 theo thứ tự byte **B, G, R, X**. `--panel-fb`
@@ -93,7 +93,7 @@ profile `violet` là 1.5× canvas, nên một điểm canvas `(560, 1300)` tươ
 panel `(840, 1950)`:
 
 ```powershell
-& "...\qeaf-sim.exe" "...\demo.qeapp" --device violet --touches "840,1950,1"
+& "...\qeaf-sim.exe" "...\demo.vqg" --device violet --touches "840,1950,1"
 ```
 
 Hai toạ độ này không thay thế nhau được. Nếu chạm bằng số canvas cho `qeaf-sim`,
@@ -111,7 +111,7 @@ bên phải gồm:
 | Nút | Tác dụng |
 | --- | --- |
 | Chạy / dừng | Chạy lại hoặc dừng QEAPP đang mở |
-| Nạp `.qeapp` | Chọn một gói khác và nạp vào máy ảo |
+| Nạp `.vqg` | Chọn một gói khác và nạp vào máy ảo |
 | Chụp màn hình | Lưu PNG vào `Pictures\Máy ảo VQEAF` |
 | Mở thư mục | Mở thư mục ảnh/video đã chụp |
 | Quay video | Ghi 10 FPS rồi mã hoá MP4 bằng ffmpeg |
@@ -141,9 +141,9 @@ LinuxViolet (giao diện chính hiện tại, `tools/shell-vq/*`) đóng gói tr
    nên shell vào thẳng màn hình khoá.
 2. Home (`home`): thanh tìm kiếm mở ngăn ứng dụng (`apps`); ô cuối của dock mở
    `settings`; chạm icon trên lưới (4 cột × 2 hàng dưới ba widget) chạy
-   `.qeapp`; vuốt lên từ dock mở ngăn ứng dụng; vuốt xuống từ thanh trạng thái
+   `.vqg`; vuốt lên từ dock mở ngăn ứng dụng; vuốt xuống từ thanh trạng thái
    mở trung tâm điều khiển (`control`).
-3. Ngăn ứng dụng (`apps`, 4 cột): chạm icon chạy `.qeapp` thật đi kèm
+3. Ngăn ứng dụng (`apps`, 4 cột): chạm icon chạy `.vqg` thật đi kèm
    (`hello`, `inputprobe`, `layout`, `probe`, `weight`, `hello-x86_64`); vuốt
    xuống trả về Home.
 4. Trung tâm điều khiển (`control`): bánh răng hoặc nút **Cài đặt** mở
@@ -173,7 +173,7 @@ kiếm sau nên nó nhận chạm trước (đúng thứ tự node của shell).
 
 Khi máy ảo đang chạy đúng dự án đang mở, mỗi lần designer tự lưu
 `design/ui.json` + `src/ui_design.c/h`, IDE chờ 250 ms rồi dừng simulator,
-build lại `.qeapp` và mở lại máy ảo. Chi tiết luồng và giới hạn ở
+build lại `.vqg` và mở lại máy ảo. Chi tiết luồng và giới hạn ở
 [Thiết kế giao diện QEAPP](UI_DESIGNER.md#đồng-bộ-thời-gian-thực).
 
 ## Xử lý sự cố
@@ -183,7 +183,7 @@ build lại `.qeapp` và mở lại máy ảo. Chi tiết luồng và giới h�
 | `Không tìm thấy cửa sổ Máy ảo VQEAF` | Thiếu `--ui`, simulator thoát sớm, hoặc cửa sổ không xuất hiện trong 15 s |
 | `Không tìm thấy ffmpeg để quay video` | `ffmpeg.exe` không có trong bản cài và không có trong `PATH` |
 | `Máy ảo đã đóng (mã …)` | Ứng dụng thoát hoặc simulator bị dừng; xem log console của dự án |
-| Cửa sổ trắng/đen, không có giao diện | Gói `.qeapp` sai ABI hoặc thiếu tài nguyên; chạy **Validate .qeapp** |
+| Cửa sổ trắng/đen, không có giao diện | Gói `.vqg` sai ABI hoặc thiếu tài nguyên; chạy **Validate .vqg** |
 
 ## Tệp liên quan
 
@@ -192,7 +192,7 @@ build lại `.qeapp` và mở lại máy ảo. Chi tiết luồng và giới h�
 - `product/vqeafengine/app_overlay/vqeaf_touch.py` — cầu chạm Win32.
 - `product/vqeafengine/app_overlay/os_assets/` — 7 màn hình shell VQE
   LinuxViolet (`apps`, `control`, `home`, `lock`, `power`, `recents`,
-  `settings`) và các `.qeapp` mẫu. `prepare_app.py` chặn mọi ảnh không phải PNG
+  `settings`) và các `.vqg` mẫu. `prepare_app.py` chặn mọi ảnh không phải PNG
   720×1560 và đối chiếu danh sách đã stage với `OS_SCREENS`.
 - `app/native_window.py` — tìm, nhúng và căn cửa sổ simulator.
 - `app/qeapp_runner.py` — build, chạy và tải lại máy ảo.

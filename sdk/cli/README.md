@@ -1,33 +1,56 @@
 # QEAF SDK CLI
 
-## Create and build
+## Create and build `.vqg` (QEAF OS installable)
 
 Run from this repository root (the folder containing `sdk/` and `framework/`):
 
 ```text
 python sdk/cli/qeaf.py create my-app --id org.example.hello --package-name hello-qeapp
-python sdk/cli/qeaf.py build my-app --config all
-python sdk/cli/qeaf.py validate my-app/build/releases/hello-qeapp.qeapp
-python sdk/cli/qeaf.py validate my-app/build/debug/hello-qeapp.qeapp
+python sdk/cli/qeaf.py build my-app --config release
+python sdk/cli/qeaf.py validate my-app/build/releases/hello-qeapp.vqg --device violet
+python sdk/cli/qeaf.py validate my-app/build/debug/hello-qeapp.vqg   # after --config all
 ```
 
 `create <project-path> [--id org.example.app] [--package-name app-name]`
-creates a new scaffold only; it refuses an existing directory. Defaults are
-derived from the project directory basename. Older flat runtime examples are
-not the new scaffold; see [the template](../templates/hello-qeapp/README.md).
+creates a new scaffold only; it refuses an existing directory. **By default it
+scaffolds the native C project** (`hello-qeapp-native`, `format_version: 2`,
+`abi_version: 6`, `arm64`) whose build output `<name>.vqg` is a signed ZIP that
+QEAF OS's `nova-package` installer accepts. Explicit flags:
+
+- `--native`: same native C scaffold as the default.
+- `--rust`: freestanding Rust `no_std` native scaffold (needs `rustup target add
+  aarch64-unknown-none x86_64-unknown-none`, **no Zig**).
+- `--vqgraphies`: native VQGraphies/VQEABI scaffold on ABI v9.
+- `--script`: legacy `format_version: 1` declarative `.qe` script scaffold.
+  Builds `<name>.qeapp` (with a note that it is **not** installable on QEAF OS
+  `nova-package`), for legacy host tooling only.
+
+ABI range for native `.vqg` on QEAF OS is **2..11**: `abi_version` in
+`manifest.json` must equal the `.qen` header ABI (`qen` import string
+`qeaf_app_api_v<abi>`). ABI 12 (and ABI <2) is rejected by `validate_manifest`,
+`qecompile`, and `nova-package`.
 
 `build <project-path>` and `package <project-path>` use the same signed
 compiler pipeline. Both accept `--config release|debug|all`, defaulting to
-`release`. For example, from the repository root:
+`release`. Pass `-o` / `--output <path>` to write to an exact file path (must end
+in `.vqg` for native projects; requires a single `--config`, not `all`).
 
 ```text
-python sdk/cli/qeaf.py package my-app --config release
+python sdk/cli/qeaf.py build my-app --config release -o D:\dist\hello-qeapp.vqg
 ```
 
-Outputs stay inside the project, never beside it:
+Default outputs stay inside the project, never beside it:
 
-- `build/releases/<name>.qeapp`
-- `build/debug/<name>.qeapp`
+- native format_version 2: `build/releases/<name>.vqg` and `build/debug/<name>.vqg`
+  (`-x86_64` / `-arm64` suffix added when `--target` differs from manifest)
+- legacy script format_version 1 (`--script`): `<name>.qeapp`
+
+The `.vqg` file itself is a signed ZIP (`ZIP_STORED`, entries
+`manifest.json`, `<entry>.qen`, `assets/icon.rgba` 64x64 BGRA, optional
+`PUBLISHER.SIG`, `SIGNATURE`) — not a VQFA container, which is what the QEAF OS
+`nova-package` installer verifies and extracts. To embed your Ed25519 publisher
+signature during a build, set `VQEAF_PUBLISHER_KEY` to your `publisher.key`
+(create one with `qeaf publisher init`).
 
 The shared compiler is `sdk/compiler/qecompile.py`. Each generated project's
 `compiler/qecompile.py` is an SDK launcher, not a compiler copy; `build.py`
@@ -36,17 +59,16 @@ signature. No separate `--stored` or `sign` step is needed.
 
 ## VQEAF Container Format v1.0
 
-`.qeapp`, `.vqea` and `.vqe` share one container layout (64-byte header, JSON or
-CBOR manifest, payload, optional 64-byte trailer) defined in
-`docs/VQEAF_CONTAINER_FORMAT.md`. The SDK writes it on request and keeps the old
-ZIP layout for the device loader, which learns the new header in Phase 3:
+`.vqg` and `.vqe` share one container layout (64-byte header, JSON or CBOR
+manifest, payload, optional 64-byte trailer) defined in
+`docs/VQEAF_CONTAINER_FORMAT.md`. The SDK writes it on request and keeps the
+plain ZIP layout as the default that QEAF OS's `nova-package` installs:
 
 ```text
-python sdk/cli/qeaf.py container build/releases/hello-qeapp.qeapp
-python sdk/cli/qeaf.py container build/releases/hello-qeapp.qeapp --legacy
-python sdk/cli/qeaf.py inspect build/releases/hello-qeapp-vqeaf1.qeapp
-python sdk/cli/qeaf.py validate build/releases/hello-qeapp-vqeaf1.qeapp
-python sdk/cli/vqea.py build my-app --container v1
+python sdk/cli/qeaf.py container build/releases/hello-qeapp.vqg
+python sdk/cli/qeaf.py container build/releases/hello-qeapp.vqg --legacy
+python sdk/cli/qeaf.py inspect build/releases/hello-qeapp-vqeaf1.vqg
+python sdk/cli/qeaf.py validate build/releases/hello-qeapp-vqeaf1.vqg
 ```
 
 `container <pkg>` writes `<name>-vqeaf1<ext>` from a built package; `--legacy`
@@ -77,9 +99,9 @@ Create, build, inspect, and validate an arm64 Rust app from the repository root:
 ```text
 python sdk/cli/qeaf.py create my-rust-app --rust --id org.example.rustapp --package-name hello-rust
 python sdk/cli/qeaf.py build my-rust-app --config release
-python sdk/cli/qeaf.py validate my-rust-app/build/releases/hello-rust.qeapp --device
-python sdk/cli/qeaf.py preview my-rust-app/build/releases/hello-rust.qeapp
-python sdk/cli/qeaf.py inspect my-rust-app/build/releases/hello-rust.qeapp
+python sdk/cli/qeaf.py validate my-rust-app/build/releases/hello-rust.vqg --device
+python sdk/cli/qeaf.py preview my-rust-app/build/releases/hello-rust.vqg
+python sdk/cli/qeaf.py inspect my-rust-app/build/releases/hello-rust.vqg
 ```
 
 The bundled host simulator executes x86_64 modules only, so viewing the same
@@ -87,8 +109,8 @@ project there takes one extra target (the manifest on disk is not modified):
 
 ```text
 python sdk/cli/qeaf.py build my-rust-app --target x86_64 --config release
-python sdk/cli/qeaf.py simulate my-rust-app/build/releases/hello-rust-x86_64.qeapp
-python sdk/cli/qeaf.py simulate my-rust-app/build/releases/hello-rust-x86_64.qeapp --screenshot panel.png
+python sdk/cli/qeaf.py simulate my-rust-app/build/releases/hello-rust-x86_64.vqg
+python sdk/cli/qeaf.py simulate my-rust-app/build/releases/hello-rust-x86_64.vqg --screenshot panel.png
 ```
 
 `--screenshot` writes the device panel (1080×2340 on `violet`) as PNG or BMP,
@@ -98,7 +120,7 @@ headless, so a layout can be checked without opening the simulator window.
 `--arch x86_64` only when the project is meant for the host simulator. The same
 project can be built for either architecture with `build --target arm64|x86_64`;
 when the target differs from the manifest, the output is
-`build/<config>/<name>-<arch>.qeapp`. Use `--config all` to produce both release
+`build/<config>/<name>-<arch>.vqg`. Use `--config all` to produce both release
 and debug packages for the selected target. From a generated project root,
 `python build.py --config all` is equivalent.
 
@@ -113,7 +135,7 @@ entirely. See [docs/ARM64.md](../../docs/ARM64.md).
 The generated project contains a private copy of the canonical
 [`sdk/rust`](../rust/src/lib.rs) API, so external projects do not depend on the
 repository at build time. `Cargo.toml` is valid metadata for editors and Cargo
-tools, but `cargo build` is not the `.qeapp` packaging path. The app entry is
+tools, but `cargo build` is not the `.vqg` packaging path. The app entry is
 `src/main.rs`; it uses `#![no_std]` outside the compiler's combined crate,
 `panic = "abort"`, `QeappApp`, and `qeapp_app!(YourApp)` to export the C ABI
 lifecycle functions.
@@ -154,8 +176,8 @@ legacy packages.
 ## Inspect without installing
 
 ```text
-python sdk/cli/qeaf.py preview my-app/build/releases/hello-qeapp.qeapp
-python sdk/cli/qeaf.py inspect my-app/build/releases/hello-qeapp.qeapp --json
+python sdk/cli/qeaf.py preview my-app/build/releases/hello-qeapp.vqg
+python sdk/cli/qeaf.py inspect my-app/build/releases/hello-qeapp.vqg --json
 ```
 
 `inspect` prints the manifest and the 64-byte `.qen` header (architecture id/name,
@@ -163,7 +185,7 @@ ABI, section sizes, imports and lifecycle exports) without executing the module.
 It is the quickest way to confirm that an arm64 build really contains
 `arch=1`/`native/arm64/app.qen`, and that an x86_64 build contains `arch=2`.
 
-`preview` validates a local signed `.qeapp` and prints deterministic JSON.
+`preview` validates a local signed `.vqg` and prints deterministic JSON.
 It accepts declarative v1 and structurally validates native v2 modules without
 executing them. Success includes `package_sha256` for the exact package bytes,
 `signature_verified: true`,
@@ -177,7 +199,7 @@ The reusable API is:
 from sdk.qeapp import QEAPPError, preview_package
 
 try:
-    info = preview_package("my-app/build/releases/hello-qeapp.qeapp")
+    info = preview_package("my-app/build/releases/hello-qeapp.vqg")
 except QEAPPError as error:
     print(error.code, error.message)
 ```
@@ -224,7 +246,7 @@ in [docs/VQE.md](../../docs/VQE.md).
 
 - `manifest.id`: runtime identity, such as `org.example.hello`.
 - `manifest.name`: display name.
-- `packaging.name`: output basename, without `.qeapp`.
+- `packaging.name`: output basename, without `.vqg`.
 
 Edit only `packaging/package.json` to rename future build outputs without
 changing app identity. Names must match `[a-z0-9]+(?:[-_][a-z0-9]+)*`, be at
@@ -288,9 +310,7 @@ optional Ed25519 `PUBLISHER.SIG`, manifest/id/version/entry/icon/architecture
 (arm64) and the `.qen` module, and applies Android-like update rules (same
 publisher fingerprint, no version downgrade unless `--allow-downgrade`). Package
 size and entry count are not limited by the OS. `qeaf validate --device`
-mirrors those checks on the PC. A `.vqea` run directly still only checks that
-`SIGNATURE` is 64 hex plus the payload SHA-256; installation verifies both the
-outer bundle HMAC and the inner `.qeapp` signature. See
+mirrors those checks on the PC. See
 [docs/OS_ALIGNMENT.md](../../docs/OS_ALIGNMENT.md) and
 [docs/SIGNING.md](../../docs/SIGNING.md).
 
@@ -307,7 +327,7 @@ v7, v8 and v9 packages run headless on the host; see
 and [docs/ABI_V9.md](../../docs/ABI_V9.md).
 
 The package layout is documented in [docs/README.md](../../docs/README.md)
-(index), [docs/VQEA_FORMAT.md](../../docs/VQEA_FORMAT.md) and
+(index), [docs/VQG_FORMAT.md](../../docs/VQG_FORMAT.md) and
 [template_qeapp_native/README.md](../../template_qeapp_native/README.md)
 (module header). These are host-side build and test instructions, not flashing
 instructions or hardware-support claims.

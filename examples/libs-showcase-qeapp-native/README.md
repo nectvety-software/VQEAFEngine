@@ -21,13 +21,13 @@ Build từ repo VQEAFEngine:
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build "examples\libs-showcase-qeapp-native" --config release
 # Host simulator (x86_64)
 .\.venv\Scripts\python.exe sdk\cli\qeaf.py build "examples\libs-showcase-qeapp-native" --config release --target x86_64
-.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "examples\libs-showcase-qeapp-native\build\releases\libs-showcase-x86_64.qeapp"
+.\.venv\Scripts\python.exe sdk\cli\qeaf.py validate "examples\libs-showcase-qeapp-native\build\releases\libs-showcase-x86_64.vqg"
 ```
 
 Giao diện tương tác:
 
 ```powershell
-build\qeapp-simulator\qeaf-sim.exe examples\libs-showcase-qeapp-native\build\releases\libs-showcase-x86_64.qeapp --device violet --ui
+build\qeapp-simulator\qeaf-sim.exe examples\libs-showcase-qeapp-native\build\releases\libs-showcase-x86_64.vqg --device violet --ui
 ```
 
 Chụp headless có tick (animation) và touch xác định:
@@ -38,7 +38,7 @@ $env:QEAF_TICK_MS = "16"
 $env:QEAF_TEST_TOUCHES = "508,82,1;508,82,0"   # mở tab Motion (toạ độ canvas)
 $env:QEAF_TEST_TICKS = "30"
 $env:QEAF_SNAPSHOT = "tmp\motion.ppm"
-sdk\simulator\win32\build\qeaf-run-host.exe examples\libs-showcase-qeapp-native\build\releases\libs-showcase-x86_64.qeapp
+sdk\simulator\win32\build\qeaf-run-host.exe examples\libs-showcase-qeapp-native\build\releases\libs-showcase-x86_64.vqg
 ```
 
 ## Cấu trúc

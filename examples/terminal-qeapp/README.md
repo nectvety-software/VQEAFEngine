@@ -7,7 +7,7 @@ input, so this is an honest terminal *view* of what the app can measure.
 
 ```powershell
 python sdk\cli\qeaf.py build examples\terminal-qeapp --config release
-python sdk\cli\qeaf.py validate examples\terminal-qeapp\build\releases\terminal-qeapp.qeapp
+python sdk\cli\qeaf.py validate examples\terminal-qeapp\build\releases\terminal-qeapp.vqg
 python -m unittest discover -s examples\terminal-qeapp\tests -v
 ```
 

@@ -68,7 +68,7 @@ enter/back round-trip is checked on every build rather than assumed.
 ## Why this is a desktop binary, and what changed
 
 **Corrected.** Two of the three blockers originally listed here were wrong, and
-the app now ships as a real `.qeapp` — see `../filemanager-qeapp-native`, which
+the app now ships as a real `.vqg` — see `../filemanager-qeapp-native`, which
 runs in the device VM.
 
 1. **No directory enumeration — still true.** ABI v6 has exactly 15 entries and
@@ -86,9 +86,9 @@ runs in the device VM.
    freestanding against it.
 
 So the desktop build is now a reference implementation, not the deliverable.
-The `.qeapp` version is the one to run.
+The `.vqg` version is the one to run.
 
-## Remaining work for the `.qeapp` build
+## Remaining work for the `.vqg` build
 
 1. Replace the fixture listing with `list_dir` once a future ABI exposes it.
 2. Give VQGraphies a way to load its TTF — the simulator refuses every

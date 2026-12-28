@@ -22,9 +22,9 @@ USAGE:
   vqeaf [--json] <command> [arguments]
 
 COMMANDS:
-  inspect <path>   Inspect a .qeapp/.vqea package or manifest.json (read-only)
-  validate <pkg>   Verify a .qeapp signature, manifest, module and icon
-  package <dir>    Build and sign a .qeapp from a project with a prebuilt module
+  inspect <path>   Inspect a .vqg/.qeapp/.vqea package or manifest.json (read-only)
+  validate <pkg>   Verify a .vqg/.qeapp signature, manifest, module and icon
+  package <dir>    Build and sign a .vqg from a project with a prebuilt module
   vqea <sub>       VQEA bundle: build|validate|inspect|extract|library
   doctor [path]    Check SDK, toolchain and simulator availability
   version          Print version and format information
@@ -77,7 +77,7 @@ fn run(args: Vec<String>) -> i32 {
                 );
             } else {
                 println!("vqeaf {VERSION}");
-                println!("QEAF native ABI: 2..6 (v6 current)");
+                println!("QEAF native ABI: 2..11 (v6 default in SDK)");
                 println!("QEN module version: {}", qeaf_format::qen::MODULE_VERSION);
                 println!("QEN header: {} bytes", qeaf_format::qen::HEADER_SIZE);
                 println!("QEAPP manifest: format 1 and 2");

@@ -112,15 +112,15 @@ $SDK  = "D:\desktop-webapps\VQEAFEngine\sdk\cli\qeaf.py"
 & $QEAF $SDK build . --config release
 # Host simulator chỉ chạy module x86_64 (manifest mặc định là arm64 cho thiết bị)
 & $QEAF $SDK build . --config release --target x86_64
-& $QEAF $SDK validate build\releases\popup-notify-x86_64.qeapp
-& $QEAF $SDK simulate build\releases\popup-notify-x86_64.qeapp --device violet --screenshot preview.png
+& $QEAF $SDK validate build\releases\popup-notify-x86_64.vqg
+& $QEAF $SDK simulate build\releases\popup-notify-x86_64.vqg --device violet --screenshot preview.png
 ```
 
 Giao diện tương tác trong qeaf-sim:
 
 ```powershell
 D:\desktop-webapps\VQEAFEngine\build\qeapp-simulator\qeaf-sim.exe `
-    build\releases\popup-notify-x86_64.qeapp --device violet --ui
+    build\releases\popup-notify-x86_64.vqg --device violet --ui
 ```
 
 Chạy test dự án (release, debug, arm64):

@@ -99,7 +99,7 @@ overrides the target without editing the manifest:
 
 ```bat
 python sdk\cli\qeaf.py build examples\codeeditor-qeapp --target x86_64 --config release
-python sdk\cli\qeaf.py inspect examples\codeeditor-qeapp\build\releases\codeeditor-qeapp-x86_64.qeapp
+python sdk\cli\qeaf.py inspect examples\codeeditor-qeapp\build\releases\codeeditor-qeapp-x86_64.vqg
 ```
 
 The committed `native/arm64/app.qen` is the device module.

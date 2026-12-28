@@ -1,7 +1,7 @@
 # VQEABI: VQGraphies on the QEAF native ABI
 
 VQEABI is the layer that lets a VQGraphies page run inside a **VQEAFEngine**
-native application module (`.qen`, packaged as `.qeapp`). QEAF runs native
+native application module (`.qen`, packaged as `.vqg`). QEAF runs native
 apps as freestanding position-independent modules that talk to the host
 through an immediate-mode call table (`qeaf_api.h`, ABI v2..v9). VQGraphies
 draws a retained-mode node tree into its own ARGB8888 framebuffer through VQE.
@@ -291,7 +291,7 @@ zig flags and linker:
    → `qen.validate_module()`;
 4. zip `manifest.json`, `native/<arch>/app.qen` and `assets/icon.rgba`
    (64×64 RGBA, 16384 bytes) and sign with
-   `sdk.qeapp.package.package_signature`.
+   `sdk.vqg.package.package_signature`.
 
 ```sh
 python examples/qeaf_native/build.py --target x86_64 --sim
@@ -303,8 +303,8 @@ python examples/qeaf_native/build.py --target x86_64 --sim \
 
 `--engine` (or `VQEAF_ENGINE`) points at the VQEAFEngine checkout (default
 `D:\desktop-webapps\VQEAFEngine`). Outputs: `examples/qeaf_native/native/<arch>/app.qen`
-and `examples/qeaf_native/build/releases/vqeabi-demo-x86_64.qeapp` (arm64:
-`vqeabi-demo.qeapp`). Observed sizes for x86_64: code 155072 bytes, rodata
+and `examples/qeaf_native/build/releases/vqeabi-demo-x86_64.vqg` (arm64:
+`vqeabi-demo.vqg`). Observed sizes for x86_64: code 155072 bytes, rodata
 245488 bytes (includes the 243180-byte TTF), data 560, bss 7349761 (bound
 8388608), 8 exports, module 401288 bytes, package 418741 bytes. arm64 builds
 identically with `bss 7349709`.
@@ -315,7 +315,7 @@ the module's `min_api`, `architecture: [arch]`, `entry: "native/<arch>/app.qen"`
 "storage.read"]`, `signature: null` (the signature lives in the `SIGNATURE`
 zip entry).
 
-Simulator (`qeaf-sim.exe package.qeapp [--fb out.raw] [--keys ...]
+Simulator (`qeaf-sim.exe package.vqg [--fb out.raw] [--keys ...]
 [--touches ...]`; `--keys` are delivered before `--touches`). A run with
 `--keys "30,48,46" --touches "360,560,1;360,560,0"` reports
 `lifecycle: create start pause resume stop destroy`, `permissions: 0x0000000b`,
@@ -356,7 +356,7 @@ validate but run only on a v7/v8/v9 host (v9: LinuxViolet `qeaf-run`, the
   resolves `vqgraphies-vqeabi-<v>.vqe` and links the smoke with
   `--whole-archive` over `libvqeabi.a libqeaf.a libvqe.a`.
 - `examples/qeaf_native/build.py --sim` — the end-to-end proof: real
-  freestanding compile, link, module validation, signed `.qeapp`, simulator
+  freestanding compile, link, module validation, signed `.vqg`, simulator
   run.
 
 ## 12. Limits
