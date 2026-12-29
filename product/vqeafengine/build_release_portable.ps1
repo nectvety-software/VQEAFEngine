@@ -102,6 +102,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Restricted Python host build failed' }
 Write-Host '[4/9] Stage templates, examples and docs'
 Copy-Tree (Join-Path $Root 'template_qeapp') (Join-Path $Stage 'template_qeapp') @('/XD', 'build', '__pycache__')
 Copy-Tree (Join-Path $Root 'template_qeapp_native') (Join-Path $Stage 'template_qeapp_native') @('/XD', 'build', '__pycache__')
+Copy-Tree (Join-Path $Root 'template_qeapp_rust') (Join-Path $Stage 'template_qeapp_rust') @('/XD', 'build', '__pycache__')
 Copy-Tree (Join-Path $Root 'examples\game-qeapp-native') (Join-Path $Stage 'examples\game-qeapp-native') @('/XD', 'build', '__pycache__')
 # The sample built in this session ships too, so a user can open it and press Run.
 $productSample = Join-Path $Root 'examples\productlist-qeapp'
