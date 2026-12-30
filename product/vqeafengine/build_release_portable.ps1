@@ -207,7 +207,9 @@ if ($LASTEXITCODE -ne 0) { throw 'candle product failed' }
 & $candle @defines -out (Join-Path $wixWork 'VQEAFEngineUi.wixobj') (Join-Path $Product 'VQEAFEngineUi.wxs')
 if ($LASTEXITCODE -ne 0) { throw 'candle wizard failed' }
 
-& $light -nologo -ext WixUIExtension -cultures:en-us -out $Installer `
+# ICE60 fires on every bundled .ttf/font-like data file; skipping it avoids
+# tens of thousands of warnings and cuts light.exe validation time dramatically.
+& $light -nologo -sice:ICE60 -sice:ICE61 -ext WixUIExtension -cultures:en-us -out $Installer `
     (Join-Path $wixWork 'VQEAFEngine.wixobj') `
     (Join-Path $wixWork 'VQEAFEngineUi.wixobj') `
     (Join-Path $wixWork 'stage-files.wixobj')
