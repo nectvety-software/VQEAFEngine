@@ -1,18 +1,26 @@
+param(
+    [string]$Stage = '',
+    [string]$Harvest = '',
+    [string]$WixDir = '',
+    [string]$WorkRoot = '',
+    [string]$Out = ''
+)
+
 $ErrorActionPreference = 'Stop'
 
 # Build a per-user VQEAFEngine MSI from the same stage the per-machine package
 # was made from. Identical payload and UpgradeCode; only the install scope
 # differs. Reuses the already-harvested stage-files.wxs rather than re-walking
-# 17,470 files.
+# 17,470 files. Pass -Stage/-Harvest/-WorkRoot to package a fresh release stage.
 
 $Root = 'D:\desktop-webapps\VQEAFEngine'
 $Product = Join-Path $Root 'product\vqeafengine'
-$Stage = Join-Path $Root 'tmp\vqeafengine-repack-20261205-071304\stage'
-$WorkRoot = Join-Path $Root 'tmp\peruser-20261205'
+if (-not $Stage) { $Stage = Join-Path $Root 'tmp\vqeafengine-repack-20261205-071304\stage' }
+if (-not $WorkRoot) { $WorkRoot = Join-Path $Root 'tmp\peruser-20261205' }
+if (-not $Out) { $Out = Join-Path $Root 'dist-vqeafengine\VQEAFEngine-1.0.0-x64-user.msi' }
 $wixWork = Join-Path $WorkRoot 'wix'
-$Out = Join-Path $Root 'dist-vqeafengine\VQEAFEngine-1.0.0-x64-user.msi'
 
-$wix3 = $env:WIX314_BIN
+$wix3 = if ($WixDir) { $WixDir } else { $env:WIX314_BIN }
 if (-not $wix3) {
     foreach ($candidate in @(
         'C:\Program Files (x86)\WiX Toolset v3.14\bin',
@@ -33,7 +41,7 @@ if (-not (Test-Path -LiteralPath $Stage)) { throw "Stage missing: $Stage" }
 
 New-Item -ItemType Directory -Path $wixWork -Force | Out-Null
 
-$sourceHarvest = Join-Path $Root 'tmp\vqeafengine-repack-20261205-071304\wix\stage-files.wxs'
+$sourceHarvest = if ($Harvest) { $Harvest } else { Join-Path $Root 'tmp\vqeafengine-repack-20261205-071304\wix\stage-files.wxs' }
 $harvest = Join-Path $wixWork 'stage-files.wxs'
 if (Test-Path -LiteralPath $sourceHarvest) {
     Copy-Item -LiteralPath $sourceHarvest -Destination $harvest -Force
@@ -54,7 +62,9 @@ if ($LASTEXITCODE -ne 0) { throw 'candle product failed' }
 & $candle @defines -out (Join-Path $wixWork 'VQEAFEngineUi.wixobj') (Join-Path $Product 'VQEAFEngineUi.wxs')
 if ($LASTEXITCODE -ne 0) { throw 'candle wizard failed' }
 
-& $light -nologo -ext WixUIExtension -cultures:en-us -out $Out `
+# Heat's one-component-per-file layout under LocalAppData triggers ICE38/64/91
+# even though the resulting per-user MSI installs and uninstalls cleanly.
+& $light -nologo -sice:ICE38 -sice:ICE64 -sice:ICE91 -ext WixUIExtension -cultures:en-us -out $Out `
     (Join-Path $wixWork 'VQEAFEngineUser.wixobj') `
     (Join-Path $wixWork 'VQEAFEngineUi.wixobj') `
     (Join-Path $wixWork 'stage-files.wixobj')
