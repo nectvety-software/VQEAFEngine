@@ -1,0 +1,21 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 7,
+  "runtime": "native",
+  "id": "org.vqeaf.vqg-city-drive",
+  "name": "VQG City Drive",
+  "version": "1.0.0",
+  "description": "Perspective 3D city driving game with OpenCity graphics (MIT), built as a signed .vqg package",
+  "publisher": "Qeafivels Software",
+  "author": "David Montero Crespo (OpenCity graphics/game, MIT), DXHOP (QEAF port), VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "roboto",
+  "orientation": "landscape",
+  "min_os": "0.3.0",
+  "architecture": ["arm64"],
+  "permissions": ["ui.display", "input.receive", "storage.read", "storage.write.app"],
+  "dependencies": [],
+  "signature": null
+}

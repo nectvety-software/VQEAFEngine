@@ -105,6 +105,7 @@ Copy-Tree (Join-Path $Root 'template_qeapp_native') (Join-Path $Stage 'template_
 Copy-Tree (Join-Path $Root 'template_qeapp_rust') (Join-Path $Stage 'template_qeapp_rust') @('/XD', 'build', '__pycache__')
 Copy-Tree (Join-Path $Root 'examples\game-qeapp-native') (Join-Path $Stage 'examples\game-qeapp-native') @('/XD', 'build', '__pycache__')
 Copy-Tree (Join-Path $Root 'examples\vqg-forge-game') (Join-Path $Stage 'examples\vqg-forge-game') @('/XD', 'build', '__pycache__')
+Copy-Tree (Join-Path $Root 'examples\vqg-city-drive') (Join-Path $Stage 'examples\vqg-city-drive') @('/XD', 'build', '__pycache__')
 # The sample built in this session ships too, so a user can open it and press Run.
 $productSample = Join-Path $Root 'examples\productlist-qeapp'
 if (-not (Test-Path -LiteralPath (Join-Path $productSample 'design\ui.json'))) {

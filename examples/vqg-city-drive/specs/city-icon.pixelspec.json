@@ -1,0 +1,102 @@
+{
+  "schema": "codeart2d.pixelspec.v1",
+  "name": "city-drive-icon",
+  "canvas": [
+    64,
+    64
+  ],
+  "anchor_px": [
+    32,
+    63
+  ],
+  "palette": {
+    "a": "#4a5260",
+    "s": "#f0a868",
+    "y": "#ffe066",
+    "k": "#1a1c2c",
+    "r": "#d93a4b",
+    "w": "#bfe8f2",
+    "o": "#ef7d57"
+  },
+  "outline": {
+    "mode": "none"
+  },
+  "poses": {
+    "badge": [
+      "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaayyaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaayyaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaayyaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaayyaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaayyaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkryyyyrrrrrrrrrrrrrrrrrrrrrryyyyrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkryyyyrrrrrrrrrrrrrrrrrrrrrryyyyrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkryyyywwwwwwwwwwwwwwwwwwwwwwyyyyrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkryyyywwwwwwwwwwwwwwwwwwwwwwyyyyrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkrrrrwwwwwwwwwwwwwwwwwwwwwwwwrrrrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkrrrrwwwwwwwwwwwwwwwwwwwwwwwwrrrrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkrrrrwwwwwwwwwwwwwwwwwwwwwwwwrrrrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkrrrrwwwwwwwwwwwwwwwwwwwwwwwwrrrrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrkkkkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrkkkkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrkkkkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrkkkkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrkkkkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrkkkkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrkkkkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrkkkkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkrrrrwwwwwwwwwwwwwwwwwwwwwwwwrrrrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkrrrrwwwwwwwwwwwwwwwwwwwwwwwwrrrrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkrrrrwwwwwwwwwwwwwwwwwwwwwwwwrrrrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkrrrrwwwwwwwwwwwwwwwwwwwwwwwwrrrrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkroooowwwwwwwwwwwwwwwwwwwwwwoooorkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkroooowwwwwwwwwwwwwwwwwwwwwwoooorkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkroooorrrrrrrrrrrrrrrrrrrrrroooorkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkroooorrrrrrrrrrrrrrrrrrrrrroooorkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaayyaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaayyaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaayyaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaayyaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaayyaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+    ]
+  },
+  "frames": [
+    {
+      "name": "badge",
+      "layers": {
+        "body": {
+          "rows": "badge"
+        }
+      }
+    }
+  ]
+}
