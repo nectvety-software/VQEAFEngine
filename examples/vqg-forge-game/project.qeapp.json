@@ -1,0 +1,19 @@
+{
+  "format": "VQEAF QEAPP Project",
+  "format_version": 1,
+  "kind": "qeapp",
+  "engine_version": "1.0.0",
+  "name": "VQG Forge Game Sample",
+  "app_name": "vqg_forge_game_sample",
+  "app_id": "4172375",
+  "template": "qeapp-native",
+  "package_name": "org.vqeaf.vqg-forge-game",
+  "created_at": "2026-12-30T08:03:00.712899+00:00",
+  "modified_at": "2026-12-30T08:03:00.712899+00:00",
+  "qeapp": {
+    "id": "org.vqeaf.vqg-forge-game",
+    "entry": "native/arm64/app.qen",
+    "format_version": 2,
+    "package_basename": "vqg-forge-game"
+  }
+}
