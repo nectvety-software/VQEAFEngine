@@ -1,0 +1,74 @@
+{
+  "anchor_px": [
+    32,
+    63
+  ],
+  "canvas": [
+    64,
+    64
+  ],
+  "clips": {
+    "idle": {
+      "duration_ms": [
+        180,
+        120,
+        140,
+        160
+      ],
+      "frames": [
+        "rest",
+        "squash",
+        "rest-2",
+        "stretch"
+      ],
+      "loop": true
+    }
+  },
+  "cols": 4,
+  "frames": [
+    {
+      "alpha_pixels": 942,
+      "h": 64,
+      "index": 0,
+      "name": "rest",
+      "w": 64,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "alpha_pixels": 912,
+      "h": 64,
+      "index": 1,
+      "name": "squash",
+      "w": 64,
+      "x": 64,
+      "y": 0
+    },
+    {
+      "alpha_pixels": 942,
+      "h": 64,
+      "index": 2,
+      "name": "rest-2",
+      "w": 64,
+      "x": 128,
+      "y": 0
+    },
+    {
+      "alpha_pixels": 896,
+      "h": 64,
+      "index": 3,
+      "name": "stretch",
+      "w": 64,
+      "x": 192,
+      "y": 0
+    }
+  ],
+  "rows": 1,
+  "schema": "vqg-forge.sprite.v1",
+  "sheet": [
+    256,
+    64
+  ],
+  "source": "codeart2d.pixelspec.v1",
+  "variant": null
+}

@@ -2,6 +2,11 @@
 
 use std::collections::BTreeMap;
 
+/// Chroma key for transparent pixels in RGB565 atlases. QEAF's `blit_pixels`
+/// is a raw row copy with no alpha channel, so the caller must skip pixels
+/// equal to this key (or composite them against the background) when drawing.
+pub const TRANSPARENT_KEY: u16 = 0xF81F; // pure magenta
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rgba {
     pub r: u8,
@@ -39,17 +44,18 @@ impl Rgba {
         Ok(Rgba { r, g, b, a })
     }
 
-    /// QEAF `blit_pixels` takes flat RGB565 with colour `0x0000` as the
-    /// transparent key, so opaque pure black is nudged to `0x0001`.
+    /// QEAF `blit_pixels` takes flat RGB565 without alpha; transparent pixels
+    /// use `TRANSPARENT_KEY` (magenta), which the caller's keyed blit skips.
+    /// Opaque pure black becomes `0x0001` so it cannot collide with the key.
     pub fn rgb565(self) -> u16 {
         if self.a == 0 {
-            return 0;
+            return TRANSPARENT_KEY;
         }
         let r = (self.r as u16 >> 3) & 0x1f;
         let g = (self.g as u16 >> 2) & 0x3f;
         let b = (self.b as u16 >> 3) & 0x1f;
         let value = (r << 11) | (g << 5) | b;
-        if value == 0 { 1 } else { value }
+        if value == 0 || value == TRANSPARENT_KEY { 1 } else { value }
     }
 
     pub fn to_bgra(self) -> [u8; 4] {

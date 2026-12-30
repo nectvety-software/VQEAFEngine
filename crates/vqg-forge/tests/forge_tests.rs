@@ -27,8 +27,8 @@ fn pixelspec_slime_renders_frames_png_and_rgb565() {
     assert!(out.frames[0].1.alpha_pixels() > 50);
     assert_eq!(out.sheet.to_png()[..8], *b"\x89PNG\r\n\x1a\n");
     assert_eq!(out.sheet.to_rgb565().len(), 128 * 32);
-    // Alpha 0 is the transparent key in qeaf_game.h
-    assert_eq!(out.frames[0].1.get(0, 0).rgb565(), 0);
+    // Alpha 0 maps to the magenta chroma key (blit_pixels is a raw RGB565 copy)
+    assert_eq!(out.frames[0].1.get(0, 0).rgb565(), vqg_forge::color::TRANSPARENT_KEY);
 
     let dir = tmp("slime");
     let files = pixelspec::write_bundle(&out, &dir, "slime").unwrap();
@@ -102,6 +102,14 @@ fn fx_spec_renders_frames_and_clips() {
     assert_eq!(files.len(), 5);
     assert_eq!(fs::read(dir.join("fx.png")).unwrap()[..8], *b"\x89PNG\r\n\x1a\n");
     let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn frames_without_explicit_layers_still_paint_poses() {
+    let mut spec = pixelspec::load_spec(&ex("slime.pixelspec.json")).unwrap();
+    spec.as_object_mut().unwrap().remove("layers");
+    let out = pixelspec::render(&spec, None, 0).unwrap();
+    assert!(out.frames.iter().all(|(_, c)| c.alpha_pixels() > 50));
 }
 
 #[test]

@@ -16,7 +16,9 @@
    - Bản đồ / màn chơi → `codeart2d.layout_spec.v1` → `vqg-forge map ...`
    - Hiệu ứng → `codeart2d.fx.v1` → `vqg-forge fx ...`
 2. **Đầu ra bắt buộc cho app `.qen`**: `*.rgb565` + `*.h` (`uint16_t` RGB565
-   phẳng, `0x0000` = trong suốt) để `#include` vào `.rodata` và dùng
+   phẳng, `0xF81F` = chroma key trong suốt) để `#include` vào `.rodata`, dùng
+   hàm blit lọc key (mẫu `blit_keyed()` trong `examples/vqg-forge-game/src/main.c`)
+   vì `blit_pixels` là bản sao RGB565 thô, không có alpha) và dùng
    `qeaf_g_atlas_init()`, `qeaf_g_anim_play()`, `qeaf_g_tilemap_t`. PNG chỉ để
    xem trước/kiểm chứng; `.qen` không giải mã PNG và không cấp phát động.
 3. **Mọi asset phải đi vào gói `.vqg`** qua

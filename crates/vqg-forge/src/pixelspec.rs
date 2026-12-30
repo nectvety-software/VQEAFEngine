@@ -137,6 +137,12 @@ pub fn render(spec: &Value, variant: Option<&str>, cols: usize) -> Result<Sprite
             layers.push((name, z, ox, oy, rows));
         }
     }
+    // Specs that define poses + frames without an explicit `layers` array still
+    // need a default layer so per-frame layer entries (e.g. {"body": {"rows": "rest"}})
+    // resolve against the named poses.
+    if layers.is_empty() {
+        layers.push(("body".into(), 0, 0, 0, Vec::new()));
+    }
     layers.sort_by_key(|l| l.1);
 
     let frames_spec: Vec<Value> = match spec.get("frames").and_then(Value::as_array) {

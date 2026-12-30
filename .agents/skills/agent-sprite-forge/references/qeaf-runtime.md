@@ -15,11 +15,14 @@ qeaf_g_atlas_t atlas;
 qeaf_g_atlas_init(&atlas, slime_pixels, slime_WIDTH, slime_HEIGHT,
                   slime_FRAME_W, slime_FRAME_H, 0);
 qeaf_g_clip_t clip = { 0, slime_FRAMES, 12, 1 }; /* hoặc dùng anim.h */
-qeaf_g_draw_atlas(api, &atlas, &clip, x, y);
+/* Với atlas có nền trong suốt, dùng blit_keyed() bỏ pixel 0xF81F thay vì
+ * qeaf_g_draw_frame() (raw copy); xem examples/vqg-forge-game/src/main.c. */
 ```
 
-`0x0000` là trong suốt trong `blit_pixels`. Trong suốt phải được giữ nguyên;
-màu đen đục đã được `vqg-forge` đẩy sang `0x0001`.
+`0xF81F` là chroma key cho pixel trong suốt. Vì `blit_pixels` chép thô từng
+hàng RGB565 (không có kênh alpha), app phải tự bỏ các pixel có giá trị này qua
+hàm `blit_keyed()` (xem `examples/vqg-forge-game/src/main.c`); màu đen đục đã
+được `vqg-forge` đẩy sang `0x0001` để không trùng key.
 
 ## 2. Bản đồ và tileset
 

@@ -1,0 +1,432 @@
+{
+  "clips": [
+    {
+      "count": 4,
+      "first": 0,
+      "fps": 20,
+      "frames": [
+        {
+          "arm_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "arm_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "fore_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "fore_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "torso": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          }
+        },
+        {
+          "arm_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -6.0
+          },
+          "arm_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 6.0
+          },
+          "fore_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -7.0
+          },
+          "fore_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -5.0
+          },
+          "torso": {
+            "dx": 0.0,
+            "dy": 1.0,
+            "rotate": 0.0
+          }
+        },
+        {
+          "arm_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -8.0
+          },
+          "arm_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 8.0
+          },
+          "fore_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -14.0
+          },
+          "fore_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -10.0
+          },
+          "torso": {
+            "dx": 0.0,
+            "dy": 2.0,
+            "rotate": 0.0
+          }
+        },
+        {
+          "arm_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -6.0
+          },
+          "arm_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 6.0
+          },
+          "fore_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -12.0
+          },
+          "fore_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -8.0
+          },
+          "torso": {
+            "dx": 0.0,
+            "dy": 1.0,
+            "rotate": 0.0
+          }
+        }
+      ],
+      "loop": true,
+      "name": "idle"
+    },
+    {
+      "count": 8,
+      "first": 4,
+      "fps": 60,
+      "frames": [
+        {
+          "arm_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "arm_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "fore_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "fore_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "head": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "hips": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "torso": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          }
+        },
+        {
+          "arm_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 3.514718770980835
+          },
+          "arm_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -3.514718770980835
+          },
+          "fore_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -1.4644660949707031
+          },
+          "fore_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -4.393398284912109
+          },
+          "head": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "hips": {
+            "dx": 0.0,
+            "dy": 1.0,
+            "rotate": 0.0
+          },
+          "torso": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.375
+          }
+        },
+        {
+          "arm_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 12.0
+          },
+          "arm_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -12.0
+          },
+          "fore_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -5.0
+          },
+          "fore_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -15.0
+          },
+          "head": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "hips": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "torso": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.75
+          }
+        },
+        {
+          "arm_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 20.48528289794922
+          },
+          "arm_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -20.48528289794922
+          },
+          "fore_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -8.535533905029297
+          },
+          "fore_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -25.60660171508789
+          },
+          "head": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -1.0
+          },
+          "hips": {
+            "dx": 0.0,
+            "dy": 1.0,
+            "rotate": 0.0
+          },
+          "torso": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 1.125
+          }
+        },
+        {
+          "arm_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 24.0
+          },
+          "arm_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -24.0
+          },
+          "fore_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -10.0
+          },
+          "fore_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -30.0
+          },
+          "head": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -2.0
+          },
+          "hips": {
+            "dx": 0.0,
+            "dy": 2.0,
+            "rotate": 0.0
+          },
+          "torso": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 1.5
+          }
+        },
+        {
+          "arm_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 16.970561981201172
+          },
+          "arm_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -16.970561981201172
+          },
+          "fore_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -12.928932189941406
+          },
+          "fore_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -27.071067810058594
+          },
+          "head": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -1.0
+          },
+          "hips": {
+            "dx": 0.0,
+            "dy": 1.0,
+            "rotate": 0.0
+          },
+          "torso": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 1.875
+          }
+        },
+        {
+          "arm_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "arm_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "fore_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -20.0
+          },
+          "fore_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -20.0
+          },
+          "head": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "hips": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 0.0
+          },
+          "torso": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 2.25
+          }
+        },
+        {
+          "arm_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -16.970565795898438
+          },
+          "arm_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 16.970565795898438
+          },
+          "fore_b": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -27.071067810058594
+          },
+          "fore_f": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -12.928932189941406
+          },
+          "head": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": -1.0
+          },
+          "hips": {
+            "dx": 0.0,
+            "dy": 1.0,
+            "rotate": 0.0
+          },
+          "torso": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "rotate": 2.625
+          }
+        }
+      ],
+      "loop": true,
+      "name": "walk"
+    }
+  ],
+  "schema": "vqg-forge.rig_anim.v1",
+  "source": "codeart2d.rig_anim.v1",
+  "states": {
+    "idle": "idle",
+    "moving": "walk"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "anchor_px": [
+    32,
+    63
+  ],
+  "canvas": [
+    64,
+    64
+  ],
+  "clips": null,
+  "cols": 1,
+  "frames": [
+    {
+      "alpha_pixels": 942,
+      "h": 64,
+      "index": 0,
+      "name": "badge",
+      "w": 64,
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "rows": 1,
+  "schema": "vqg-forge.sprite.v1",
+  "sheet": [
+    64,
+    64
+  ],
+  "source": "codeart2d.pixelspec.v1",
+  "variant": null
+}

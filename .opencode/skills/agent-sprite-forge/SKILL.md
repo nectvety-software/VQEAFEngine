@@ -38,8 +38,9 @@ cargo run  --offline -p vqg-forge -- fx     crates/vqg-forge/examples/slash.fx.j
    Disclose the result as code-drawn art.
 2. **Bake for QEAF `.qen`.** Use `*.rgb565` + `*.h` in `.rodata` via
    `qeaf_g_atlas_init()` / `qeaf_g_tilemap_t` / `qeaf_g_clip_t`; PNG is a preview
-   only because `.qen` has no PNG decoder and no allocator. `0x0000` is the
-   transparent key in `blit_pixels`.
+   only because `.qen` has no PNG decoder and no allocator. `0xF81F` is the
+   chroma key; `blit_pixels` is a raw copy, so skip keyed pixels with a helper
+   like `blit_keyed()` in `examples/vqg-forge-game/src/main.c`.
 3. **Package as `.vqg`.** Build with `python sdk/cli/qeaf.py build <project>
    --config release`, validate `--device violet`, run `qeaf-sim` for visual
    proof (screenshot + lifecycle log + pixel hash). QEAF Os installs/runs only

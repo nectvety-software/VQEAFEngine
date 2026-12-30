@@ -1,0 +1,43 @@
+{
+  "canvas": [
+    64,
+    64
+  ],
+  "clips": [
+    {
+      "count": 6,
+      "durationMs": 400.0,
+      "first": 0,
+      "fps": 12.0,
+      "id": "slash",
+      "loop": false
+    },
+    {
+      "count": 5,
+      "durationMs": 300.0,
+      "first": 6,
+      "fps": 12.0,
+      "id": "impact",
+      "loop": false
+    },
+    {
+      "count": 6,
+      "durationMs": 400.0,
+      "first": 11,
+      "fps": 12.0,
+      "id": "dust",
+      "loop": false
+    },
+    {
+      "count": 6,
+      "durationMs": 400.0,
+      "first": 17,
+      "fps": 12.0,
+      "id": "orb",
+      "loop": true
+    }
+  ],
+  "frames": 23,
+  "schema": "vqg-forge.fx.v1",
+  "source": "codeart2d.fx.v1"
+}

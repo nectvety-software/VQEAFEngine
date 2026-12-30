@@ -1,0 +1,60 @@
+{
+  "actor": {
+    "radius": 5,
+    "ySquash": 1.0
+  },
+  "atlas": [
+    256,
+    96
+  ],
+  "atlas_cols": 8,
+  "exits": [
+    {
+      "edge": "west",
+      "id": "exit-west",
+      "road": "west-road",
+      "to": "west-field:from-meadow"
+    },
+    {
+      "edge": "east",
+      "id": "exit-east",
+      "road": "east-road",
+      "to": "harbor-road:from-meadow"
+    },
+    {
+      "edge": "north",
+      "id": "exit-north",
+      "road": "lane",
+      "to": "north-woods:from-meadow"
+    }
+  ],
+  "map_id": "forge-meadow",
+  "materials": [
+    "water",
+    "grass",
+    "path"
+  ],
+  "preview": "map.png",
+  "schema": "vqg-forge.map.v1",
+  "size": [
+    40,
+    25
+  ],
+  "solid_max": 1,
+  "source": "codeart2d.layout_spec.v1",
+  "spawns": [
+    {
+      "facing": "south",
+      "id": "start",
+      "x": 300,
+      "y": 216
+    }
+  ],
+  "tile_size": 32,
+  "tiles": "map.tiles",
+  "tiles_bytes": 1000,
+  "tileset": [
+    "tiles.rgb565",
+    "tiles.h"
+  ]
+}

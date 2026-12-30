@@ -1,0 +1,179 @@
+{
+  "schema": "codeart2d.pixelspec.v1",
+  "name": "forge-slime",
+  "canvas": [
+    64,
+    64
+  ],
+  "anchor_px": [
+    32,
+    63
+  ],
+  "palette": {
+    "k": "#1a1c2c",
+    "d": "#29366f",
+    "g": "#3b5dc9",
+    "l": "#41a6f6",
+    "H": "#f4f4f4"
+  },
+  "variants": {
+    "green": {},
+    "blue": {
+      "d": "#29366f",
+      "g": "#3b5dc9",
+      "l": "#41a6f6",
+      "H": "#f4f4f4"
+    },
+    "red": {
+      "d": "#5d275d",
+      "g": "#b13e53",
+      "l": "#ef7d57",
+      "H": "#ffcd75"
+    }
+  },
+  "poses": {
+    "rest": [
+      "..........................llllllllllll..........................",
+      "..........................llllllllllll..........................",
+      "......................HHllllllllllllllllll......................",
+      "......................HHllllllllllllllllll......................",
+      "....................llllllllllllllllllgggggg....................",
+      "....................llllllllllllllllllgggggg....................",
+      "..................llllllllllllllllllgggggggggg..................",
+      "..................llllllllllllllllllgggggggggg..................",
+      "................llllllllllllllllllgggggggggggggg................",
+      "................llllllllllllllllllgggggggggggggg................",
+      "................llllllllllllllllgggggggggggggggg................",
+      "................llllllllllllllllgggggggggggggggg................",
+      "..............llllllllllllllllggggggggggggggggggdd..............",
+      "..............llllllllllllllllggggggggggggggggggdd..............",
+      "..............llllllllllllllggggggggggggggggggdddd..............",
+      "..............llllllllllllllggggggggggggggggggdddd..............",
+      "..............llllllllllggggggggggggggggggggdddddd..............",
+      "..............llllllllllggggggggggggggggggggdddddd..............",
+      "............llllllllllggggggggggggggggggdddddddddddd............",
+      "............llllllllllggggggggggggggggggdddddddddddd............",
+      "............llllllllggggggggggggggggggdddddddddddddd............",
+      "............llllllllggggggggggggggggggdddddddddddddd............",
+      "............llllllggggggggggggggggggdddddddddddddddd............",
+      "............llllllggggggggggggggggggdddddddddddddddd............",
+      "..............dddddddddddddddddddddddddddddddddddd..............",
+      "..............dddddddddddddddddddddddddddddddddddd.............."
+    ],
+    "squash": [
+      "........................llllllllllllllll........................",
+      "........................llllllllllllllll........................",
+      "....................llllllllllllllllllllllgg....................",
+      "....................llllllllllllllllllllllgg....................",
+      "..................llllllllllllllllllllgggggggg..................",
+      "..................llllllllllllllllllllgggggggg..................",
+      "..............llllllllllllllllllllllgggggggggggggg..............",
+      "..............llllllllllllllllllllllgggggggggggggg..............",
+      "..............llllllllllllllllllgggggggggggggggggg..............",
+      "..............llllllllllllllllllgggggggggggggggggg..............",
+      "............llllllllllllllllllggggggggggggggggggggdd............",
+      "............llllllllllllllllllggggggggggggggggggggdd............",
+      "..........llllllllllllllllggggggggggggggggggggdddddddd..........",
+      "..........llllllllllllllllggggggggggggggggggggdddddddd..........",
+      "..........llllllllllllggggggggggggggggggggggdddddddddd..........",
+      "..........llllllllllllggggggggggggggggggggggdddddddddd..........",
+      "..........llllllllllggggggggggggggggggggdddddddddddddd..........",
+      "..........llllllllllggggggggggggggggggggdddddddddddddd..........",
+      "..........llllllggggggggggggggggggggggdddddddddddddddd..........",
+      "..........llllllggggggggggggggggggggggdddddddddddddddd..........",
+      "............dddddddddddddddddddddddddddddddddddddddd............",
+      "............dddddddddddddddddddddddddddddddddddddddd............"
+    ],
+    "stretch": [
+      "............................llllllll............................",
+      "............................llllllll............................",
+      "........................llllllllllllllll........................",
+      "........................llllllllllllllll........................",
+      "......................HHllllllllllllllgggg......................",
+      "......................HHllllllllllllllgggg......................",
+      "....................HHllllllllllllllgggggggg....................",
+      "....................HHllllllllllllllgggggggg....................",
+      "....................llllllllllllllllgggggggg....................",
+      "....................llllllllllllllllgggggggg....................",
+      "..................llllllllllllllllgggggggggggg..................",
+      "..................llllllllllllllllgggggggggggg..................",
+      "..................llllllllllllllgggggggggggggg..................",
+      "..................llllllllllllllgggggggggggggg..................",
+      "..................llllllllllllgggggggggggggggg..................",
+      "..................llllllllllllgggggggggggggggg..................",
+      "................llllllllllllggggggggggggggggdddd................",
+      "................llllllllllllggggggggggggggggdddd................",
+      "................llllllllllggggggggggggggggdddddd................",
+      "................llllllllllggggggggggggggggdddddd................",
+      "................llllllllggggggggggggggggdddddddd................",
+      "................llllllllggggggggggggggggdddddddd................",
+      "................llllllllggggggggggggggdddddddddd................",
+      "................llllllllggggggggggggggdddddddddd................",
+      "................llllllggggggggggggggdddddddddddd................",
+      "................llllllggggggggggggggdddddddddddd................",
+      "................llllggggggggggggggggdddddddddddd................",
+      "................llllggggggggggggggggdddddddddddd................",
+      "..................dddddddddddddddddddddddddddd..................",
+      "..................dddddddddddddddddddddddddddd.................."
+    ]
+  },
+  "outline": {
+    "mode": "solid",
+    "color": "k"
+  },
+  "clips": {
+    "idle": {
+      "frames": [
+        "rest",
+        "squash",
+        "rest-2",
+        "stretch"
+      ],
+      "duration_ms": [
+        180,
+        120,
+        140,
+        160
+      ],
+      "loop": true
+    }
+  },
+  "frames": [
+    {
+      "name": "rest",
+      "layers": {
+        "body": {
+          "rows": "rest",
+          "dy": 4
+        }
+      }
+    },
+    {
+      "name": "squash",
+      "layers": {
+        "body": {
+          "rows": "squash",
+          "dy": 2
+        }
+      }
+    },
+    {
+      "name": "rest-2",
+      "layers": {
+        "body": {
+          "rows": "rest",
+          "dy": 4
+        }
+      }
+    },
+    {
+      "name": "stretch",
+      "layers": {
+        "body": {
+          "rows": "stretch",
+          "dy": 0
+        }
+      }
+    }
+  ]
+}

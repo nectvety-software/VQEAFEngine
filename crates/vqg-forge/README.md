@@ -14,6 +14,7 @@ cargo run  --offline -p vqg-forge -- fx     examples/slash.fx.json --out out/fx
 ```
 
 Outputs: PNG preview, BGRA `.rgba`, flat RGB565 atlas + C header for
-`framework/application_api/qeaf_game.h` (`0x0000` = transparent key), and JSON
+`framework/application_api/qeaf_game.h` (`0xF81F` = chroma key; caller skips keyed
+pixels because `blit_pixels` is a raw copy), and JSON
 metadata. See `../../docs/VQG_FORGE.md` for the full integration guide and
 `THIRD_PARTY_NOTICES.md` for upstream attribution.

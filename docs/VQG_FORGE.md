@@ -43,8 +43,11 @@ cargo run --offline -p qeaf-cli -- forge validate crates/vqg-forge/examples/slim
   nạp từ `.rodata` dạng `uint16_t` RGB565 phẳng, hoặc vẽ bằng `qeaf_g_paint_*`.
   `vqg-forge` sinh thẳng `*.rgb565` + `*.h` (`static const uint16_t <symbol>_pixels[]`)
   để `#include` trực tiếp vào `src/main.c`, khởi tạo bằng `qeaf_g_atlas_init()`.
-- **`0x0000` là màu trong suốt** trong `blit_pixels`. Bộ ghi RGB565 đảm bảo
-  alpha = 0 → `0x0000`, và màu đen đục được đẩy lên `0x0001` để không bị mất.
+- **`0xF81F` (magenta) là chroma key cho pixel trong suốt.** `blit_pixels` của
+  QEAF là bản sao hàng RGB565 thô (không có alpha, không tự bỏ pixel nền), nên
+  app phải dùng hàm blit có lọc key (xem `blit_keyed()` trong
+  `examples/vqg-forge-game/src/main.c`) trước khi vẽ sprite lên nền. Bộ ghi
+  RGB565 ánh xạ alpha = 0 → `0xF81F`, màu đen đục → `0x0001` để không trùng key.
 - Bản đồ xuất `map.tiles` (row-major `u8`, 0 rỗng, `1..=solid_max` chặn di
   chuyển) khớp `qeaf_g_tilemap_t`; `tiles.rgb565` + `tiles.h` là tileset atlas.
 - Animation xuất bảng `qeaf_g_clip_t` `{first, count, fps, loop}`, dùng với
