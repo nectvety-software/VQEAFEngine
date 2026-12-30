@@ -10,7 +10,8 @@ Desktop tools for the QEAF ecosystem. This workspace is **std** and separate fro
 | `qeaf-sign` | SHA-256, HMAC-SHA256, hex |
 | `qeaf-pack` | `.vqg` assembly, HMAC signing, read-only verification |
 | `qeaf-vqea` | `bundle đời cũ` assembly, signature, validation, extraction |
-| `qeaf-cli` | `vqeaf` binary: `version`, `doctor`, `inspect`, `validate`, `package`, `vqea …` |
+| `qeaf-cli` | `vqeaf` binary: `version`, `doctor`, `inspect`, `validate`, `package`, `vqea …`, `forge …` |
+| `vqg-forge` | Rust port of the `codeart2d` core from `agent-sprite-forge` (MIT): `pixelspec.v1` sprites, `rig_anim.v1` motion, `layout_spec.v1` maps, `fx.v1` effects → PNG/BGRA/RGB565 atlases and C headers for `qeaf_game.h` |
 
 Build/test (offline-capable when the registry cache contains the locked
 versions):

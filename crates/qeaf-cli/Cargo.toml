@@ -15,4 +15,5 @@ qeaf-format = { path = "../qeaf-format" }
 qeaf-pack = { path = "../qeaf-pack" }
 qeaf-vqea = { path = "../qeaf-vqea" }
 qeaf-zip = { path = "../qeaf-zip" }
+vqg-forge = { path = "../vqg-forge" }
 serde_json = "1"

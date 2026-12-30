@@ -26,6 +26,7 @@ COMMANDS:
   validate <pkg>   Verify a .vqg/.qeapp signature, manifest, module and icon
   package <dir>    Build and sign a .vqg from a project with a prebuilt module
   vqea <sub>       VQEA bundle: build|validate|inspect|extract|library
+  forge <sub>      Rust 2D code-art: doctor|validate|sprite|anim|map|fx
   doctor [path]    Check SDK, toolchain and simulator availability
   version          Print version and format information
   help             Show this help
@@ -59,6 +60,10 @@ fn run(args: Vec<String>) -> i32 {
             print!("{}", usage());
             0
         }
+        Some("forge") => match vqg_forge::cli::run(&rest[1..]) {
+            Ok(text) => { println!("{text}"); 0 }
+            Err(err) => { eprintln!("vqeaf forge: {err}"); 1 }
+        },
         Some("version") => {
             if json {
                 println!(
