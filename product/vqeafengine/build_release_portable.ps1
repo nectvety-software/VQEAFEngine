@@ -114,6 +114,10 @@ foreach ($sub in @('design', 'src')) {
     Copy-Tree (Join-Path $productSample $sub) (Join-Path $Stage "examples\productlist-qeapp\$sub")
 }
 Copy-Tree (Join-Path $Root 'docs') (Join-Path $Stage 'docs') @('/XD', '__pycache__')
+# Ship the canonical prompts, agent skills and Rust vqg-forge source with the IDE.
+Copy-Tree (Join-Path $Root 'ai\prompts') (Join-Path $Stage 'ai\prompts') @('/XD', '__pycache__')
+Copy-Tree (Join-Path $Root '.agents\skills') (Join-Path $Stage '.agents\skills') @('/XD', '__pycache__')
+Copy-Tree (Join-Path $Root 'crates\vqg-forge') (Join-Path $Stage 'crates\vqg-forge') @('/XD', 'target', '__pycache__')
 
 Write-Host '[5/9] Stage SDL: sdk, headers, game layer, simulator, zig'
 $sdk = Join-Path $Root 'sdk'
@@ -164,7 +168,7 @@ if (-not (Select-String -LiteralPath (Join-Path $Stage 'sdk\compiler\qenlink.py'
 }
 
 if (-not $SkipVerify) {
-    Write-Host '[7/9] Verify the staged product with a real .qeapp build'
+    Write-Host '[7/9] Verify the staged product with a real .vqg build'
     & $Python (Join-Path $Product 'verify.py') $Stage
     if ($LASTEXITCODE -ne 0) { throw 'Release verification failed' }
 } else {
