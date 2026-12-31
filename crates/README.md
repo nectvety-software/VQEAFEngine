@@ -12,6 +12,7 @@ Desktop tools for the QEAF ecosystem. This workspace is **std** and separate fro
 | `qeaf-vqea` | gói `.vqea` đời cũ: assembly, signature, validation, extraction (tương thích) |
 | `qeaf-cli` | `vqeaf` binary: `version`, `doctor`, `inspect`, `validate`, `package`, `vqea …`, `forge …` |
 | `vqg-forge` | Rust port of the `codeart2d` core from `agent-sprite-forge` (MIT): `pixelspec.v1` sprites, `rig_anim.v1` motion, `layout_spec.v1` maps, `fx.v1` effects → PNG/BGRA/RGB565 atlases and C headers for `qeaf_game.h` |
+| `vqg3d` | Unified 2D/3D graphics core porting algorithms from three.js, PlayCanvas, Babylon.js, LittleJS, q1k3 and WaveFunctionCollapse; C runtime `framework/application_api/qeaf_gfx.h` |
 
 Build/test (offline-capable when the registry cache contains the locked
 versions):

@@ -8,6 +8,7 @@ members = [
     "crates/qeaf-vqea",
     "crates/qeaf-cli",
     "crates/vqg-forge",
+    "crates/vqg3d",
     "crates/vqeaf-ide",
 ]
 
