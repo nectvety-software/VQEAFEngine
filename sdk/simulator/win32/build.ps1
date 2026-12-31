@@ -58,12 +58,12 @@ $common = @(
 
 $hostExe = Join-Path $out "qeaf-run-host.exe"
 & $zigExe @flags "-include" "win_compat.h" -o $hostExe @common `
-    (Join-Path $here "src\qeaf-run.c") -lws2_32
+    (Join-Path $here "src\qeaf-run.c") -lws2_32 -lwinhttp
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Write-Output "built $hostExe"
 
 $simExe = Join-Path $out "qeaf-sim.exe"
 & $zigExe @flags "-include" "win_compat.h" -o $simExe @common `
-    (Join-Path $here "src\qeaf_sim.c") -lws2_32 -luser32 -lgdi32
+    (Join-Path $here "src\qeaf_sim.c") -lws2_32 -lwinhttp -luser32 -lgdi32
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Write-Output "built $simExe"

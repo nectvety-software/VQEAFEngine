@@ -534,7 +534,7 @@ cargo build --locked -p qeaf-cli
 .\target\debug\vqeaf.exe inspect  "...\app.vqg" --json
 .\target\debug\vqeaf.exe validate "...\app.vqg"
 .\target\debug\vqeaf.exe package  "...\project" --config release
-.\target\debug\vqeaf.exe vqea validate "...\demo.vqg"
+.\target\debug\vqeaf.exe vqea validate "...\demo.vqg"   # subcommand gói .vqea cũ (tương thích)
 ```
 
 Sáu crate:
@@ -748,7 +748,7 @@ thật:
 
 | Loại thay đổi | Bằng chứng tối thiểu |
 |---|---|
-| SDK / đóng gói | `qeaf.py validate` OK + `preview` JSON + test `test_sdk.py` / `test_vqea.py` |
+| SDK / đóng gói | `qeaf.py validate` OK + `preview` JSON + test `test_sdk.py` |
 | Rust tooling | `cargo test --locked` xanh + `vqeaf validate/inspect` trên gói thật |
 | ABI | `cargo test --manifest-path sdk\rust\Cargo.toml` + assert `size_of` |
 | Core / render | ảnh mở được + `framebuffer ... hash` + test clipping |

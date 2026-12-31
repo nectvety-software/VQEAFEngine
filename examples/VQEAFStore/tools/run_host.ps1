@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Chay mot goi .qeapp voi moi ABI (2-9) tren runtime day du cua LinuxViolet qua WSL.
+Chay mot goi .vqg voi moi ABI (2-9) tren runtime day du cua LinuxViolet qua WSL.
 
 .DESCRIPTION
 qeaf-sim.exe cua VQEAFEngine chi ho tro ABI v6 va source cua no da khong con
@@ -12,7 +12,7 @@ trong repo, nen khong the "cap nhat" binary do. Runtime LinuxViolet
   - QEAF_SNAPSHOT    : xuat anh canvas ra PNG
 
 .PARAMETER Package
-Duong dan .qeapp (x86_64). Mac dinh build\releases\vqeaf-store-x86_64.qeapp.
+Duong dan .vqg (x86_64). Mac dinh build\releases\vqeaf-store-x86_64.vqg.
 Build bang: python sdk\cli\qeaf.py build <project> --target x86_64
 
 .PARAMETER Touches
@@ -38,7 +38,7 @@ powershell -File tools\run_host.ps1 -Touches "134,1428,1;134,1428,0" -Ticks 1400
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [string]$Package = "build\releases\vqeaf-store-x86_64.qeapp",
+    [string]$Package = "build\releases\vqeaf-store-x86_64.vqg",
     [string]$Touches = "",
     [int]$Ticks = 0,
     [int]$TickMs = 16,

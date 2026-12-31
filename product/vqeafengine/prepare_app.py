@@ -294,6 +294,9 @@ def main() -> int:
             '"--ui"', "vxpemu_started.emit", "vxpemu_stopped.emit",
             "def launch_vxpemu_artifact", "def is_vm_running", "def reload_qeapp")):
         raise SystemExit("QEAPP runner does not drive the attachable VM window")
+    for stale in ("build_vqea", "_vqea_output", ".vqea"):
+        if stale in runner_ui_text:
+            raise SystemExit(f"Legacy .vqea build survived overlay in qeapp_runner.py: {stale}")
 
     layout = DST / "sdk_layout.py"
     patch(layout, '''def vxpemu_executable() -> Path:
@@ -339,7 +342,6 @@ def main() -> int:
 ''', '''BUILD_TARGETS = (
     ("Build .vqg", "fa5s.box", "qeapp_build"),
     ("Run Máy ảo VQEAF", "fa5s.play", "qeapp_run"),
-    ("Build .vqea", "fa5s.file-archive", "vqea_build"),
     ("Validate .vqg", "fa5s.check-circle", "qeapp_validate"),
     ("Clean", "fa5s.broom", "clean"),
 )
@@ -354,21 +356,15 @@ def main() -> int:
 ''', '''QEAPP_BUILD_TARGETS = (
     ("Build .vqg", "fa5s.box", "qeapp_build"),
     ("Run Máy ảo VQEAF", "fa5s.play", "qeapp_run"),
-    ("Build .vqea", "fa5s.file-archive", "vqea_build"),
     ("Validate .vqg", "fa5s.check-circle", "qeapp_validate"),
     ("Build .vqg (bảo mật)", "fa5s.shield-alt", "qeapp_protect"),
     ("Clean", "fa5s.broom", "clean"),
 )
 ''')
-    patch(main_py,
-          '''                elif command == "qeapp_validate":
-                    ok = self.runner.validate_qeapp(path)
-''',
-          '''                elif command == "qeapp_validate":
-                    ok = self.runner.validate_qeapp(path)
-                elif command == "vqea_build":
-                    ok = self.runner.build_vqea(path)
-''')
+    # No legacy .qeapp/.vqea target remains in the product menus or labels.
+    patch(main_py, '            "Build .qeapp": ".qeapp",\n', '')
+    patch(main_py, '            "Build .vqea": ".vqea",\n', '')
+    patch(main_py, '            "Validate .qeapp": "Validate",\n', '')
     patch(main_py,
           '# VXPEmu is the only runtime emulator. It consumes the same ARM .vxp artifact\n'
           '# that is deployed to a phone; VXPEmu is the only runtime emulator.\n',
@@ -402,7 +398,7 @@ def main() -> int:
                 r'^        run_vxpemu = QAction[\s\S]*?^        run_menu\.addAction\(build_arm_signed\)\r?\n',
                 "")
     # The toolbar Run button already calls qeapp_run, but the split build button
-    # still defaults to the first entry ("Build .qeapp"). Make the VM the default
+    # still defaults to the first entry ("Build .vqg"). Make the VM the default
     # action on the QEAPP editor page so one click builds and opens the device.
     patch_regex(
         main_py,
@@ -540,12 +536,12 @@ class RuntimePreviewDialog(QDialog):
     targets_block = main_text.split("BUILD_TARGETS = (", 1)[1].split(")\n", 1)[0]
     qeapp_targets_block = main_text.split("QEAPP_BUILD_TARGETS = (", 1)[1].split(")\n", 1)[0]
     if not all(token in targets_block for token in (
-            "qeapp_build", "qeapp_run", "qeapp_validate", "vqea_build")):
+            "qeapp_build", "qeapp_run", "qeapp_validate")):
         raise SystemExit("Default build targets are not QEAPP-only")
-    if "vqea_build" not in qeapp_targets_block:
-        raise SystemExit("QEAPP build targets do not expose .vqea")
-    if "build_vqea(path)" not in main_text:
-        raise SystemExit(".vqea build target is not wired in main.py")
+    for token in ("vqea_build", "build_vqea", '"Build .vqea"',
+                  '"Build .qeapp"', '"Validate .qeapp"'):
+        if token in main_text or token in qeapp_targets_block:
+            raise SystemExit(f"Legacy .qeapp/.vqea target survived overlay: {token}")
     if not all(token in main_text for token in (
             "from live_design_sync import LiveDesignSync",
             "self.live_design_sync = LiveDesignSync(self, self)",

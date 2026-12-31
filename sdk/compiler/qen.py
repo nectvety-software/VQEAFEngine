@@ -8,7 +8,7 @@ Header layout (64 bytes, little-endian)::
 
     0   char[9]  magic "QEAF-QEN1"
     9   u8       module_version (1)
-    10  u8       abi_version (2/3/4/5/6/7/8/9/10/11)
+    10  u8       abi_version (2..14)
     11  u8       arch (1 = arm64, 2 = x86_64)
     12  u8       flags (0)
     13  u16      header_size (64)
@@ -55,7 +55,9 @@ ARCH_ALIASES = {"arm64": "arm64", "aarch64": "arm64", "x86_64": "x86_64"}
 # and rounded/elevated surfaces; v7 adds storage and now_ms; v8 adds shared
 # clipboard/IME/font scale; v9 adds host-brokered TCP/UDP sockets; v10 adds
 # the OS-owned system overlay notification; v11 adds the OS-brokered PCM audio
-# service (playback/capture, media volume, WCD9375/LPASS/TAS2563 routes).
+# service (playback/capture, media volume, WCD9375/LPASS/TAS2563 routes);
+# v12 adds the OS-owned GPU service; v13 adds host-brokered HTTP/HTTPS plus
+# gRPC unary calls; v14 adds host-brokered Bluetooth scan and RFCOMM streams.
 IMPORT_API_V2 = "qeaf_app_api_v2"
 IMPORT_API_V3 = "qeaf_app_api_v3"
 IMPORT_API_V4 = "qeaf_app_api_v4"
@@ -67,10 +69,13 @@ IMPORT_API_V9 = "qeaf_app_api_v9"
 IMPORT_API_V10 = "qeaf_app_api_v10"
 IMPORT_API_V11 = "qeaf_app_api_v11"
 IMPORT_API_V12 = "qeaf_app_api_v12"
+IMPORT_API_V13 = "qeaf_app_api_v13"
+IMPORT_API_V14 = "qeaf_app_api_v14"
 IMPORT_BY_ABI = {2: IMPORT_API_V2, 3: IMPORT_API_V3, 4: IMPORT_API_V4,
                  5: IMPORT_API_V5, 6: IMPORT_API_V6, 7: IMPORT_API_V7,
                  8: IMPORT_API_V8, 9: IMPORT_API_V9, 10: IMPORT_API_V10,
-                 11: IMPORT_API_V11, 12: IMPORT_API_V12}
+                 11: IMPORT_API_V11, 12: IMPORT_API_V12, 13: IMPORT_API_V13,
+                 14: IMPORT_API_V14}
 SUPPORTED_ABI_VERSIONS = tuple(sorted(IMPORT_BY_ABI))
 
 _HEADER = struct.Struct("<9sBBBBHHIIIIIIIIIH9s")

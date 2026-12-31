@@ -118,12 +118,10 @@ goto :task_done
 :run_test
 call :ensure_runtime
 if errorlevel 1 goto :failed
-echo [VQEAFEngine] Dang chay bo tu kiem tra IDE, SDK QEAF va goi .vqea...
+echo [VQEAFEngine] Dang chay bo tu kiem tra IDE, SDK QEAF va goi .vqg...
 "%VENV_PY%" -m compileall -q "%ROOT_DIR%app" "%ROOT_DIR%simulator"
 if errorlevel 1 goto :failed
-echo [TEST] test_vqea.py
-"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_vqea.py"
-if errorlevel 1 goto :failed
+REM test_vqea.py da bi loai bo (khong con .vqea)
 echo [TEST] test_sdk.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_sdk.py"
 if errorlevel 1 goto :failed
@@ -388,7 +386,7 @@ echo   run_windows.bat ide          Chay VQEAFEngine
 echo   run_windows.bat sim [port]   Chay Frame Simulator
 echo   run_windows.bat deps         Cai dat thu vien Python
 echo   run_windows.bat check        Kiem tra moi truong
-echo   run_windows.bat test         Tu kiem tra Editor, SDK QEAF va goi .vqea
+echo   run_windows.bat test         Tu kiem tra Editor, SDK QEAF va goi .vqg
 echo   run_windows.bat update       Kiem tra cap nhat SDK
 echo   run_windows.bat menu         Mo menu tac vu
 set "RC=0"

@@ -3,6 +3,74 @@
 Phiên bản SDK hiện tại: **VQEAF SDK 0.1.0** (`qeaf version`). Nhật ký ghi theo
 phiên bản ABI native và các đợt cập nhật SDK/engine.
 
+## Chỉ dùng `.vqg`: gỡ nốt đường script `.qeapp`/`.vqea` khỏi sản phẩm (2026-12-30)
+
+- **IDE/overlay:** `product/vqeafengine/prepare_app.py` bỏ target `Build .vqea`
+  và nhãn `Build .qeapp`/`Build .vqea`/`Validate .qeapp`; guard chặn các target cũ
+  quay lại. `app/qeapp_runner.py` xoá `build_vqea`, `_vqea_output` và biến
+  `VQEAF_VQEA_MAX_*`; chỉ build/run `.vqg`.
+- **Gỡ file:** xoá `product/vqeafengine/vqea.py` và
+  `product/vqeafengine/test_vqea.py`; `product/vqeafengine/verify.py` bỏ probe
+  `.vqea`; `test_sdk.py` bỏ suite `test_vqea`; `run_windows.bat`,
+  `build_release.ps1`, `build_release_portable.ps1` không còn gọi/stage
+  `vqea.py`.
+- **Script mẫu:** `examples/VQEAFStore/tools/build_vm.ps1`, `run_host.ps1`,
+  `examples/vpnx95-qeapp-native/tools/build_vm.ps1` xuất `.vqg`.
+- **Tài liệu, prompt, skill:** `README.md`, `docs/VQG_FORMAT.md`,
+  `crates/README.md`, template README, `ai/prompts/*`,
+  `ai/skills/qeafengine-agent/*`, `.agents/skills/qeafengine-agent/*` ghi `.vqg`
+  là đầu ra duy nhất; xoá tham chiếu `vqea.py` đã gỡ và `docs/VQEA_FORMAT.md`
+  đã xoá (trỏ `docs/VQG_FORMAT.md`); nêu rõ SDK chỉ còn đọc `.qeapp` cũ để
+  chuyển bằng `qeaf vqg`.
+- **Giữ nguyên có chủ đích:** `sdk/cli/vqea.py`, `crates/qeaf-vqea`, fixture
+  tương thích và `--script` của SDK (chỉ công cụ cũ, không cài trên QEAF OS).
+- **Kiểm chứng:** `py_compile` các file Python đã sửa OK; `prepare_app.py`
+  overlay OK (chỉ còn target `.vqg`); `unittest` `TestEntryPointTests` +
+  `SdkPresenceTests` OK. Chưa dựng lại MSI/IDE đóng gói.
+
+## ABI v13 HTTP/HTTPS + REST + gRPC, ABI v14 Bluetooth (2026-12-30)
+
+- **`framework/application_api/qeaf_api.h`:** thêm `qeaf_app_api_v13` (472 byte:
+  `http_start/poll/status/header/read/close`, `grpc_call/poll/status/message/
+  close`, quyền `net.internet`; tương đương OkHttp/Retrofit/HttpURLConnection/
+  gRPC client) và `qeaf_app_api_v14` (544 byte: `bt_info`, `bt_scan_start/poll/
+  stop`, `bt_open/state/send/recv/close`; tương đương BluetoothAdapter/
+  BluetoothSocket). Prefix v2–v12 giữ nguyên byte.
+- **`qeaf_native_abi.h`:** thêm `QEAF_PERM_BT_USE = 1u << 10` (`bt.use`) và
+  import `qeaf_app_api_v13`/`qeaf_app_api_v14`; `qeaf_permissions.h` thêm
+  `bt.use`, `gpu.use`, `audio.*` vào catalog.
+- **Wrapper C mới:** `qeaf_web.h` (OkHttp/HttpURLConnection), `qeaf_rest.h`
+  (Retrofit: base URL + path + query + Bearer), `qeaf_grpc.h` (gRPC unary),
+  `qeaf_bluetooth.h` (BluetoothAdapter/BluetoothSocket).
+- **Windows host port (`sdk/simulator/win32`):** `qeaf_services.inc` hiện thực
+  v13 bằng WinHTTP (HTTP/HTTPS, redirect, TLS mặc định, gRPC HTTP/2 qua TLS,
+  worker thread Win32) và v14 bằng Winsock `AF_BTH`/`RFCOMM` + NS_BTH lookup;
+  bảng v10–v12 có slot stub trả `*_ERR_GENERIC`; `qen_loader.c`/`qeaf-run.c`
+  nhận ABI 10..14; `build.ps1` liên kết thêm `-lwinhttp`.
+- **SDK:** `qen.py`, `package.py`, `qeaf.py`, `qecompile.py`, `qenrust.py`,
+  `qeaf-format` (`manifest.rs`, `qen.rs`), `qeaf-pack` chấp nhận ABI 2..14;
+  `KNOWN_PERMISSIONS` thêm `audio.playback`, `audio.capture`, `gpu.use`,
+  `bt.use`.
+- **Mẫu & tài liệu:** `examples/abi13-http-qeapp-native`,
+  `examples/abi14-bluetooth-qeapp-native`, `docs/ABI_V13.md`,
+  `docs/ABI_V14.md`; cập nhật `docs/NETWORK.md`, `docs/PERMISSIONS.md`,
+  `docs/README.md`.
+- **Kiểm chứng:** dựng lại `qeaf-run-host.exe`/`qeaf-sim.exe`; chạy probe v13
+  với HTTP server loopback (`V13-GET 200 hello-abi13`, `V13-REST 200`,
+  `V13-REFUSED -7`, `V13-GRPC-NET -7`) và bỏ `net.internet` (`-2`); chạy probe
+  v14 trên máy không có radio (`V14-SCAN -8`, lỗi tham số `-3`).
+- **Rust SDK (`sdk/rust/src/api.rs`):** thêm `ApiV11`–`ApiV14` và raw struct
+  tương ứng (368/384/472/544 byte), `audio_*`, `gpu_info`, `gpu_fill_test`,
+  `http_*`, `grpc_*`, `bt_*`, các hằng lỗi HTTP/gRPC/BT và quyền
+  `ui.overlay`, `audio.*`, `gpu.use`, `bt.use`.
+- **Sửa lỗi v13:** `grpc_poll` trả `QEAF_GRPC_ERR_AGAIN (-5)` khi chờ để
+  message rỗng không bị coi là đang chờ; response HTTP khác 200 được ánh xạ
+  sang grpc-status thay vì parse khung gRPC (trả `-9` sai). Bổ sung mã lỗi
+  chứng chỉ WinHTTP vào `-8`. Kiểm chứng HTTPS thật (`example.com` 200),
+  TLS tự ký (`-8`), HTTP 404 của endpoint HTTPS cho `grpc-status 12`; chưa
+  kiểm chứng được parse khung/trailer với server gRPC thật (endpoint công
+  khai bị chặn hoặc lỗi TLS).
+
 ## Tài liệu: `.vqg` là định dạng gói duy nhất (2026-12-28)
 
 - **Tài liệu người dùng:** `README.md`, `docs/README.md`, `sdk/cli/README.md`,

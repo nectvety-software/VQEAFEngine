@@ -36,7 +36,7 @@ cũ.
 VQEAFEngine\ai\agents\README.md
 VQEAFEngine\docs\OS_ALIGNMENT.md
 VQEAFEngine\docs\ARM64.md
-VQEAFEngine\docs\VQEA_FORMAT.md
+VQEAFEngine\docs\VQG_FORMAT.md
 LinuxViolet\tools\qeaf\README.md
 LinuxViolet\docs\qeaf.md
 ```
@@ -119,7 +119,7 @@ fc /b framework\application_api\qeaf_storage.h D:\os-system\LinuxViolet\tools\qe
 
 - So `qeaf.py validate_manifest` với `package.py`/OS installer/loader.
 - So `qen.py`/`qenlink.py`/`qenrust.py` với `qen_loader.c/h`.
-- So `qecompile.py`/`vqea.py` với `qeaf-install`/`qeaf-run`.
+- So `qecompile.py`/`qeaf.py` (và lệnh `vqg` cho gói cũ) với `qeaf-install`/`qeaf-run`.
 - Grep các hằng số/giới hạn và thông báo:
   - `8 MiB`, `QEN_MAX_MODULE`, `QEN_MAX_EXPORTS`;
   - `QEAPP_HARD_CEILING`, `VQEAF_QEAPP_MAX_BYTES`, `VQEAF_QEAPP_MAX_ENTRIES`;
@@ -177,7 +177,7 @@ Không coi “test pass” là đủ nếu test chỉ chạy simulator trong khi
 - Build cùng một app C/Rust cho x86_64 và arm64.
 - `qeaf.py inspect` xác nhận `arch_id`, ABI, import, export.
 - `qeaf.py validate --device` trên arm64.
-- OS host test (`test-host.sh`) chạy eapp/vqea cũ và mới.
+- OS host test (`test-host.sh`) chạy `.vqg` mới và case từ chối `.qeapp`/`.vqea` cũ.
 - Cài/chạy trên violet bằng `qeaf-install` + `qeaf-run`.
 - Test app cũ vẫn chạy (backward compatibility).
 
@@ -186,8 +186,8 @@ Không coi “test pass” là đủ nếu test chỉ chạy simulator trong khi
 Khi OS đổi hành vi, phải cập nhật **tất cả** nơi SDK mô tả hành vi đó:
 
 - `qeaf-run`/`qeaf-host` → `docs/OS_ALIGNMENT.md`, `docs/VM.md`,
-  `docs/ARM64.md`, `docs/FONTS.md`, `docs/VQEA_FORMAT.md`.
-- `qeaf-install` → `sdk/qeapp/device.py`, `docs/VQEA_FORMAT.md`,
+  `docs/ARM64.md`, `docs/FONTS.md`, `docs/VQG_FORMAT.md`.
+- `qeaf-install` → `sdk/qeapp/device.py`, `docs/VQG_FORMAT.md`,
   `README.md`, `sdk/cli/README.md`.
 - Loader/ABI → `qen.py`, `qeapp/package.py`, tests, `docs/ARM64.md`.
 - `orientation`/canvas → sample landscape, `qeaf_game.h` canvas docs,
@@ -213,7 +213,6 @@ Sau đó cập nhật sample/template nếu chúng dựa vào hành vi cũ.
 .venv\Scripts\python.exe sdk\cli\qeaf.py inspect <arm64>.vqg --json
 .venv\Scripts\python.exe sdk\cli\qeaf.py validate <arm64>.vqg --device
 .venv\Scripts\python.exe -m unittest product\vqeafengine\test_sdk.py -v
-.venv\Scripts\python.exe -m unittest product\vqeafengine\test_vqea.py -v
 run_windows.bat test
 cargo test --locked
 ```
@@ -261,7 +260,7 @@ arm64/ABI/format mới.
 ## 8. Tài liệu phải cập nhật
 
 - `README.md`, `docs/README.md`
-- `docs/ARM64.md`, `docs/OS_ALIGNMENT.md`, `docs/VQEA_FORMAT.md`
+- `docs/ARM64.md`, `docs/OS_ALIGNMENT.md`, `docs/VQG_FORMAT.md`
 - `docs/FONTS.md`, `docs/SIGNING.md`, `docs/VM.md`
 - `sdk/cli/README.md`, template READMEs
 - `tools/qeaf/README.md`, `docs/qeaf.md`, `docs/SECURITY_DESIGN.md` (OS)

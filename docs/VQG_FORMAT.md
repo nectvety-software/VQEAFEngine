@@ -3,7 +3,7 @@
 `.vqg` là **định dạng gói duy nhất** của VQEAFEngine/QEAF OS. Đây là tệp ZIP
 đã ký mà bộ cài `nova-package` trên QEAF OS cài trực tiếp và `qeaf-sim` chạy
 bản `x86_64`. Các định dạng cũ `.qeapp` và `.vqea` đã bị loại bỏ khỏi quy
-trình phát hành; SDK chỉ còn đọc `.vqg` cũ để tương thích và chuyển sang
+trình phát hành; SDK chỉ còn đọc `.qeapp` cũ để tương thích và chuyển sang
 `.vqg` bằng `qeaf vqg`.
 
 ## Bố cục ZIP

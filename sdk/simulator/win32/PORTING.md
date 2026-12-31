@@ -71,7 +71,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
 # Windows: chạy store package, chụp snapshot
 $env:QEAF_HEADLESS="1"; $env:QEAF_TEST_TICKS="14000"; $env:QEAF_TICK_MS="1"
 $env:QEAF_SNAPSHOT="$env:TEMP\win.ppm"
-.\build\qeaf-run-host.exe D:\os-system\web\VQEAFStore\build\releases\vqeaf-store-x86_64.qeapp
+.\build\qeaf-run-host.exe D:\os-system\web\VQEAFStore\build\releases\vqeaf-store-x86_64.vqg
 
 # Linux/WSL: cùng package, cùng env -> /tmp/store.ppm
 # Kỳ vọng: hai file PPM giống hệt từng byte.

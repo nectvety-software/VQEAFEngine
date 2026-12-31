@@ -345,7 +345,7 @@ chép 17 mặt chữ + 6 giấy phép vào `resources/fonts` khi đóng gói. Xe
 ## Bố cục kho
 
 ```text
-sdk/cli/                     qeaf.py (create/build/validate/preview/simulate/sign), vqea.py
+sdk/cli/                     qeaf.py (create/build/validate/preview/simulate/sign), vqea.py (gói cũ, tương thích)
 sdk/compiler/                qecompile.py, qen.py, qenlink.py, qenrust.py, toolchain.py
 sdk/qeapp/                   đọc/kiểm gói .vqg, chữ ký HMAC, publisher
 sdk/simulator/, sdk/rust/, sdk/templates/   scanout, API Rust no_std, scaffold
@@ -368,7 +368,7 @@ examples/furry-guardian-qeapp-native/ native 3D vertical slice port (qeaf_game3d
 examples/game3d-qeapp-native/ game mẫu 2.5D/3D/FPS dùng qeaf_game3d.h
 examples/fps-shooter-qeapp-native/ FPS ABI v8: joystick, bắn, map streaming 360x780
 examples/terminal-qeapp-native/ terminal mẫu: nhập lệnh, bàn phím ảo, lệnh nội bộ
-product/vqeafengine/         overlay, build MSI, vqea.py, verify
+product/vqeafengine/         overlay, build MSI, verify
 product/vqeafengine/api/     qeaf_game*.h (nguồn gốc; copy sang framework khi build)
 fonts/                       nguồn font và giấy phép
 docs/                        tài liệu kỹ thuật
@@ -392,9 +392,6 @@ cargo test --locked
 # biến toàn cục xuyên translation unit không sinh GOT,
 # và mọi suite đều được nối vào lệnh test ở trên
 & ".venv\Scripts\python.exe" -m unittest -v product\vqeafengine\test_sdk.py
-
-# Kiểm thử tương thích đọc gói cũ
-& ".venv\Scripts\python.exe" -m unittest -v product\vqeafengine\test_vqea.py
 
 # VQEAF Container Format v1.0: reader Rust, hằng số header, writer golden
 cargo test -p qeaf-format && cargo test -p qeaf-sign

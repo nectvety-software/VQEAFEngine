@@ -18,25 +18,24 @@ Tài liệu này mô tả hai tầng **chạy trong tiến trình host**:
   (`qeaf_net_resolve/open/state/send/recv/close`, xem
   [ABI_V9.md](ABI_V9.md)) — vẫn không có `socket`, HTTP client hay DNS trực
   tiếp trong module.
-- Quyền (`qeaf_native_abi.h`) có 6: `ui.display`, `storage.read`,
-  `storage.write.app`, `input.receive`, `media.read`, `net.internet` (bit 5,
-  chỉ dùng từ ABI v9).
+- Quyền (`qeaf_native_abi.h`) qua từng ABI: v9 `net.internet` (bit 5),
+  v10 `ui.overlay` (bit 6), v11 `audio.playback`/`audio.capture` (bit 7–8),
+  v12 `gpu.use` (bit 9), v14 `bt.use` (bit 10).
 - Module biên dịch `-target x86_64-freestanding-none`: **không libc, không
   malloc, không float, không syscall**, không đồng hồ, không thread.
 
-Vì vậy một app **không thể** tự mở socket. Mọi truy cập mạng phải do host làm
-thay (ABI v9: host giữ fd và kiểm tra quyền `net.internet` ở từng lời gọi).
-Các API Android/Java sau **không tồn tại và không thể tồn tại** trong mô hình
-này:
+Vì vậy một app **không thể** tự mở socket hay tự nói TLS. Mọi truy cập mạng
+phải do host làm thay: ABI v9 cho socket TCP/UDP, **ABI v13** cho HTTP/HTTPS,
+REST và gRPC unary (`qeaf_web.h`, `qeaf_rest.h`, `qeaf_grpc.h`), **ABI v14**
+cho Bluetooth quét/RFCOMM (`qeaf_bluetooth.h`, quyền `bt.use`). Host giữ kết
+nối, kết thúc TLS và kiểm tra quyền ở từng lời gọi.
 
-`OkHttp`, `Retrofit`, `HttpURLConnection`, `gRPC`, `WebSocket` (phía app),
-`BluetoothAdapter`, `UsbManager`/ADB, `ActivityManager`, `WindowManager`,
-`LocationManager`, `ConnectivityManager`, `ContentProvider` — dưới dạng API
-**cho app gọi**.
+Các API sau vẫn **không có** trong module dưới dạng thư viện Java/Android:
+`WebSocket` phía app, `UsbManager`/ADB, `ActivityManager`, `WindowManager`,
+`LocationManager`, `ConnectivityManager`, `ContentProvider`.
 
-Bảng ABI nằm trong `qeaf-sim.exe` mà IDE dùng; **source của binary này không còn
-trong repo**, nên hiện tại không thể thêm hàm vào ABI cho đường simulator. Xem
-[ABI_V9.md](ABI_V9.md) để biết broker mạng đã mở lại ở ABI v9.
+Xem [ABI_V9.md](ABI_V9.md) (socket), [ABI_V13.md](ABI_V13.md)
+(HTTP/REST/gRPC) và [ABI_V14.md](ABI_V14.md) (Bluetooth).
 
 ## Hạ tầng phát triển ứng dụng — `sdk/net/`
 

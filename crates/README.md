@@ -9,7 +9,7 @@ Desktop tools for the QEAF ecosystem. This workspace is **std** and separate fro
 | `qeaf-zip` | Bounds-checked ZIP reader (stored + deflated), raw inflate, deterministic stored writer |
 | `qeaf-sign` | SHA-256, HMAC-SHA256, hex |
 | `qeaf-pack` | `.vqg` assembly, HMAC signing, read-only verification |
-| `qeaf-vqea` | `bundle đời cũ` assembly, signature, validation, extraction |
+| `qeaf-vqea` | gói `.vqea` đời cũ: assembly, signature, validation, extraction (tương thích) |
 | `qeaf-cli` | `vqeaf` binary: `version`, `doctor`, `inspect`, `validate`, `package`, `vqea …`, `forge …` |
 | `vqg-forge` | Rust port of the `codeart2d` core from `agent-sprite-forge` (MIT): `pixelspec.v1` sprites, `rig_anim.v1` motion, `layout_spec.v1` maps, `fx.v1` effects → PNG/BGRA/RGB565 atlases and C headers for `qeaf_game.h` |
 
@@ -34,7 +34,7 @@ vqeaf doctor
 vqeaf inspect  <package.vqg> --json
 vqeaf validate <package.vqg>
 vqeaf package  <project-dir> --config release
-vqeaf vqea build|validate|inspect|extract|library ...
+vqeaf vqea build|validate|inspect|extract|library ...   # gói .vqea cũ (tương thích)
 ```
 
 `vqeaf package` packages a project that already has a compiled `.qen`; it does
@@ -46,6 +46,6 @@ implementation is proven byte-equal:
 - `crates/qeaf-format/tests/fixtures/` from `sdk/compiler/qen.py`;
 - `crates/qeaf-zip/tests/fixtures/` from Python `zlib`/`zipfile`;
 - `crates/qeaf-pack/tests/fixtures/golden.vqg` from `qeaf.py build`;
-- `crates/qeaf-vqea/tests/fixtures/goldenbundle đời cũ` from `vqea.py build`.
+- `crates/qeaf-vqea/tests/fixtures/golden.vqea` from `vqea.py build` (legacy).
 
 Regeneration scripts live next to each fixture set. Do not commit `target/`.

@@ -8,9 +8,9 @@ sau, hoặc làm lệch bản đóng gói so với bản chạy từ mã nguồn
 ```text
 VQEAFEngine/
   app/                     IDE PySide6 (nguồn giao diện gốc)
-  product/vqeafengine/     phần riêng của VQEAFEngine: overlay, MSI, verify, vqea.py
+  product/vqeafengine/     phần riêng của VQEAFEngine: overlay, MSI, verify
   sdk/                     Python SDK đang build gói
-  sdk/cli/                 qeaf.py (create/build/validate/preview/simulate/sign), vqea.py
+  sdk/cli/                 qeaf.py (create/build/validate/preview/simulate/sign), vqea.py (gói cũ, tương thích)
   sdk/compiler/            qecompile.py, qen.py, qenlink.py, qenrust.py, toolchain.py
   sdk/qeapp/               đọc/kiểm gói .vqg, chữ ký, publisher, device rules
   sdk/rust/                crate no_std cho app Rust trong .qen
@@ -120,7 +120,7 @@ khai báo id trong `manifest.json`. Host `qeaf-sim` hiện dùng font mặc đ�
 | `.qen` header và bảng import/export | `sdk/compiler/qen.py` + `crates/qeaf-format/src/qen.rs` |
 | Manifest và giới hạn | `sdk/cli/qeaf.py` + `crates/qeaf-format/src/manifest.rs` |
 | Đóng gói Rust (`vqeaf`) | `crates/qeaf-pack`, `crates/qeaf-cli` |
-| `bundle đời cũ` | `sdk/cli/vqea.py` + `crates/qeaf-vqea` |
+| Gói `.vqea` cũ (tương thích) | `sdk/cli/vqea.py` + `crates/qeaf-vqea` |
 | Máy ảo, khung thiết bị, touch | `simulator/`, `docs/VM.md`, `build/qeapp-simulator/qeaf-sim.exe` |
 | Designer và live sync | `app/widgets/ui_designer*.py`, `app_overlay/live_design_sync.py` |
 | Font trong IDE/preview | `app/font_manager.py`, `docs/FONTS.md` |

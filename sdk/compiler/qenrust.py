@@ -51,8 +51,8 @@ def target_installed(rustc, target):
 
 def compile_rust(qen, qenlink, sdk, project, arch, entry, abi_version=6,
                  mode="release", sdk_source=None, protect=False):
-    if abi_version not in qen.SUPPORTED_ABI_VERSIONS or not 2 <= abi_version <= 11:
-        raise ValueError("native abi_version must be between 2 and 11 (QEAF OS .qen modules support ABI 2..11), got %s"
+    if abi_version not in qen.SUPPORTED_ABI_VERSIONS or not 2 <= abi_version <= 14:
+        raise ValueError("native abi_version must be between 2 and 14 (QEAF OS .qen modules support ABI 2..14), got %s"
                          % abi_version)
     if mode not in ("release", "debug"):
         raise ValueError("Rust build mode must be release or debug")

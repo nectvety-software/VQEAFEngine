@@ -1,0 +1,25 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 13,
+  "runtime": "native",
+  "id": "org.vqeaf.abi13-probe",
+  "name": "VQEAF ABI v13 HTTP Probe",
+  "version": "1.0.0",
+  "description": "ABI v13 host-brokered HTTP/HTTPS + gRPC (OkHttp/Retrofit/HttpURLConnection style) acceptance sample",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/x86_64/app.qen",
+  "font": "roboto",
+  "min_os": "0.3.0",
+  "architecture": [
+    "x86_64"
+  ],
+  "permissions": [
+    "ui.display",
+    "net.internet"
+  ],
+  "dependencies": [],
+  "signature": null,
+  "icon": "assets/icon.rgba"
+}

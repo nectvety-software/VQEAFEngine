@@ -44,6 +44,13 @@
 6. Không dùng MRE/VXP/VXPEmu; không gọi `.vxp`, `coremre`, ARM GCC, S30+.
 7. Font mặc định là outline/TrueType, không thiết kế với font pixel/bitmap;
    QEAF app chỉ nhận cỡ chữ qua `qeaf_font_scale_percent()` (ABI v8).
+8. **Script sản phẩm chỉ build/validate `.vqg`.** Trong VQEAFEngine,
+   `product/vqeafengine/prepare_app.py`, `app/qeapp_runner.py`,
+   `product/vqeafengine/verify.py`, `build_release*.ps1` và `run_windows.bat`
+   chỉ tạo/kiểm `\`.vqg`; không còn `product/vqeafengine/vqea.py`,
+   `test_vqea.py` hay target **Build .qeapp**/**Build .vqea**/**Validate .qeapp**.
+   Không thêm lại lệnh build `.qeapp`/`.vqea` vào tài liệu, prompt hay skill;
+   chỉ nêu gói cũ như đường tương thích của SDK.
 
 ## Tiêu chí kiểm chứng
 

@@ -46,6 +46,83 @@ pub type NetStateFn = Option<unsafe extern "C" fn(i32) -> i32>;
 pub type NetSendFn = Option<unsafe extern "C" fn(i32, *const c_void, usize) -> i32>;
 pub type NetRecvFn = Option<unsafe extern "C" fn(i32, *mut c_void, usize) -> i32>;
 pub type NetCloseFn = Option<unsafe extern "C" fn(i32) -> i32>;
+pub type AudioOpenFn = Option<unsafe extern "C" fn(u32, u32, u32) -> i32>;
+pub type AudioWriteFn =
+    Option<unsafe extern "C" fn(i32, *const c_void, usize) -> i32>;
+pub type AudioReadFn = Option<unsafe extern "C" fn(i32, *mut c_void, usize) -> i32>;
+pub type AudioCloseFn = Option<unsafe extern "C" fn(i32) -> i32>;
+pub type AudioSetVolumeFn = Option<unsafe extern "C" fn(u32) -> i32>;
+pub type AudioGetVolumeFn = Option<unsafe extern "C" fn() -> i32>;
+pub type AudioSetRouteFn = Option<unsafe extern "C" fn(u32) -> i32>;
+pub type AudioStatusFn =
+    Option<unsafe extern "C" fn(*mut c_char, usize) -> i32>;
+pub type GpuInfoFn = Option<unsafe extern "C" fn(*mut GpuInfo) -> i32>;
+pub type GpuFillTestFn =
+    Option<unsafe extern "C" fn(u32, u32, *mut u32) -> i32>;
+pub type HttpStartFn = Option<
+    unsafe extern "C" fn(i32, *const c_char, *const c_char, *const c_void, usize) -> i32,
+>;
+pub type HttpPollFn = Option<unsafe extern "C" fn(i32) -> i32>;
+pub type HttpStatusFn = Option<unsafe extern "C" fn(i32) -> i32>;
+pub type HttpHeaderFn = Option<
+    unsafe extern "C" fn(i32, *const c_char, *mut c_char, usize) -> i32,
+>;
+pub type HttpReadFn = Option<unsafe extern "C" fn(i32, *mut c_void, usize) -> i32>;
+pub type HttpCloseFn = Option<unsafe extern "C" fn(i32) -> i32>;
+pub type GrpcCallFn = Option<
+    unsafe extern "C" fn(
+        *const c_char,
+        *const c_void,
+        usize,
+        *const c_char,
+        *mut c_void,
+        usize,
+    ) -> i32,
+>;
+pub type GrpcPollFn = Option<unsafe extern "C" fn(i32) -> i32>;
+pub type GrpcStatusFn = Option<unsafe extern "C" fn(i32) -> i32>;
+pub type GrpcMessageFn = Option<
+    unsafe extern "C" fn(i32, *mut c_char, usize) -> i32,
+>;
+pub type GrpcCloseFn = Option<unsafe extern "C" fn(i32) -> i32>;
+pub type BtInfoFn = Option<unsafe extern "C" fn(*mut c_char, usize) -> i32>;
+pub type BtScanStartFn = Option<unsafe extern "C" fn(*const c_char) -> i32>;
+pub type BtScanPollFn =
+    Option<unsafe extern "C" fn(i32, *mut c_char, usize) -> i32>;
+pub type BtScanStopFn = Option<unsafe extern "C" fn(i32) -> i32>;
+pub type BtOpenFn = Option<unsafe extern "C" fn(*const c_char, u16) -> i32>;
+pub type BtStateFn = Option<unsafe extern "C" fn(i32) -> i32>;
+pub type BtSendFn = Option<unsafe extern "C" fn(i32, *const c_void, usize) -> i32>;
+pub type BtRecvFn = Option<unsafe extern "C" fn(i32, *mut c_void, usize) -> i32>;
+pub type BtCloseFn = Option<unsafe extern "C" fn(i32) -> i32>;
+
+/// GPU description (ABI v12). `size` is filled by the caller with
+/// `size_of::<GpuInfo>()`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct GpuInfo {
+    pub size: u32,
+    pub vendor_id: u32,
+    pub device_id: u32,
+    pub api_version: u32,
+    pub driver_version: u32,
+    pub device_name: [c_char; 64],
+    pub driver_name: [c_char; 64],
+}
+
+impl Default for GpuInfo {
+    fn default() -> Self {
+        GpuInfo {
+            size: core::mem::size_of::<GpuInfo>() as u32,
+            vendor_id: 0,
+            device_id: 0,
+            api_version: 0,
+            driver_version: 0,
+            device_name: [0; 64],
+            driver_name: [0; 64],
+        }
+    }
+}
 
 /// Overlay metadata (ABI v10). The OS owns the pixels; the app only sends
 /// this description. `progress` is 0..=1000 or `OVERLAY_PROGRESS_INDETERMINATE`.
@@ -313,6 +390,247 @@ pub struct ApiV10Raw {
     pub overlay_poll: OverlayPollFn,
 }
 
+#[repr(C)]
+pub struct ApiV11Raw {
+    pub size: u32,
+    pub abi_version: u32,
+    pub log_utf8: LogUtf8Fn,
+    pub draw_text: DrawTextFn,
+    pub request_permission: RequestPermissionFn,
+    pub read_file: ReadFileFn,
+    pub free: FreeFn,
+    pub blit_pixels: BlitPixelsFn,
+    pub read_file_part: ReadFilePartFn,
+    pub draw_text_weighted: DrawTextWeightedFn,
+    pub layout_split_weighted: LayoutSplitWeightedFn,
+    pub measure_text: MeasureTextFn,
+    pub draw_text_ex: DrawTextExFn,
+    pub fill_rounded_rect: FillRoundedRectFn,
+    pub draw_elevation: DrawElevationFn,
+    pub write_file: WriteFileFn,
+    pub list_dir: ListDirFn,
+    pub remove_file: RemoveFileFn,
+    pub now_ms: NowMsFn,
+    pub clip_set_text: ClipSetTextFn,
+    pub clip_set_uri: ClipSetUriFn,
+    pub clip_set_file: ClipSetFileFn,
+    pub clip_peek: ClipPeekFn,
+    pub clip_count: ClipCountFn,
+    pub clip_clear: ClipClearFn,
+    pub ime_request: ImeRequestFn,
+    pub ime_poll: ImePollFn,
+    pub ime_cancel: ImeCancelFn,
+    pub font_scale_percent: FontScalePercentFn,
+    pub net_resolve: NetResolveFn,
+    pub net_open: NetOpenFn,
+    pub net_state: NetStateFn,
+    pub net_send: NetSendFn,
+    pub net_recv: NetRecvFn,
+    pub net_close: NetCloseFn,
+    pub overlay_show: OverlayShowFn,
+    pub overlay_update: OverlayUpdateFn,
+    pub overlay_hide: OverlayHideFn,
+    pub overlay_poll: OverlayPollFn,
+    pub audio_open: AudioOpenFn,
+    pub audio_write: AudioWriteFn,
+    pub audio_read: AudioReadFn,
+    pub audio_close: AudioCloseFn,
+    pub audio_set_volume: AudioSetVolumeFn,
+    pub audio_get_volume: AudioGetVolumeFn,
+    pub audio_set_route: AudioSetRouteFn,
+    pub audio_status: AudioStatusFn,
+}
+
+#[repr(C)]
+pub struct ApiV12Raw {
+    pub size: u32,
+    pub abi_version: u32,
+    pub log_utf8: LogUtf8Fn,
+    pub draw_text: DrawTextFn,
+    pub request_permission: RequestPermissionFn,
+    pub read_file: ReadFileFn,
+    pub free: FreeFn,
+    pub blit_pixels: BlitPixelsFn,
+    pub read_file_part: ReadFilePartFn,
+    pub draw_text_weighted: DrawTextWeightedFn,
+    pub layout_split_weighted: LayoutSplitWeightedFn,
+    pub measure_text: MeasureTextFn,
+    pub draw_text_ex: DrawTextExFn,
+    pub fill_rounded_rect: FillRoundedRectFn,
+    pub draw_elevation: DrawElevationFn,
+    pub write_file: WriteFileFn,
+    pub list_dir: ListDirFn,
+    pub remove_file: RemoveFileFn,
+    pub now_ms: NowMsFn,
+    pub clip_set_text: ClipSetTextFn,
+    pub clip_set_uri: ClipSetUriFn,
+    pub clip_set_file: ClipSetFileFn,
+    pub clip_peek: ClipPeekFn,
+    pub clip_count: ClipCountFn,
+    pub clip_clear: ClipClearFn,
+    pub ime_request: ImeRequestFn,
+    pub ime_poll: ImePollFn,
+    pub ime_cancel: ImeCancelFn,
+    pub font_scale_percent: FontScalePercentFn,
+    pub net_resolve: NetResolveFn,
+    pub net_open: NetOpenFn,
+    pub net_state: NetStateFn,
+    pub net_send: NetSendFn,
+    pub net_recv: NetRecvFn,
+    pub net_close: NetCloseFn,
+    pub overlay_show: OverlayShowFn,
+    pub overlay_update: OverlayUpdateFn,
+    pub overlay_hide: OverlayHideFn,
+    pub overlay_poll: OverlayPollFn,
+    pub audio_open: AudioOpenFn,
+    pub audio_write: AudioWriteFn,
+    pub audio_read: AudioReadFn,
+    pub audio_close: AudioCloseFn,
+    pub audio_set_volume: AudioSetVolumeFn,
+    pub audio_get_volume: AudioGetVolumeFn,
+    pub audio_set_route: AudioSetRouteFn,
+    pub audio_status: AudioStatusFn,
+    pub gpu_info: GpuInfoFn,
+    pub gpu_fill_test: GpuFillTestFn,
+}
+
+#[repr(C)]
+pub struct ApiV13Raw {
+    pub size: u32,
+    pub abi_version: u32,
+    pub log_utf8: LogUtf8Fn,
+    pub draw_text: DrawTextFn,
+    pub request_permission: RequestPermissionFn,
+    pub read_file: ReadFileFn,
+    pub free: FreeFn,
+    pub blit_pixels: BlitPixelsFn,
+    pub read_file_part: ReadFilePartFn,
+    pub draw_text_weighted: DrawTextWeightedFn,
+    pub layout_split_weighted: LayoutSplitWeightedFn,
+    pub measure_text: MeasureTextFn,
+    pub draw_text_ex: DrawTextExFn,
+    pub fill_rounded_rect: FillRoundedRectFn,
+    pub draw_elevation: DrawElevationFn,
+    pub write_file: WriteFileFn,
+    pub list_dir: ListDirFn,
+    pub remove_file: RemoveFileFn,
+    pub now_ms: NowMsFn,
+    pub clip_set_text: ClipSetTextFn,
+    pub clip_set_uri: ClipSetUriFn,
+    pub clip_set_file: ClipSetFileFn,
+    pub clip_peek: ClipPeekFn,
+    pub clip_count: ClipCountFn,
+    pub clip_clear: ClipClearFn,
+    pub ime_request: ImeRequestFn,
+    pub ime_poll: ImePollFn,
+    pub ime_cancel: ImeCancelFn,
+    pub font_scale_percent: FontScalePercentFn,
+    pub net_resolve: NetResolveFn,
+    pub net_open: NetOpenFn,
+    pub net_state: NetStateFn,
+    pub net_send: NetSendFn,
+    pub net_recv: NetRecvFn,
+    pub net_close: NetCloseFn,
+    pub overlay_show: OverlayShowFn,
+    pub overlay_update: OverlayUpdateFn,
+    pub overlay_hide: OverlayHideFn,
+    pub overlay_poll: OverlayPollFn,
+    pub audio_open: AudioOpenFn,
+    pub audio_write: AudioWriteFn,
+    pub audio_read: AudioReadFn,
+    pub audio_close: AudioCloseFn,
+    pub audio_set_volume: AudioSetVolumeFn,
+    pub audio_get_volume: AudioGetVolumeFn,
+    pub audio_set_route: AudioSetRouteFn,
+    pub audio_status: AudioStatusFn,
+    pub gpu_info: GpuInfoFn,
+    pub gpu_fill_test: GpuFillTestFn,
+    pub http_start: HttpStartFn,
+    pub http_poll: HttpPollFn,
+    pub http_status: HttpStatusFn,
+    pub http_header: HttpHeaderFn,
+    pub http_read: HttpReadFn,
+    pub http_close: HttpCloseFn,
+    pub grpc_call: GrpcCallFn,
+    pub grpc_poll: GrpcPollFn,
+    pub grpc_status: GrpcStatusFn,
+    pub grpc_message: GrpcMessageFn,
+    pub grpc_close: GrpcCloseFn,
+}
+
+#[repr(C)]
+pub struct ApiV14Raw {
+    pub size: u32,
+    pub abi_version: u32,
+    pub log_utf8: LogUtf8Fn,
+    pub draw_text: DrawTextFn,
+    pub request_permission: RequestPermissionFn,
+    pub read_file: ReadFileFn,
+    pub free: FreeFn,
+    pub blit_pixels: BlitPixelsFn,
+    pub read_file_part: ReadFilePartFn,
+    pub draw_text_weighted: DrawTextWeightedFn,
+    pub layout_split_weighted: LayoutSplitWeightedFn,
+    pub measure_text: MeasureTextFn,
+    pub draw_text_ex: DrawTextExFn,
+    pub fill_rounded_rect: FillRoundedRectFn,
+    pub draw_elevation: DrawElevationFn,
+    pub write_file: WriteFileFn,
+    pub list_dir: ListDirFn,
+    pub remove_file: RemoveFileFn,
+    pub now_ms: NowMsFn,
+    pub clip_set_text: ClipSetTextFn,
+    pub clip_set_uri: ClipSetUriFn,
+    pub clip_set_file: ClipSetFileFn,
+    pub clip_peek: ClipPeekFn,
+    pub clip_count: ClipCountFn,
+    pub clip_clear: ClipClearFn,
+    pub ime_request: ImeRequestFn,
+    pub ime_poll: ImePollFn,
+    pub ime_cancel: ImeCancelFn,
+    pub font_scale_percent: FontScalePercentFn,
+    pub net_resolve: NetResolveFn,
+    pub net_open: NetOpenFn,
+    pub net_state: NetStateFn,
+    pub net_send: NetSendFn,
+    pub net_recv: NetRecvFn,
+    pub net_close: NetCloseFn,
+    pub overlay_show: OverlayShowFn,
+    pub overlay_update: OverlayUpdateFn,
+    pub overlay_hide: OverlayHideFn,
+    pub overlay_poll: OverlayPollFn,
+    pub audio_open: AudioOpenFn,
+    pub audio_write: AudioWriteFn,
+    pub audio_read: AudioReadFn,
+    pub audio_close: AudioCloseFn,
+    pub audio_set_volume: AudioSetVolumeFn,
+    pub audio_get_volume: AudioGetVolumeFn,
+    pub audio_set_route: AudioSetRouteFn,
+    pub audio_status: AudioStatusFn,
+    pub gpu_info: GpuInfoFn,
+    pub gpu_fill_test: GpuFillTestFn,
+    pub http_start: HttpStartFn,
+    pub http_poll: HttpPollFn,
+    pub http_status: HttpStatusFn,
+    pub http_header: HttpHeaderFn,
+    pub http_read: HttpReadFn,
+    pub http_close: HttpCloseFn,
+    pub grpc_call: GrpcCallFn,
+    pub grpc_poll: GrpcPollFn,
+    pub grpc_status: GrpcStatusFn,
+    pub grpc_message: GrpcMessageFn,
+    pub grpc_close: GrpcCloseFn,
+    pub bt_info: BtInfoFn,
+    pub bt_scan_start: BtScanStartFn,
+    pub bt_scan_poll: BtScanPollFn,
+    pub bt_scan_stop: BtScanStopFn,
+    pub bt_open: BtOpenFn,
+    pub bt_state: BtStateFn,
+    pub bt_send: BtSendFn,
+    pub bt_recv: BtRecvFn,
+    pub bt_close: BtCloseFn,
+}
+
 #[derive(Clone, Copy)]
 pub struct ApiV2 {
     raw: *const ApiV2Raw,
@@ -358,6 +676,26 @@ pub struct ApiV10 {
     raw: *const ApiV10Raw,
 }
 
+#[derive(Clone, Copy)]
+pub struct ApiV11 {
+    raw: *const ApiV11Raw,
+}
+
+#[derive(Clone, Copy)]
+pub struct ApiV12 {
+    raw: *const ApiV12Raw,
+}
+
+#[derive(Clone, Copy)]
+pub struct ApiV13 {
+    raw: *const ApiV13Raw,
+}
+
+#[derive(Clone, Copy)]
+pub struct ApiV14 {
+    raw: *const ApiV14Raw,
+}
+
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV2Raw>() == 48) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV3Raw>() == 64) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV4Raw>() == 72) as usize];
@@ -367,6 +705,11 @@ const _: [(); 1] = [(); (core::mem::size_of::<ApiV7Raw>() == 144) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV8Raw>() == 224) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV9Raw>() == 272) as usize];
 const _: [(); 1] = [(); (core::mem::size_of::<ApiV10Raw>() == 304) as usize];
+const _: [(); 1] = [(); (core::mem::size_of::<ApiV11Raw>() == 368) as usize];
+const _: [(); 1] = [(); (core::mem::size_of::<ApiV12Raw>() == 384) as usize];
+const _: [(); 1] = [(); (core::mem::size_of::<ApiV13Raw>() == 472) as usize];
+const _: [(); 1] = [(); (core::mem::size_of::<ApiV14Raw>() == 544) as usize];
+const _: [(); 1] = [(); (core::mem::size_of::<GpuInfo>() == 148) as usize];
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -404,6 +747,11 @@ pub const PERM_STORAGE_WRITE_APP: u32 = 1 << 2;
 pub const PERM_INPUT_RECEIVE: u32 = 1 << 3;
 pub const PERM_MEDIA_READ: u32 = 1 << 4;
 pub const PERM_NET_INTERNET: u32 = 1 << 5;
+pub const PERM_UI_OVERLAY: u32 = 1 << 6;
+pub const PERM_AUDIO_PLAYBACK: u32 = 1 << 7;
+pub const PERM_AUDIO_CAPTURE: u32 = 1 << 8;
+pub const PERM_GPU_USE: u32 = 1 << 9;
+pub const PERM_BT_USE: u32 = 1 << 10;
 
 pub const NET_TCP: i32 = 1;
 pub const NET_UDP: i32 = 2;
@@ -421,6 +769,49 @@ pub const NET_ERR_UNREACH: i32 = -8;
 pub const NET_ERR_AGAIN: i32 = -9;
 pub const NET_ERR_STATE: i32 = -10;
 pub const NET_ERR_CLOSED: i32 = -11;
+
+pub const HTTP_SVC_GET: i32 = 1;
+pub const HTTP_SVC_POST: i32 = 2;
+pub const HTTP_SVC_PUT: i32 = 3;
+pub const HTTP_SVC_DELETE: i32 = 4;
+pub const HTTP_SVC_PATCH: i32 = 5;
+pub const HTTP_SVC_HEAD: i32 = 6;
+pub const HTTP_SVC_OPTIONS: i32 = 7;
+pub const HTTP_SVC_ERR_GENERIC: i32 = -1;
+pub const HTTP_SVC_ERR_PERM: i32 = -2;
+pub const HTTP_SVC_ERR_ARG: i32 = -3;
+pub const HTTP_SVC_ERR_LIMIT: i32 = -4;
+pub const HTTP_SVC_ERR_AGAIN: i32 = -5;
+pub const HTTP_SVC_ERR_STATE: i32 = -6;
+pub const HTTP_SVC_ERR_NET: i32 = -7;
+pub const HTTP_SVC_ERR_TLS: i32 = -8;
+pub const HTTP_SVC_ERR_HTTP: i32 = -9;
+pub const HTTP_SVC_ERR_TOO_LARGE: i32 = -10;
+
+pub const GRPC_ERR_GENERIC: i32 = -1;
+pub const GRPC_ERR_PERM: i32 = -2;
+pub const GRPC_ERR_ARG: i32 = -3;
+pub const GRPC_ERR_LIMIT: i32 = -4;
+pub const GRPC_ERR_AGAIN: i32 = -5;
+pub const GRPC_ERR_STATE: i32 = -6;
+pub const GRPC_ERR_NET: i32 = -7;
+pub const GRPC_ERR_TLS: i32 = -8;
+pub const GRPC_ERR_PROTO: i32 = -9;
+pub const GRPC_ERR_TOO_LARGE: i32 = -10;
+
+pub const BT_CONNECTING: i32 = 0;
+pub const BT_OPEN: i32 = 1;
+pub const BT_ERR_GENERIC: i32 = -1;
+pub const BT_ERR_PERM: i32 = -2;
+pub const BT_ERR_ARG: i32 = -3;
+pub const BT_ERR_LIMIT: i32 = -4;
+pub const BT_ERR_AGAIN: i32 = -5;
+pub const BT_ERR_STATE: i32 = -6;
+pub const BT_ERR_NOT_FOUND: i32 = -7;
+pub const BT_ERR_UNAVAILABLE: i32 = -8;
+pub const BT_ERR_REFUSED: i32 = -9;
+pub const BT_ERR_CLOSED: i32 = -10;
+pub const BT_ERR_DONE: i32 = -11;
 
 pub const INPUT_KEY: u32 = 1;
 pub const INPUT_TOUCH: u32 = 2;
@@ -556,6 +947,16 @@ pub fn permission_bit(name: &str) -> u32 {
         PERM_MEDIA_READ
     } else if name == "net.internet" {
         PERM_NET_INTERNET
+    } else if name == "ui.overlay" {
+        PERM_UI_OVERLAY
+    } else if name == "audio.playback" {
+        PERM_AUDIO_PLAYBACK
+    } else if name == "audio.capture" {
+        PERM_AUDIO_CAPTURE
+    } else if name == "gpu.use" {
+        PERM_GPU_USE
+    } else if name == "bt.use" {
+        PERM_BT_USE
     } else {
         0
     }
@@ -625,6 +1026,10 @@ impl_api_deref!(ApiV7, ApiV7Raw);
 impl_api_deref!(ApiV8, ApiV8Raw);
 impl_api_deref!(ApiV9, ApiV9Raw);
 impl_api_deref!(ApiV10, ApiV10Raw);
+impl_api_deref!(ApiV11, ApiV11Raw);
+impl_api_deref!(ApiV12, ApiV12Raw);
+impl_api_deref!(ApiV13, ApiV13Raw);
+impl_api_deref!(ApiV14, ApiV14Raw);
 
 macro_rules! impl_common_api {
     ($name:ident, $raw:ty, $version:expr) => {
@@ -730,6 +1135,10 @@ impl_common_api!(ApiV7, ApiV7Raw, 7);
 impl_common_api!(ApiV8, ApiV8Raw, 8);
 impl_common_api!(ApiV9, ApiV9Raw, 9);
 impl_common_api!(ApiV10, ApiV10Raw, 10);
+impl_common_api!(ApiV11, ApiV11Raw, 11);
+impl_common_api!(ApiV12, ApiV12Raw, 12);
+impl_common_api!(ApiV13, ApiV13Raw, 13);
+impl_common_api!(ApiV14, ApiV14Raw, 14);
 
 impl ApiV7 {
     pub unsafe fn now_ms(&self) -> Result<u64> {
@@ -1425,6 +1834,272 @@ impl ApiV10 {
 
     pub unsafe fn net_resolve(&self, host: &str, out: &mut [u8]) -> Result<usize> {
         self.as_v9().net_resolve(host, out)
+    }
+}
+
+impl ApiV11 {
+    /// Opens a PCM stream (1 = playback, 2 = capture) and returns its handle.
+    pub unsafe fn audio_open(&self, direction: u32, rate: u32, channels: u32) -> Result<i32> {
+        let callback = self.audio_open.ok_or(ApiError::Unavailable)?;
+        let handle = callback(direction, rate, channels);
+        if handle > 0 { Ok(handle) } else { Err(ApiError::Runtime(handle)) }
+    }
+
+    /// Non-blocking PCM write; returns bytes accepted.
+    pub unsafe fn audio_write(&self, stream: i32, pcm: &[u8]) -> Result<i32> {
+        let callback = self.audio_write.ok_or(ApiError::Unavailable)?;
+        let status = callback(stream, pcm.as_ptr().cast::<c_void>(), pcm.len());
+        if status >= 0 { Ok(status) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    /// Non-blocking PCM read into `out`; returns bytes read.
+    pub unsafe fn audio_read(&self, stream: i32, out: &mut [u8]) -> Result<i32> {
+        let callback = self.audio_read.ok_or(ApiError::Unavailable)?;
+        let status = callback(stream, out.as_mut_ptr().cast::<c_void>(), out.len());
+        if status >= 0 { Ok(status) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn audio_close(&self, stream: i32) -> Result<()> {
+        let callback = self.audio_close.ok_or(ApiError::Unavailable)?;
+        let status = callback(stream);
+        if status == 0 { Ok(()) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn audio_set_volume(&self, level: u32) -> Result<()> {
+        let callback = self.audio_set_volume.ok_or(ApiError::Unavailable)?;
+        let status = callback(level);
+        if status == 0 { Ok(()) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn audio_get_volume(&self) -> Result<i32> {
+        let callback = self.audio_get_volume.ok_or(ApiError::Unavailable)?;
+        let status = callback();
+        if status >= 0 { Ok(status) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn audio_set_route(&self, route: u32) -> Result<()> {
+        let callback = self.audio_set_route.ok_or(ApiError::Unavailable)?;
+        let status = callback(route);
+        if status == 0 { Ok(()) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    /// Copies the NUL-terminated audio status line into `out`.
+    pub unsafe fn audio_status(&self, out: &mut [u8]) -> Result<usize> {
+        if out.is_empty() { return Err(ApiError::InvalidArgument); }
+        out.fill(0);
+        let callback = self.audio_status.ok_or(ApiError::Unavailable)?;
+        let status = callback(out.as_mut_ptr().cast::<c_char>(), out.len());
+        if status >= 0 { Ok(status as usize) } else { Err(ApiError::Runtime(status)) }
+    }
+}
+
+impl ApiV12 {
+    /// Fills and returns the OS GPU description. Requires gpu.use.
+    pub unsafe fn gpu_info(&self) -> Result<GpuInfo> {
+        let callback = self.gpu_info.ok_or(ApiError::Unavailable)?;
+        let mut info = GpuInfo::default();
+        let status = callback(&mut info);
+        if status == 0 { Ok(info) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    /// Runs the validated GPU fill job and returns the first output word.
+    pub unsafe fn gpu_fill_test(&self, size: u32, pattern: u32) -> Result<u32> {
+        let callback = self.gpu_fill_test.ok_or(ApiError::Unavailable)?;
+        let mut first = 0u32;
+        let status = callback(size, pattern, &mut first);
+        if status == 0 { Ok(first) } else { Err(ApiError::Runtime(status)) }
+    }
+}
+
+impl ApiV13 {
+    /// Starts an HTTP/HTTPS request and returns its handle (1..=4).
+    /// `method` is 1 GET, 2 POST, 3 PUT, 4 DELETE, 5 PATCH, 6 HEAD, 7 OPTIONS.
+    pub unsafe fn http_start(
+        &self,
+        method: i32,
+        url: &str,
+        headers: &str,
+        body: &[u8],
+    ) -> Result<i32> {
+        if !(1..=7).contains(&method) { return Err(ApiError::InvalidArgument); }
+        let mut url_text = NulString::<2048>::new();
+        url_text.write(url.as_bytes())?;
+        let mut header_text = NulString::<4096>::new();
+        header_text.write(headers.as_bytes())?;
+        let callback = self.http_start.ok_or(ApiError::Unavailable)?;
+        let body_ptr = if body.is_empty() { ptr::null() } else { body.as_ptr().cast::<c_void>() };
+        let handle = callback(
+            method,
+            url_text.as_cstr().as_ptr(),
+            header_text.as_cstr().as_ptr(),
+            body_ptr,
+            body.len(),
+        );
+        if handle > 0 { Ok(handle) } else { Err(ApiError::Runtime(handle)) }
+    }
+
+    /// Polls a request: 0 pending, 1 complete, negative QEAF_HTTP_SVC_ERR_*.
+    pub unsafe fn http_poll(&self, handle: i32) -> Result<i32> {
+        let callback = self.http_poll.ok_or(ApiError::Unavailable)?;
+        let status = callback(handle);
+        if status >= 0 { Ok(status) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    /// Returns the HTTP status code once complete; negative while pending.
+    pub unsafe fn http_status(&self, handle: i32) -> Result<i32> {
+        let callback = self.http_status.ok_or(ApiError::Unavailable)?;
+        let status = callback(handle);
+        if status >= 0 { Ok(status) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    /// Copies response header `name` into `out`; 0 means the header is absent.
+    pub unsafe fn http_header(&self, handle: i32, name: &str, out: &mut [u8]) -> Result<usize> {
+        if out.is_empty() { return Err(ApiError::InvalidArgument); }
+        out.fill(0);
+        let mut key = NulString::<128>::new();
+        key.write(name.as_bytes())?;
+        let callback = self.http_header.ok_or(ApiError::Unavailable)?;
+        let status = callback(handle, key.as_cstr().as_ptr(), out.as_mut_ptr().cast::<c_char>(), out.len());
+        if status >= 0 { Ok(status as usize) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    /// Reads response body bytes into `out`; 0 at end of body.
+    pub unsafe fn http_read(&self, handle: i32, out: &mut [u8]) -> Result<usize> {
+        let callback = self.http_read.ok_or(ApiError::Unavailable)?;
+        let status = callback(handle, out.as_mut_ptr().cast::<c_void>(), out.len());
+        if status >= 0 { Ok(status as usize) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn http_close(&self, handle: i32) -> Result<()> {
+        let callback = self.http_close.ok_or(ApiError::Unavailable)?;
+        let status = callback(handle);
+        if status == 0 { Ok(()) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    /// Starts a gRPC unary call over HTTPS/HTTP2 and returns its handle.
+    pub unsafe fn grpc_call(
+        &self,
+        url: &str,
+        request: &[u8],
+        metadata: &str,
+        response: &mut [u8],
+    ) -> Result<i32> {
+        if response.is_empty() { return Err(ApiError::InvalidArgument); }
+        let mut url_text = NulString::<2048>::new();
+        url_text.write(url.as_bytes())?;
+        let mut meta_text = NulString::<4096>::new();
+        meta_text.write(metadata.as_bytes())?;
+        let callback = self.grpc_call.ok_or(ApiError::Unavailable)?;
+        let request_ptr = if request.is_empty() { ptr::null() } else { request.as_ptr().cast::<c_void>() };
+        let handle = callback(
+            url_text.as_cstr().as_ptr(),
+            request_ptr,
+            request.len(),
+            meta_text.as_cstr().as_ptr(),
+            response.as_mut_ptr().cast::<c_void>(),
+            response.len(),
+        );
+        if handle > 0 { Ok(handle) } else { Err(ApiError::Runtime(handle)) }
+    }
+
+    /// Polls a gRPC call. `Err(Runtime(GRPC_ERR_AGAIN))` means still pending;
+    /// `Ok(len)` means complete (len is the response message length, 0 for an
+    /// empty message); other negative codes are errors.
+    pub unsafe fn grpc_poll(&self, handle: i32) -> Result<i32> {
+        let callback = self.grpc_poll.ok_or(ApiError::Unavailable)?;
+        let status = callback(handle);
+        if status >= 0 { Ok(status) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    /// Returns the grpc-status code once complete.
+    pub unsafe fn grpc_status(&self, handle: i32) -> Result<i32> {
+        let callback = self.grpc_status.ok_or(ApiError::Unavailable)?;
+        let status = callback(handle);
+        if status >= 0 { Ok(status) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    /// Copies the grpc-message text into `out`.
+    pub unsafe fn grpc_message(&self, handle: i32, out: &mut [u8]) -> Result<usize> {
+        if out.is_empty() { return Err(ApiError::InvalidArgument); }
+        out.fill(0);
+        let callback = self.grpc_message.ok_or(ApiError::Unavailable)?;
+        let status = callback(handle, out.as_mut_ptr().cast::<c_char>(), out.len());
+        if status >= 0 { Ok(status as usize) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn grpc_close(&self, handle: i32) -> Result<()> {
+        let callback = self.grpc_close.ok_or(ApiError::Unavailable)?;
+        let status = callback(handle);
+        if status == 0 { Ok(()) } else { Err(ApiError::Runtime(status)) }
+    }
+}
+
+impl ApiV14 {
+    /// Copies the NUL-terminated Bluetooth adapter status line into `out`.
+    pub unsafe fn bt_info(&self, out: &mut [u8]) -> Result<usize> {
+        if out.is_empty() { return Err(ApiError::InvalidArgument); }
+        out.fill(0);
+        let callback = self.bt_info.ok_or(ApiError::Unavailable)?;
+        let status = callback(out.as_mut_ptr().cast::<c_char>(), out.len());
+        if status >= 0 { Ok(status as usize) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    /// Starts device discovery with an optional name filter and returns a handle.
+    pub unsafe fn bt_scan_start(&self, name_filter: &str) -> Result<i32> {
+        let mut filter = NulString::<128>::new();
+        filter.write(name_filter.as_bytes())?;
+        let callback = self.bt_scan_start.ok_or(ApiError::Unavailable)?;
+        let handle = callback(filter.as_cstr().as_ptr());
+        if handle > 0 { Ok(handle) } else { Err(ApiError::Runtime(handle)) }
+    }
+
+    /// Polls a scan: > 0 line length, 0 working, QEAF_BT_ERR_DONE (-11) at end.
+    pub unsafe fn bt_scan_poll(&self, scan: i32, out: &mut [u8]) -> Result<i32> {
+        if out.is_empty() { return Err(ApiError::InvalidArgument); }
+        out.fill(0);
+        let callback = self.bt_scan_poll.ok_or(ApiError::Unavailable)?;
+        let status = callback(scan, out.as_mut_ptr().cast::<c_char>(), out.len());
+        if status >= 0 { Ok(status) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn bt_scan_stop(&self, scan: i32) -> Result<()> {
+        let callback = self.bt_scan_stop.ok_or(ApiError::Unavailable)?;
+        let status = callback(scan);
+        if status == 0 { Ok(()) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    /// Opens an RFCOMM connection to `address` ("AA:BB:CC:DD:EE:FF").
+    pub unsafe fn bt_open(&self, address: &str, channel: u16) -> Result<i32> {
+        let mut addr = NulString::<32>::new();
+        addr.write(address.as_bytes())?;
+        let callback = self.bt_open.ok_or(ApiError::Unavailable)?;
+        let handle = callback(addr.as_cstr().as_ptr(), channel);
+        if handle > 0 { Ok(handle) } else { Err(ApiError::Runtime(handle)) }
+    }
+
+    /// Returns QEAF_BT_CONNECTING (0) or QEAF_BT_OPEN (1); negative is Err.
+    pub unsafe fn bt_state(&self, conn: i32) -> Result<i32> {
+        let callback = self.bt_state.ok_or(ApiError::Unavailable)?;
+        let status = callback(conn);
+        if status >= 0 { Ok(status) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn bt_send(&self, conn: i32, data: &[u8]) -> Result<i32> {
+        let callback = self.bt_send.ok_or(ApiError::Unavailable)?;
+        let status = callback(conn, data.as_ptr().cast::<c_void>(), data.len());
+        if status >= 0 { Ok(status) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn bt_recv(&self, conn: i32, out: &mut [u8]) -> Result<i32> {
+        let callback = self.bt_recv.ok_or(ApiError::Unavailable)?;
+        let status = callback(conn, out.as_mut_ptr().cast::<c_void>(), out.len());
+        if status >= 0 { Ok(status) } else { Err(ApiError::Runtime(status)) }
+    }
+
+    pub unsafe fn bt_close(&self, conn: i32) -> Result<()> {
+        let callback = self.bt_close.ok_or(ApiError::Unavailable)?;
+        let status = callback(conn);
+        if status == 0 { Ok(()) } else { Err(ApiError::Runtime(status)) }
     }
 }
 

@@ -15,6 +15,14 @@ giao diện/installer là tương tự.
 - [ABI v9: kết nối internet](ABI_V9.md) — socket TCP/UDP không chặn do host
   mở, quyền `net.internet`, `qeaf_net.h`, bảng 272 byte; runtime LinuxViolet
   `qeaf-run` và `qeaf-sim.exe` (ABI v9, dựng từ `sdk/simulator/win32`) hỗ trợ.
+- [ABI v13: HTTP/HTTPS, REST, gRPC](ABI_V13.md) — dịch vụ HTTP/HTTPS + gRPC do
+  host mở (tương đương OkHttp, Retrofit, HttpURLConnection, gRPC client),
+  `qeaf_web.h`/`qeaf_rest.h`/`qeaf_grpc.h`, bảng 472 byte; Windows host port
+  (`sdk/simulator/win32`) hiện thực bằng WinHTTP.
+- [ABI v14: Bluetooth](ABI_V14.md) — quét thiết bị Classic/SPP và luồng
+  RFCOMM do host mở (tương đương BluetoothAdapter/BluetoothSocket), quyền
+  `bt.use`, `qeaf_bluetooth.h`, bảng 544 byte; Windows host port hiện thực
+  bằng Winsock `AF_BTH`.
 - [System overlay ABI v10](OVERLAY.md) — pill tải xuống/toast do OS sở hữu trên
   app và dưới bàn phím, quyền `ui.overlay`, bảng 304 byte; `qeaf-run`
   LinuxViolet hỗ trợ.

@@ -124,8 +124,7 @@ Copy-Tree (Join-Path $Root 'crates\vqg-forge') (Join-Path $Stage 'crates\vqg-for
 Write-Host '[5/9] Stage SDL: sdk, headers, game layer, simulator, zig'
 $sdk = Join-Path $Root 'sdk'
 if (-not (Test-Path -LiteralPath (Join-Path $sdk 'cli\qeaf.py'))) { throw "VQEAF SDK not found: $sdk" }
-# The whole SDK tree is staged; product\vqeafengine\vqea.py is only a
-# forwarder for source checkouts and must not replace the real compiler.
+# The whole SDK tree is staged.
 Copy-Tree $sdk (Join-Path $Stage 'sdk') @('/XD', 'build', '__pycache__', 'toolchain', 'target')
 
 $headers = Join-Path $Root 'framework\application_api'

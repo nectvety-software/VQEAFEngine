@@ -204,7 +204,6 @@ cd D:\desktop-webapps\VQEAFEngine
 
 # SDK / .vqg
 .\.venv\Scripts\python.exe -m unittest -v product\vqeafengine\test_sdk.py
-.\.venv\Scripts\python.exe -m unittest -v product\vqeafengine\test_vqea.py
 
 # Game header
 .\.venv\Scripts\python.exe -m unittest -v product\vqeafengine\test_game.py

@@ -65,8 +65,8 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $outDir = Join-Path $project "build\vm"
 New-Item -ItemType Directory -Force $outDir | Out-Null
-$built = Get-ChildItem (Join-Path $stage "build\releases") -Filter "*.qeapp" | Select-Object -First 1
-$vmPackage = Join-Path $outDir ($vmName + "-x86_64.qeapp")
+$built = Get-ChildItem (Join-Path $stage "build\releases") -Filter "*.vqg" | Select-Object -First 1
+$vmPackage = Join-Path $outDir ($vmName + "-x86_64.vqg")
 Copy-Item $built.FullName $vmPackage -Force
 Write-Output "VM package: $vmPackage"
 

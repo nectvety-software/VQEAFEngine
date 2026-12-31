@@ -9,7 +9,7 @@ This script stages the project under build\vm-project with an ABI v6 manifest
 (same src/ and assets/, no net.internet permission) and builds the x86_64
 package for the simulator:
 
-    build\vm\vqeaf-store-vm-x86_64.qeapp
+    build\vm\vqeaf-store-vm-x86_64.vqg
 
 The embedded Airtable catalog still works; the "Lam moi" button reports that
 live refresh needs ABI v9. The main manifest.json is never modified.
@@ -69,9 +69,9 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $outDir = Join-Path $project "build\vm"
 New-Item -ItemType Directory -Force $outDir | Out-Null
-$built = Get-ChildItem (Join-Path $stage "build\releases") -Filter "*.qeapp" | Select-Object -First 1
-Copy-Item $built.FullName (Join-Path $outDir "vqeaf-store-vm-x86_64.qeapp") -Force
-$vmPackage = Join-Path $outDir "vqeaf-store-vm-x86_64.qeapp"
+$built = Get-ChildItem (Join-Path $stage "build\releases") -Filter "*.vqg" | Select-Object -First 1
+Copy-Item $built.FullName (Join-Path $outDir "vqeaf-store-vm-x86_64.vqg") -Force
+$vmPackage = Join-Path $outDir "vqeaf-store-vm-x86_64.vqg"
 Write-Output "VM package: $vmPackage"
 
 if ($Run) {

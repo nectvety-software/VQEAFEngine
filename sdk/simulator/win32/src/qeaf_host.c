@@ -1063,6 +1063,8 @@ static int QEAF_APP_CALL api_net_close(int sock)
     return 0;
 }
 
+#include "qeaf_services.inc"
+
 static const qeaf_app_api_v6 g_api_v6 = {
     sizeof(qeaf_app_api_v6),
     VQEAF_APP_API_V6_VERSION,

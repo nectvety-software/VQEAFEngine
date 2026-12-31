@@ -24,8 +24,8 @@ the builder allocate without bound. The same patch also removes the stale
 "512 KiB" text from error messages and docstrings: once the ceiling is
 configurable, a literal is a lie.
 
-The environment is the single knob on purpose: a build launched from the IDE, from
-``vqea.py``, or by hand all read the same value.
+The environment is the single knob on purpose: a build launched from the IDE or
+by hand both read the same value.
 
 Usage: python patch_sdk_limits.py <stage-dir>
 Exits 0 when the files are already patched or were patched successfully;

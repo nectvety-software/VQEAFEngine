@@ -24,8 +24,8 @@ python -m unittest discover -s examples\shellui-qeapp\tests -v
 Chép gói lên QEAFRESCUE với tên 8.3, cài rồi mở:
 
 ```text
-copy examples\shellui-qeapp\build\releases\shellui-qeapp.vqg F:\LAYOUT.QEAPP
-# rescue verb: install LAYOUT.QEAPP
+copy examples\shellui-qeapp\build\releases\shellui-qeapp.vqg F:\LAYOUT.VQG
+# rescue verb: install LAYOUT.VQG
 ```
 
 Ứng dụng → Đã cài → chạm **Layout mẫu**. Vì dải 0..55 là một màu duy nhất,

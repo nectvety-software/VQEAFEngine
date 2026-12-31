@@ -32,7 +32,7 @@ CORE_SOURCES = [
     WIN32 / "src" / "qeaf_host.c",
     WIN32 / "src" / "qeaf_sim.c",
 ]
-LIBS = ("-lws2_32", "-luser32", "-lgdi32")
+LIBS = ("-lws2_32", "-lwinhttp", "-luser32", "-lgdi32")
 HOST_SOURCES = [
     WIN32 / "src" / "win_compat.c",
     WIN32 / "src" / "nova_stubs.c",

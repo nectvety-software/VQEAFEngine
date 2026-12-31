@@ -1051,13 +1051,23 @@ static int run_app(const char *dir)
     /* Headless host preview has no system keyboard: qeaf_ime_request fails. */
     qeaf_host_ime_set_ui(!headless);
 
-    const void *api = mod.abi_version >= 9
-                          ? (const void *)qeaf_host_api_v9()
-                          : mod.abi_version >= 8
-                                ? (const void *)qeaf_host_api_v8()
-                                : mod.abi_version >= 7
-                                      ? (const void *)qeaf_host_api_v7()
-                                      : (const void *)qeaf_host_api_v6();
+    const void *api = mod.abi_version >= 14
+                          ? (const void *)qeaf_host_api_v14()
+                          : mod.abi_version >= 13
+                                ? (const void *)qeaf_host_api_v13()
+                                : mod.abi_version >= 12
+                                      ? (const void *)qeaf_host_api_v12()
+                                      : mod.abi_version >= 11
+                                            ? (const void *)qeaf_host_api_v11()
+                                            : mod.abi_version >= 10
+                                                  ? (const void *)qeaf_host_api_v10()
+                                                  : mod.abi_version >= 9
+                                                        ? (const void *)qeaf_host_api_v9()
+                                                        : mod.abi_version >= 8
+                                                              ? (const void *)qeaf_host_api_v8()
+                                                              : mod.abi_version >= 7
+                                                                    ? (const void *)qeaf_host_api_v7()
+                                                                    : (const void *)qeaf_host_api_v6();
     void *handle = create((const qeaf_app_api_v2 *)api);
     if (handle == NULL) {
         fprintf(stderr, "qeaf-run: create() returned NULL\n");

@@ -41,7 +41,6 @@ def main() -> int:
     ide = require(stage / "VQEAFEngine.exe")
     python = require(stage / "runtime/VQEAFPython.exe")
     cli = require(stage / "sdk/cli/qeaf.py")
-    vqea_cli = require(stage / "sdk/cli/vqea.py")
     zig = require(stage / "sdk/toolchain/zig/zig.exe")
     sim = require(stage / "build/qeapp-simulator/qeaf-sim.exe")
     api_header = require(stage / "framework/application_api/qeaf_api.h").read_text(
@@ -146,11 +145,8 @@ def main() -> int:
     env = dict(os.environ)
     env.update({"VQEAF_SDK": str(cli), "ZIG": str(zig), "PYTHONIOENCODING": "utf-8"})
     # Release verification must be reproducible on a clean machine. The image
-    # library is discovered from a developer's VQEAFOS checkout, so pin it off:
-    # the .vqea probe below is about the container, not about whether this
-    # machine happens to have the OS assets.
+    # library is discovered from a developer's VQEAFOS checkout, so pin it off.
     env["VQEAF_ASSET_LIBRARY"] = ""
-    env["VQEAF_VQEA_MAX_ENTRIES"] = ""
     probe = subprocess.run(
         [str(python), str(cli), "version"],
         capture_output=True, text=True, timeout=60, env=env,
@@ -266,9 +262,9 @@ def main() -> int:
             raise SystemExit("Page switch repainted nothing: the framebuffer hash "
                              "is identical before and after the tap")
 
-        # The device package must be arm64, and it must be the package the
-        # .vqea below wraps. The simulator above deliberately ran the x86_64
-        # build of the same source; this build is the phone artifact.
+        # The device package must be arm64. The simulator above deliberately
+        # ran the x86_64 build of the same source; this build is the phone
+        # artifact.
         arm_build = subprocess.run(
             [str(python), str(cli), "build", str(project), "--config", "release",
              "--target", "arm64"],
@@ -291,26 +287,6 @@ def main() -> int:
         if arm_module[10] != 6 or arm_module[11] != 1:
             raise SystemExit("Packaged arm64 module header is not ABI v6/arch 1: "
                              "abi=%d arch=%d" % (arm_module[10], arm_module[11]))
-
-        # The advanced bundle must be produced by the packaged compiler, not
-        # just exist as source, and its embedded .qeapp must still validate.
-        bundle = Path(temp_dir) / "verify-bundle.vqea"
-        vqea = subprocess.run(
-            [str(python), str(vqea_cli), "build", str(project), "--config", "release",
-             "--sdk", str(cli), "--no-build", "--no-library",
-             "--output", str(bundle)],
-            capture_output=True, text=True, timeout=120, env=env, cwd=str(project),
-        )
-        if vqea.returncode != 0:
-            raise SystemExit("Packaged .vqea build failed: "
-                             + (vqea.stdout + vqea.stderr)[-500:])
-        check = subprocess.run(
-            [str(python), str(vqea_cli), "validate", str(bundle)],
-            capture_output=True, text=True, timeout=60, env=env, cwd=str(project),
-        )
-        if check.returncode != 0 or "VQEA valid" not in check.stdout:
-            raise SystemExit("Packaged .vqea validation failed: "
-                             + (check.stdout + check.stderr)[-500:])
 
         # The game engine has to prove itself end to end, not just exist as a
         # header: build the shipped demo with the packaged compiler, run it on
@@ -440,7 +416,6 @@ def main() -> int:
         "qeapp_cli_probe": "OK",
         "core_abi": "v6 (qeaf_app_api_v6 + qeaf_material.h)",
         "qeapp_build_probe": ".vqg",
-        "vqea_build_probe": ".vqea",
         "bundled_fonts": len(font_faces),
         "qeaf_sim_probe": "OK (Redmi Note 7 Pro / violet)",
         "default_projects_dir": default_dir,

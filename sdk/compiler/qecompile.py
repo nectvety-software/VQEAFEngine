@@ -253,8 +253,8 @@ def compile_native(qen, project, arch, c_sources, entry, abi_version=6,
     """
     if arch not in NATIVE_TARGETS:
         raise ValueError("unsupported native architecture: %s" % arch)
-    if abi_version not in qen.SUPPORTED_ABI_VERSIONS or not 2 <= abi_version <= 11:
-        raise ValueError("native abi_version must be between 2 and 11 (QEAF OS .qen modules support ABI 2..11), got %s"
+    if abi_version not in qen.SUPPORTED_ABI_VERSIONS or not 2 <= abi_version <= 14:
+        raise ValueError("native abi_version must be between 2 and 14 (QEAF OS .qen modules support ABI 2..14), got %s"
                          % abi_version)
     libraries = tuple(libraries or ())
     unknown = [name for name in libraries if name not in KNOWN_LIBRARIES]
@@ -411,8 +411,8 @@ def compile_project(project, mode, sdk, target=None, output=None, protect=None):
         qen = load_qen()
         arch = canonical_arch((manifest.get("architecture") or ["arm64"])[0])
         abi_version = int(manifest.get("abi_version") or 6)
-        if abi_version not in qen.SUPPORTED_ABI_VERSIONS or not 2 <= abi_version <= 11:
-            raise ValueError("native abi_version must be between 2 and 11 (QEAF OS .qen modules support ABI 2..11), got %s"
+        if abi_version not in qen.SUPPORTED_ABI_VERSIONS or not 2 <= abi_version <= 14:
+            raise ValueError("native abi_version must be between 2 and 14 (QEAF OS .qen modules support ABI 2..14), got %s"
                              % abi_version)
         language = config.get("language")
         if language not in (None, "c", "rust"):

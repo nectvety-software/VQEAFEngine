@@ -219,7 +219,6 @@ python tools/fb_to_png.py out.raw out.png
 
 ```
 python -m unittest product.vqeafengine.test_game     # 8 test groups, 260 assertions
-python -m unittest product.vqeafengine.test_vqea    # 13 tests
 python product/vqeafengine/verify.py <stage>        # release gate
 ```
 

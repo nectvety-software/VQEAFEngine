@@ -48,7 +48,7 @@ Có ba khối Rust tách biệt, đừng trộn:
 đến khi có bằng chứng byte-equal.
 
 IDE PySide6 trong `app/` vẫn là frontend. Thay đổi riêng của sản phẩm nằm ở
-`product/vqeafengine/` (overlay, MSI, `vqea.py`), không sửa trực tiếp `app/`
+`product/vqeafengine/` (overlay, MSI, verify), không sửa trực tiếp `app/`
 nếu có thể đặt trong overlay.
 
 ## 2. Hợp đồng gói và ABI
@@ -57,6 +57,10 @@ nếu có thể đặt trong overlay.
   **1080×2340** = 1.5× canvas.
 - Gói chuẩn: `format_version=2`, `runtime="native"`, `abi_version=6`, `entry`
   là `.qen`, `architecture` có đúng một phần tử.
+- **Chỉ build `.vqg`:** IDE và script sản phẩm chỉ có target **Build .vqg**,
+  **Run Máy ảo VQEAF**, **Validate .vqg** và **Build .vqg (bảo mật)**; không
+  còn build `.qeapp`/`.vqea` (`product/vqeafengine/vqea.py` và `test_vqea.py`
+  đã xoá). SDK chỉ còn đọc `.qeapp` cũ để chuyển bằng `qeaf vqg`.
 - `.qen` header 64 byte, magic `QEAF-QEN1`, payload hash FNV-1a 32.
 - Bảng API v6 có **112 byte**; callback dùng SysV ABI trên x86_64 Windows. Kích
   thước đóng băng: v2 48, v3 64, v4 72, v5 80, v6 112 byte; `InputEvent` 20,

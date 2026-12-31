@@ -38,6 +38,11 @@ const qeaf_app_api_v6 *qeaf_host_api_v6(void);
 const qeaf_app_api_v7 *qeaf_host_api_v7(void);
 const qeaf_app_api_v8 *qeaf_host_api_v8(void);
 const qeaf_app_api_v9 *qeaf_host_api_v9(void);
+const qeaf_app_api_v10 *qeaf_host_api_v10(void);
+const qeaf_app_api_v11 *qeaf_host_api_v11(void);
+const qeaf_app_api_v12 *qeaf_host_api_v12(void);
+const qeaf_app_api_v13 *qeaf_host_api_v13(void);
+const qeaf_app_api_v14 *qeaf_host_api_v14(void);
 
 /* Clears the canvas to the module's starting background. */
 void qeaf_host_clear(void);

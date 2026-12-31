@@ -257,10 +257,10 @@ pub fn validate_manifest(m: &Value) -> Vec<String> {
         }
         let abi_ok = matches!(
             obj.get("abi_version").and_then(Value::as_u64),
-            Some(2..=11)
+            Some(2..=14)
         );
         if !abi_ok {
-            errors.push("abi_version must be 2, 3, 4, 5, 6, 7, 8, 9, 10 or 11".to_string());
+            errors.push("abi_version must be 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 or 14".to_string());
         }
         let entry = as_display(obj.get("entry"));
         if !is_qen_entry(&entry) {

@@ -72,7 +72,6 @@ foreach ($rel in @('runtime', 'sdk', 'framework', 'build', 'template_qeapp', 'te
 # run AFTER the payload copy above, which is what creates sdk/ and docs/.
 Write-Host '[VQEAFEngine] Refresh repo-owned files from source'
 $owned = @(
-    @((Join-Path $Product 'vqea.py'), (Join-Path $Stage 'sdk\cli\vqea.py')),
     @((Join-Path $Root 'docs\GAME_ENGINE.md'), (Join-Path $Stage 'docs\GAME_ENGINE.md'))
 )
 foreach ($pair in $owned) {

@@ -100,10 +100,6 @@ if (-not (Test-Path -LiteralPath (Join-Path $sdk 'cli\qeaf.py'))) {
     throw "VQEAF SDK not found in the repo: $sdk (expected sdk\cli\qeaf.py)"
 }
 Copy-Tree $sdk (Join-Path $Stage 'sdk') @('/XD', 'build', '__pycache__', 'toolchain', 'target')
-# sdk was copied whole above, so the staged compiler is sdk\cli\vqea.py itself.
-# product\vqeafengine\vqea.py is now only a forwarder for source checkouts and
-# must not overwrite the real module.
-if (-not (Test-Path -LiteralPath (Join-Path $Stage 'sdk\cli\vqea.py'))) { throw 'VQEA compiler staging failed' }
 $headers = Join-Path $Root 'framework\application_api'
 if (-not (Test-Path -LiteralPath (Join-Path $headers 'qeaf_api.h'))) { throw "QEAPP headers not found: $headers" }
 Copy-Tree $headers (Join-Path $Stage 'framework\application_api')
@@ -217,12 +213,12 @@ if (-not (Select-String -LiteralPath (Join-Path $Stage 'sdk\compiler\qenlink.py'
     throw 'Staged .qen linker still resolves PC-relative relocations in blob space'
 }
 
-# The staged SDK hard-codes the on-device 512 KiB / 32-entry .qeapp ceilings. Those
+# The staged SDK hard-codes the on-device 512 KiB / 32-entry package ceilings. Those
 # numbers describe a package held in device RAM; on the desktop the package is a
 # file, and a project carrying an image library blows past 512 KiB before anything
 # runs. Make the two ceilings env-driven (defaults unchanged) so the library
-# builds. vqea.py sets VQEAF_QEAPP_MAX_* when it lifts its own limits.
-Write-Host '[VQEAFEngine] Make staged .qeapp size ceilings env-driven'
+# builds.
+Write-Host '[VQEAFEngine] Make staged package size ceilings env-driven'
 & $Python (Join-Path $Product 'patch_sdk_limits.py') $Stage
 if ($LASTEXITCODE -ne 0) { throw 'Patching the staged SDK size ceilings failed' }
 foreach ($pair in @(
@@ -235,7 +231,7 @@ foreach ($pair in @(
 }
 
 if (-not $SkipVerify) {
-    Write-Host '[VQEAFEngine] Verify staged product with a real .qeapp build'
+    Write-Host '[VQEAFEngine] Verify staged product with a real .vqg build'
     & $Python (Join-Path $Product 'verify.py') $Stage
     if ($LASTEXITCODE -ne 0) { throw 'VQEAFEngine release verification failed' }
 }

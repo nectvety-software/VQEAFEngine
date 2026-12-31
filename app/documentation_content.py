@@ -52,7 +52,6 @@ def build_topics() -> list[DocumentationTopic]:
                "Nạp một lần bằng <code>qeaf.py toolchain install</code>.</p>"
                "<p>Kiểm thử nhanh:</p>" +
                _code("& \".venv\\Scripts\\python.exe\" -m unittest -v product\\vqeafengine\\test_sdk.py\n"
-                     "& \".venv\\Scripts\\python.exe\" -m unittest -v product\\vqeafengine\\test_vqea.py\n"
                      "& \".venv\\Scripts\\python.exe\" product\\vqeafengine\\prepare_app.py", "powershell")),
         _topic("build", "Build và chạy QEAPP", "fa5s.hammer", "Build",
                "Build `.vqg` cài được trên QEAF OS, chạy Máy ảo VQEAF và kiểm tra gói.",

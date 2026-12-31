@@ -76,8 +76,8 @@ def validate_manifest(m):
         if m.get("runtime") != "native":
             errors.append("runtime must be native for format_version 2")
         if type(m.get("abi_version")) is not int or \
-                m.get("abi_version") not in range(2, 12):
-            errors.append("abi_version must be 2, 3, 4, 5, 6, 7, 8, 9, 10 or 11")
+                m.get("abi_version") not in range(2, 15):
+            errors.append("abi_version must be 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 or 14")
         entry = str(m.get("entry", ""))
         if not re.fullmatch(r"^[A-Za-z0-9_./-]+\.qen$", entry) or \
                 entry.startswith("/") or ".." in entry.split("/"):

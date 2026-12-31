@@ -1,5 +1,10 @@
 # Hello QEAPP project
 
+> **Legacy template:** this is the old declarative `.qe` script scaffold
+> (`qeaf.py create --script`). Its output is `<name>.qeapp`, which QEAF OS does
+> **not** install. For a `.vqg` package installable on QEAF OS, use the default
+> native template (`qeaf.py create` without `--script`).
+
 This is the generated app scaffold, not an older flat runtime example.
 From the repository root (`<repo-root>`), create a new project:
 

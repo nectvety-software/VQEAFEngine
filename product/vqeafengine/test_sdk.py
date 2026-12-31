@@ -205,7 +205,7 @@ class TestEntryPointTests(unittest.TestCase):
     README, so a passing `run_windows.bat test` proved nothing about linking.
     """
 
-    SUITES = ("test_vqea", "test_sdk", "test_ui_design", "test_net",
+    SUITES = ("test_sdk", "test_ui_design", "test_net",
               "test_label_fit", "test_game")
 
     def test_every_suite_is_wired_into_the_documented_command(self) -> None:
@@ -778,7 +778,7 @@ class ManifestValidationTests(unittest.TestCase):
     def test_entry_must_match_the_declared_architecture(self) -> None:
         self.assertIn("SUPPORTED_ABI_VERSIONS",
                       (SDK / "compiler" / "qen.py").read_text(encoding="utf-8"))
-        self.assertIn("abi_version must be 2, 3, 4, 5, 6, 7, 8, 9, 10 or 11",
+        self.assertIn("abi_version must be 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 or 14",
                       CLI.read_text(encoding="utf-8"))
 
     def test_package_ceilings_are_env_driven(self) -> None:
@@ -1498,7 +1498,7 @@ class VqgDeveloperWorkflowTests(unittest.TestCase):
             checked = self._run("validate", package, "--device", "violet")
             self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
 
-            manifest["abi_version"] = 12
+            manifest["abi_version"] = 15
             errors = qeaf.validate_manifest(manifest)
             self.assertTrue(any("abi_version must be" in e for e in errors), errors)
             manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

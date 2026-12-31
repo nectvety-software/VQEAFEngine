@@ -12,8 +12,8 @@ python -m unittest discover -s examples\terminal-qeapp\tests -v
 ```
 
 Copy the package to the QEAFRESCUE volume, install it (Trình cài đặt or
-`install TERMINAL.QEAPP`), then open **Terminal** in Ứng dụng → Đã cài and press
-**Chạy trên thiết bị**. The rescue verb `qeapp TERMINAL.QEAPP` runs the same
+`install TERMINAL.VQG`), then open **Terminal** in Ứng dụng → Đã cài and press
+**Chạy trên thiết bị**. The rescue verb `qeapp TERMINAL.VQG` runs the same
 package without the UI.
 
 ## What is on screen

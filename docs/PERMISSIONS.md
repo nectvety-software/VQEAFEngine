@@ -28,6 +28,11 @@ Sáu quyền, đúng như bitmask trong `qeaf_native_abi.h`:
 | `input.receive` | 1<<3 | install | Thao tác |
 | `media.read` | 1<<4 | runtime | Media |
 | `net.internet` | 1<<5 | runtime | Mạng |
+| `ui.overlay` | 1<<6 | install | Lớp phủ hệ thống |
+| `audio.playback` | 1<<7 | install | Phát âm thanh |
+| `audio.capture` | 1<<8 | runtime | Ghi âm thanh |
+| `gpu.use` | 1<<9 | install | Đồ họa GPU |
+| `bt.use` | 1<<10 | runtime | Bluetooth (ABI v14) |
 
 **Giới hạn của ABI v9:** runtime hiện cấp mọi quyền từ manifest lúc cài; chưa có
 hộp thoại từng quyền, "Chỉ lần này", tự thu hồi hay chỉ báo phần cứng. Các helper

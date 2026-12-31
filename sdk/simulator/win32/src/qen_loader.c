@@ -59,6 +59,11 @@ static const char *import_for_abi(uint32_t abi)
     case 7: return "qeaf_app_api_v7";
     case 8: return "qeaf_app_api_v8";
     case 9: return "qeaf_app_api_v9";
+    case 10: return "qeaf_app_api_v10";
+    case 11: return "qeaf_app_api_v11";
+    case 12: return "qeaf_app_api_v12";
+    case 13: return "qeaf_app_api_v13";
+    case 14: return "qeaf_app_api_v14";
     default: return NULL;
     }
 }

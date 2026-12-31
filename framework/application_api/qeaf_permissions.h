@@ -87,6 +87,10 @@ static const qeaf_perm_info_t qeaf_perm_catalog[] = {
       QEAF_PERM_GROUP_MEDIA, QEAF_PERM_CLASS_INSTALL, 0, 0 },
     { "audio.capture",     "Ghi âm thanh",      QEAF_PERM_AUDIO_CAPTURE,
       QEAF_PERM_GROUP_MICROPHONE, QEAF_PERM_CLASS_RUNTIME, 0, 0 },
+    { "gpu.use",           "Đồ họa GPU",         QEAF_PERM_GPU_USE,
+      QEAF_PERM_GROUP_DISPLAY, QEAF_PERM_CLASS_INSTALL, 0, 0 },
+    { "bt.use",            "Bluetooth",          QEAF_PERM_BT_USE,
+      QEAF_PERM_GROUP_NEARBY, QEAF_PERM_CLASS_RUNTIME, 0, 0 },
 
     /* Modelled for a future OS surface; bit 0 means this ABI cannot grant it. */
     { "camera",            "Máy ảnh",            0u,
