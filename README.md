@@ -1,207 +1,275 @@
 # VQEAFEngine
 
-IDE PySide6 để phát triển ứng dụng **QEAPP native** chạy trên QEAF OS và
-**Máy ảo VQEAF**. SDK QEAF (**VQEAF SDK 0.1.0**) biên dịch C/C++17 hoặc Rust
-`no_std` freestanding thành module `.qen` (**ABI cài trên QEAF OS: 2–11**; mặc
-định template là v6), đóng gói thành **`.vqg`** có chữ ký (ZIP chứa
-`manifest.json` format_version 2, module `.qen`, `assets/icon.rgba` và chữ ký)
-mà bộ cài `nova-package` của QEAF OS cài trực tiếp. **`.vqg` là định dạng gói
-duy nhất**; `.qeapp` và `.vqea` đã bị loại bỏ (SDK chỉ còn đọc `.qeapp` cũ để
-chuyển bằng `qeaf vqg`). Nhật ký thay đổi theo ABI/SDK:
-[CHANGELOG.md](CHANGELOG.md).
+**English** | [Tiếng Việt](README_vn.md)
 
-> **VQEAFEngine và VXPEngine là hai dự án khác nhau.**
-> Chúng chỉ dùng chung vỏ giao diện người dùng/installer. VQEAFEngine không dùng
-> SDK MRE, `.vxp`, VXPEmu hay quy trình đóng gói của VXPEngine. Engine coremre,
-> template VXP, các gói core và tài liệu VXP đã được **loại bỏ khỏi kho mã này**;
-> khi làm việc với QEAPP, hãy dùng `qeaf.py`, `.vqg`, `.qen` và QEAF OS.
+VQEAFEngine is the PySide6 IDE and toolchain for **native QEAPP** applications
+running on **QEAF OS** and the **VQEAF Virtual Machine**. The QEAF SDK
+(**VQEAF SDK 0.1.0**) compiles freestanding C/C++17 or Rust `no_std` code into
+`.qen` modules and packages them into signed **`.vqg`** packages that QEAF OS's
+`nova-package` installer can install directly. **`.vqg` is the only package
+format**; `.qeapp` and `.vqea` have been retired (the SDK only reads a legacy
+`.qeapp` to convert it with `qeaf vqg`). See [CHANGELOG.md](CHANGELOG.md) for
+the ABI/SDK history.
 
-OS đích duy nhất của SDK/runtime trong kho này là **LinuxViolet**
-(`D:\os-system\LinuxViolet`, hoặc `$env:VQEAF_OS_ROOT` khi cần ghim cây khác).
+> **VQEAFEngine and VXPEngine are separate projects.** They only share an
+> installer/UI shell. VQEAFEngine does not use the MRE SDK, `.vxp`, VXPEmu or
+> any VXPEngine packaging flow. The coremre engine, VXP templates, core packages
+> and VXP documents have been **removed from this repository**; use `qeaf.py`,
+> `.vqg`, `.qen` and QEAF OS for QEAPP work.
 
-## Thành phần
+The only OS target for the SDK/runtime in this repository is **LinuxViolet**
+(`D:\os-system\LinuxViolet`, or `$env:VQEAF_OS_ROOT` when pinning another
+checkout).
 
-- **IDE**: trình soạn thảo, quản lý dự án, build/run, Máy ảo VQEAF, công cụ
-  thiết kế UI và kiểm tra gói.
-- **QEAPP native**: `manifest.json` format version 2, `runtime = "native"`,
-  module `.qen` kiến trúc `x86_64` hoặc `arm64`. Template và `qeaf create` mặc
-  định **arm64** cho điện thoại LinuxViolet; `x86_64` chỉ dùng cho
-  `qeaf-sim` trên host. `architecture` + `entry` phải khớp nhau; thiết bị thật
-  là `aarch64`. Manifest có thể đặt `"orientation": "landscape"` để runtime OS
-  cấp canvas 1560×720 và xoay display; `qeaf-sim` vẫn chỉ chạy portrait.
-  Xem [docs/ARM64.md](docs/ARM64.md) và
-  [docs/OS_ALIGNMENT.md](docs/OS_ALIGNMENT.md).
-- **SDK QEAF**: `qeaf.py` (create/build/inspect/validate/preview/simulate/sign),
-  compiler C/C++ và Rust, `qenlink`, simulator `qeaf-sim.exe`. Nằm ngay trong
-  kho mã này tại `sdk/`, cùng header ABI ở `framework/application_api/`.
-- **Công cụ Rust**: workspace `crates/` (std) port các công cụ `.qen` / `.vqg`
-  sang Rust, binary `vqeaf`. Đây là công cụ kiểm tra/đóng gói, không phải
-  runtime; `qeaf-sim` vẫn là runtime host.
-- **QEAF OS**: giao diện thiết bị, launcher và runtime ứng dụng.
-- **`.vqg`**: gói cài đặt duy nhất — ZIP đã ký (manifest, module `.qen`,
-  icon, HMAC và chữ ký publisher Ed25519). Xem
-  [đặc tả `.vqg`](docs/VQG_FORMAT.md).
+## Highlights
 
-## Chạy từ mã nguồn
+- **Single package format** — `.vqg`: a signed ZIP containing `manifest.json`
+  (`format_version` 2, `runtime: "native"`), a `.qen` module for `arm64` or
+  `x86_64`, `assets/icon.rgba`, an HMAC `SIGNATURE` and an optional Ed25519
+  `PUBLISHER.SIG`.
+- **Native ABI headers and compiler** — ABI v2 through v14 (template default:
+  v6), with append-only, byte-compatible API tables. Recent additions include
+  system overlay (v10), HTTP/HTTPS + REST + gRPC (v13) and Bluetooth (v14).
+  See [docs/VQG_FORMAT.md](docs/VQG_FORMAT.md) for manifest/install rules.
+- **Two native app languages** — freestanding C/C++17 (`qeaf.py build`) and
+  Rust `no_std` (`qeaf.py create --rust`), both building the same `.vqg`
+  output for `arm64` (device) and `x86_64` (host simulator).
+- **`.vqe` library ecosystem** — VQGraphies engine/UI layers, C11 + Rust
+  `no_std` framework libraries (Design Materials, Responsive, fonts, media,
+  game engines, networking, games and more) and NovaLinux OS components,
+  aggregated by `sdk/tools/vqe.py pack` into `dist/vqe/` and the
+  `vqeafengine-libraries` bundle.
+- **Graphics and games** — `qeaf_game.h` (2D), `qeaf_game3d.h` (2.5D/3D),
+  `qeaf_gfx.h`, `vqg3d` (Rust + C ports of three.js/PlayCanvas/Babylon.js/
+  LittleJS/q1k3/WaveFunctionCollapse algorithms), gamepad UI, multi-touch,
+  SFX, FPS metrics and anti-aliasing helpers.
+- **Device integration** — system keyboard/IME, shared clipboard history, OS
+  font scale, system overlay jobs, permissions and the LinuxViolet runtime.
+- **IDE** — project management, build/run, VQEAF VM, UI Designer and package
+  validation in one PySide6 application.
+
+## Components
+
+- **IDE** — editor, project manager, build/run actions, VQEAF VM, UI Designer
+  and package inspection.
+- **Native QEAPP** — `manifest.json` format version 2, `runtime = "native"`,
+  and a `.qen` module built for `x86_64` or `arm64`. Templates and
+  `qeaf create` default to **arm64** for the LinuxViolet phone; `x86_64` is
+  used by the host `qeaf-sim`. `architecture` and `entry` must agree, and the
+  real device architecture is `aarch64`. A manifest may set
+  `"orientation": "landscape"` to request a 1560×720 canvas from the OS
+  runtime (the host simulator stays portrait). See [docs/ARM64.md](docs/ARM64.md)
+  and [docs/OS_ALIGNMENT.md](docs/OS_ALIGNMENT.md).
+- **QEAF SDK** — `sdk/cli/qeaf.py` (create/build/inspect/validate/preview/
+  simulate/sign, publisher keys, container writer and `.vqe` tools), the
+  C/C++ and Rust compilers, `qenlink` and the host simulator `qeaf-sim.exe`.
+  The SDK lives in this repository under `sdk/`; ABI headers live in
+  `framework/application_api/`.
+- **Rust tooling** — the `crates/` workspace (std) ports the `.qen`/`.vqg`
+  desktop tools to Rust and builds the `vqeaf` binary. It is a validation and
+  packaging tool, not a runtime; `qeaf-sim` remains the host runtime.
+- **QEAF OS** — device shell, launcher and application runtime (LinuxViolet).
+- **`.vqg`** — the only installable package format: signed ZIP with manifest,
+  `.qen` module, icon, HMAC and optional Ed25519 publisher signature. See
+  [docs/VQG_FORMAT.md](docs/VQG_FORMAT.md).
+
+## Requirements
+
+- Windows x64 (the IDE and the `run_windows.bat` launcher target Windows).
+- Python 3.11+ and PySide6 in `.venv` (created automatically by
+  `run_windows.bat`).
+- **C/C++ native builds:** Zig 0.13.0 installed through `qeaf toolchain install`
+  (or `ZIG` / `PATH`).
+- **Rust native builds:** Rust with `aarch64-unknown-none` and
+  `x86_64-unknown-none` targets installed; `cargo` and `rustc` are only needed
+  for Rust projects and the Rust tooling workspace.
+- **MSI packaging:** WiX Toolset 3.14 (or a local extraction set through
+  `WIX314_BIN`).
+
+## Quick start
 
 ```bat
 run_windows.bat
 ```
 
-Script tự tạo/sửa `.venv`, cài dependency còn thiếu và mở IDE. Có thể chạy trực tiếp:
+The launcher creates/repairs `.venv`, installs missing dependencies and opens
+the branded IDE (`product\vqeafengine\build\app\main.py`). You can also run the
+source IDE directly:
 
 ```powershell
 & ".venv\Scripts\python.exe" app\main.py
 ```
 
-Yêu cầu: Windows x64, Python 3.11+, PySide6. Build QEAPP cần SDK QEAF và Zig
-theo hướng dẫn của SDK.
+## QEAPP projects
 
-## Dự án QEAPP
-
-Scaffold native C nằm trong `template_qeapp_native/`; scaffold Rust `no_std`
-nằm trong `template_qeapp_rust/` và dùng `sdk/rust/`. Cấu trúc tối thiểu:
+Scaffolds live in `template_qeapp_native/` (C) and `template_qeapp_rust/`
+(Rust `no_std`, using `sdk/rust/`). A minimal project looks like:
 
 ```text
 <project>/
   manifest.json
-  src/main.c
-  native/arm64/app.qen
+  src/main.c              # or src/main.rs for Rust
+  native/arm64/app.qen    # built module
   assets/icon.png
-  assets/icon.rgba
+  assets/icon.rgba        # 64x64 BGRA, 16384 bytes
   packaging/package.json
-  build/releases/<ten>.vqg
-  build/debug/<ten>.vqg
+  build/releases/<name>.vqg
+  build/debug/<name>.vqg
 ```
 
-Template mới mặc định **arm64 cho QEAF OS (violet)**. Trong IDE: **Tạo dự án →
-QEAPP native**, sau đó dùng thanh build:
+New projects default to **arm64 for QEAF OS (violet)**. In the IDE, use
+**Create project → QEAPP native**, then the build toolbar:
 
-- **Build .vqg** — biên dịch và đóng gói bản release arm64 ra `<tên>.vqg` để cài trên QEAF OS;
-- **Run máy ảo QEAPP** — tự build bản x86_64 từ cùng mã nguồn rồi mở máy ảo;
-- **Validate .vqg** — kiểm tra manifest, module `.qen`, chữ ký và điều kiện cài trên violet (`validate --device violet`).
+- **Build .vqg** — compile and package the arm64 release as `<name>.vqg` for
+  installation on QEAF OS.
+- **Run QEAPP VM** — build the `x86_64` variant from the same sources and open
+  the VQEAF VM.
+- **Validate .vqg** — check the manifest, `.qen` module, signature and
+  installation rules for violet (`validate --device violet`).
 
-Từ CLI, cùng một dự án build cho cả hai kiến trúc:
+The same project builds for both architectures from the CLI:
 
 ```powershell
 python sdk\cli\qeaf.py build <project> --config release
 python sdk\cli\qeaf.py build <project> --target x86_64 --config release
-python sdk\cli\qeaf.py validate <project>\build\releases\<ten>.vqg --device violet
-python sdk\cli\qeaf.py inspect <project>\build\releases\<ten>.vqg
+python sdk\cli\qeaf.py validate <project>\build\releases\<name>.vqg --device violet
+python sdk\cli\qeaf.py inspect <project>\build\releases\<name>.vqg
 ```
 
-## Quy trình lập trình → build `.vqg` cài trên QEAF OS
-
-`.vqg` mà `nova-package` trên QEAF OS cài đặt là **gói ZIP đã ký** (không phải
-container VQFA) với các ràng buộc bắt buộc:
-
-- `manifest.json` có `"format": "qeapp"`, `"format_version": 2`, `"runtime": "native"`;
-- `abi_version` là số nguyên trong khoảng **2..11** và **khớp** `abi_version` trong
-  header 64 byte của module `.qen` (ABI 12 bị OS từ chối với `ABI_UNSUPPORTED`,
-  SDK đã chặn từ lúc validate/build);
-- `entry` là đường dẫn tương đối tới `.qen` (ví dụ `native/arm64/app.qen`), `architecture`
-  là mảng đúng 1 phần tử (`["arm64"]` khi cài lên điện thoại);
-- có `assets/icon.rgba` đúng **64×64 BGRA = 16.384 byte**;
-- chữ ký `SIGNATURE` (HMAC-SHA256 khóa dev mặc định) hợp lệ; khi cài trên máy thật bằng
-  Nova Files / `qeaf-install`, gói cần được ký publisher Ed25519 mà máy tin cậy
-  (xem mục **Ký publisher** bên dưới).
-
-Các bước từ đầu (chạy từ thư mục gốc VQEAFEngine):
+### Build from scratch
 
 ```powershell
-# 1. Kiểm tra toolchain: Zig 0.13.0 (cho C) và/hoặc Rust target bare-metal (cho Rust)
+# 1. Check the toolchain (Zig 0.13.0 for C, Rust bare-metal targets for Rust)
 python sdk\cli\qeaf.py doctor
-python sdk\cli\qeaf.py toolchain install   # nếu Zig chưa có; Rust: rustup target add aarch64-unknown-none x86_64-unknown-none
+python sdk\cli\qeaf.py toolchain install
+# Rust: rustup target add aarch64-unknown-none x86_64-unknown-none
 
-# 2. Tạo dự án — MẶC ĐỊNH (không cần cờ) là native C ABI v6 arm64 -> .vqg
+# 2. Create a project — default is native C, ABI v6, arm64, output .vqg
 python sdk\cli\qeaf.py create MyApp --id org.example.myapp --package-name my-app
-#    hoặc native Rust no_std (không cần Zig, chỉ cần rustup target):
+#    or a native Rust no_std project:
 python sdk\cli\qeaf.py create MyRustApp --rust --id org.example.myrust --package-name my-rust
 
-# 3. Viết code trong MyApp/src/main.c (hoặc MyRustApp/src/main.rs), rồi build:
+# 3. Edit src/main.c or src/main.rs, then build:
 python sdk\cli\qeaf.py build MyApp --config release
-#    Tệp kết quả: MyApp\build\releases\my-app.vqg
+#    Output: MyApp\build\releases\my-app.vqg
 
-# 4. Kiểm tra trước khi chép vào điện thoại:
+# 4. Validate and inspect before copying to a device:
 python sdk\cli\qeaf.py validate MyApp\build\releases\my-app.vqg --device violet
 python sdk\cli\qeaf.py inspect MyApp\build\releases\my-app.vqg
 ```
 
-Tùy chọn `build` / `package` hữu ích:
+Useful `build` / `package` options:
 
-- `--config release|debug|all` (mặc định `release` từ `qeaf build`): bản debug có thêm
-  `debug/source-map.json` và bản sao nguồn trong `build/debug/<tên>.vqg`.
-- `--target arm64|aarch64|x86_64`: build sang kiến trúc khác mà không sửa `manifest.json`
-  trên đĩa; nếu khác kiến trúc gốc thì tên tệp có hậu tố `-x86_64.vqg` / `-arm64.vqg`.
-- `-o <path>` / `--output <path>`: ghi gói ra đúng đường dẫn chỉ định (tự tạo thư mục cha,
-  thay tệp nguyên tử). Yêu cầu `--config` là `release` hoặc `debug` (không đi kèm `all`),
-  và với dự án native đuôi tệp phải là `.vqg`. Ví dụ:
+- `--config release|debug|all` (default: `release`): debug packages include
+  `debug/source-map.json` and source copies under `build/debug/<name>.vqg`.
+- `--target arm64|aarch64|x86_64`: build for another architecture without
+  editing `manifest.json`; non-default targets add a `-x86_64.vqg` /
+  `-arm64.vqg` suffix.
+- `-o <path>` / `--output <path>`: write the package to an exact path
+  (creates parent directories and replaces the file atomically). `--config`
+  must be a single value (`release` or `debug`, not `all`) and native output
+  must end in `.vqg`. Example:
   `python sdk\cli\qeaf.py build MyApp -o D:\dist\my-app-1.0.0.vqg`.
+- `--protect` / `--no-protect`: enable or disable `.qen` code/data sealing
+  (can also be set with `packaging/package.json` `"protect": true` or
+  `VQEAF_PROTECT=1`).
 
-**Script `.qe` v1 cũ (`--script`):** chỉ dùng cho công cụ cũ; build ra `<tên>.qeapp`
-kèm thông báo nhắc rõ. Muốn cài trên QEAF OS (`nova-package`, Nova Files, `qeaf-install`)
-hãy tạo dự án native mặc định hoặc `--rust`.
+**Legacy `.qe` script v1 (`--script`):** kept only for older tools; it builds a
+`.qeapp` and prints a migration notice. For QEAF OS (`nova-package`, Nova Files,
+`qeaf-install`), create a native project (default) or use `--rust`.
 
-### Ký publisher và cài lên điện thoại
+### Publisher signing and installation
 
 ```powershell
-# Tạo cặp khóa publisher Ed25519 của nhà phát triển (giữ publisher.key bí mật)
-python sdk\cli\qeaf.py publisher init --name "TenBan" --out keys
+# Create the developer's Ed25519 publisher key pair (keep publisher.key private)
+python sdk\cli\qeaf.py publisher init --name "YourName" --out keys
 
-# Build kèm chữ ký publisher (đặt VQEAF_PUBLISHER_KEY trước khi build) rồi sign lại bằng khóa đó:
+# Build with the publisher key and validate:
 $env:VQEAF_PUBLISHER_KEY = "keys\publisher.key"
 python sdk\cli\qeaf.py build MyApp --config release
 python sdk\cli\qeaf.py validate MyApp\build\releases\my-app.vqg --device violet
-# (Tùy chọn) Thêm khóa pub vào kho tin cậy cục bộ rồi kiểm bằng --require-trusted:
+# Optional: add the public key to the local trust store and require trust:
 # python sdk\cli\qeaf.py trust add keys\publisher.pub
 ```
 
-Chép tệp `.vqg` sang điện thoại rồi cài bằng **Nova Files** (chạm tệp `.vqg`) hoặc lệnh
-`qeaf-install` trên QEAF OS. Khóa công khai của publisher phải được thêm vào danh sách
-tin cậy của thiết bị trước nếu máy đòi `--require-trusted`. Để chạy thử nhanh trên PC,
-build bản `x86_64` rồi `python sdk\cli\qeaf.py simulate <tệp>-x86_64.vqg`.
+Copy the `.vqg` file to the phone and install it with **Nova Files** (tap the
+`.vqg`) or `qeaf-install` on QEAF OS. If the device requires trusted
+publishers, add the publisher's public key to its trust list first. For a quick
+PC preview, build the `x86_64` variant and run
+`python sdk\cli\qeaf.py simulate <file>-x86_64.vqg`.
 
-Tab **Thiết kế UI** xem trước trực tiếp trong IDE và, khi Máy ảo VQEAF đang
-chạy đúng dự án, tự build lại và nạp lại `.vqg` sau mỗi lần tự lưu thiết kế
-(giống chu trình sửa giao diện trong Android Studio). Xem
-[docs/UI_DESIGNER.md](docs/UI_DESIGNER.md).
+The **UI Designer** tab previews layouts live in the IDE and, while the VQEAF
+VM is running the same project, rebuilds and reloads the `.vqg` after each
+design save. See [docs/UI_DESIGNER.md](docs/UI_DESIGNER.md).
 
-Lệnh SDK tương đương:
+The IDE locates the SDK in this order: `VQEAF_SDK`, `sdk/cli/qeaf.py` in the
+project tree, then `sdk/cli/qeaf.py` in this repository. The SDK, ABI headers
+and game engines are first-class repository components (`sdk/`,
+`framework/application_api/`), not an external OS checkout. Installed builds
+use `C:\Program Files\VQEAFEngine\sdk\cli\qeaf.py`.
+
+### `.vqg` package contract
+
+A `.vqg` accepted by QEAF OS's `nova-package` is a **signed ZIP** (not the
+VQFA binary container) with these rules:
+
+- `manifest.json` has `"format": "qeapp"`, `"format_version": 2`,
+  `"runtime": "native"` and an `abi_version` accepted by the SDK/installer;
+- `entry` is a relative path to a `.qen` module (for example
+  `native/arm64/app.qen`) and `architecture` is an array with exactly one
+  element (`["arm64"]` for the phone);
+- `assets/icon.rgba` is exactly **64×64 BGRA = 16,384 bytes**;
+- `SIGNATURE` is a valid HMAC-SHA256 signature (development key);
+- installing on a real device through Nova Files / `qeaf-install` additionally
+  requires a trusted Ed25519 publisher signature (`PUBLISHER.SIG`).
+
+See [docs/VQG_FORMAT.md](docs/VQG_FORMAT.md) for the complete ZIP layout,
+manifest fields, size limits and signature rules.
+
+## SDK CLI
+
+`python sdk\cli\qeaf.py <command>` provides:
+
+| Command | Purpose |
+|---|---|
+| `create` | Create a native C or `--rust` QEAPP project. |
+| `build`, `package` | Compile and package a `.vqg` (`--config`, `--target`, `-o`, `--protect`). |
+| `validate`, `inspect`, `preview` | Check a package/module signature and rules; inspect manifest and header; preview without executing. |
+| `simulate` | Run an `x86_64` `.vqg` on the host simulator (`qeaf-sim`). |
+| `vqg` | Convert a legacy signed `.qeapp` into a `.vqg`. |
+| `publisher`, `trust`, `sign` | Manage Ed25519 publisher keys, trust list and signatures. |
+| `container` | Write a VQEAF Container Format v1.0 file from a `.vqg`/`.qeapp` (optional). |
+| `vqe` | Pack, list, verify, extract and resolve `.vqe` library packages. |
+| `net` | HTTP/HTTPS client and host framework services. |
+| `doctor`, `toolchain` | Check the toolchain; install/status/path for Zig. |
+| `version` | Print the SDK version. |
+
+The SDK can also be driven from the `qeaf` command installed by an MSI or from
+`& ".venv\Scripts\python.exe" sdk\cli\qeaf.py ...`.
+
+## Zig toolchain
+
+`zig.exe` is the only C compiler in the native pipeline and is **not stored in
+this repository** (~321 MB). On first use, install the pinned `0.13.0` build:
 
 ```powershell
-& ".venv\Scripts\python.exe" sdk\cli\qeaf.py build "D:\Projects\Demo" --config release
-& ".venv\Scripts\python.exe" sdk\cli\qeaf.py build "D:\Projects\Demo" --target x86_64 --config release
-& ".venv\Scripts\python.exe" sdk\cli\qeaf.py inspect "D:\Projects\Demo\build\releases\demo.vqg"
-& ".venv\Scripts\python.exe" sdk\cli\qeaf.py simulate "D:\Projects\Demo\build\releases\demo-x86_64.vqg"
-```
-
-IDE tìm SDK theo thứ tự: biến `VQEAF_SDK`, `sdk/cli/qeaf.py` trong cây dự án,
-rồi `sdk/cli/qeaf.py` của chính kho mã này. **SDK, header ABI và engine game là
-thành phần hạng nhất của kho mã** (`sdk/`, `framework/application_api/`), không
-phụ thuộc checkout OS bên ngoài. Bản cài đặt dùng
-`C:\Program Files\VQEAFEngine\sdk\cli\qeaf.py`.
-
-## Toolchain Zig
-
-`zig.exe` là trình biên dịch C duy nhất trong pipeline và **không** nằm trong
-kho mã (321 MB). Lần đầu, nạp bản pin sẵn `0.13.0`:
-
-```powershell
-python sdk\cli\qeaf.py toolchain install   # tải, kiểm SHA-256, giải nén
+python sdk\cli\qeaf.py toolchain install   # download, verify SHA-256, extract
 python sdk\cli\qeaf.py toolchain status
-python sdk\cli\qeaf.py toolchain path      # in đường dẫn cho script
+python sdk\cli\qeaf.py toolchain path      # print the path for scripts
 ```
 
-Bản cài đặt vào `%LOCALAPPDATA%\VQEAFEngine\toolchain\zig-0.13.0`. Thứ tự tìm:
-`ZIG` → `sdk/toolchain/zig` → cache người dùng → `QEAFDROPOS` → `zig` trên PATH.
-`qeaf doctor` báo toolchain thiếu mà **không** tự tải.
+It installs under `%LOCALAPPDATA%\VQEAFEngine\toolchain\zig-0.13.0`. Lookup
+order: `ZIG` → `sdk/toolchain/zig` → user cache → `QEAFDROPOS` → `zig` on
+`PATH`. `qeaf doctor` reports a missing toolchain without downloading it
+automatically.
 
-## Công cụ Rust — `vqeaf`
+## Rust tooling — `vqeaf`
 
-Workspace `crates/` là bản port công cụ desktop sang Rust (`std`), tách biệt
-với `sdk/rust/` (API `no_std` chạy bên trong `.qen`). Sáu crate:
-`qeaf-format` (`.qen` + manifest), `qeaf-zip`, `qeaf-sign`, `qeaf-pack`
-(`.vqg`), `qeaf-vqea` (bundle đời cũ) và `qeaf-cli` (binary `vqeaf`).
+The `crates/` workspace is the std Rust port of the desktop tools, separate
+from `sdk/rust/` (the `no_std` API running inside `.qen`). It contains six
+crates: `qeaf-format` (`.qen` + manifest), `qeaf-zip`, `qeaf-sign`,
+`qeaf-pack` (`.vqg`), `qeaf-vqea` (legacy bundle) and `qeaf-cli` (the `vqeaf`
+binary).
 
 ```powershell
 cargo test --locked
@@ -211,223 +279,258 @@ cargo run --locked -p qeaf-cli -- inspect  "D:\Projects\MyApp\build\releases\my-
 cargo run --locked -p qeaf-cli -- validate "D:\Projects\MyApp\build\releases\my-app.vqg"
 ```
 
-`vqeaf package` đóng gói một project **đã có module** `.qen` tại `entry` của
-`manifest.json` thành `build/releases/<name>.vqg` (`--config debug` → `build/debug/`);
-nó không biên dịch C/Rust và không thay `qeaf.py build` khi bạn vừa sửa `src/`.
-Với gói lớn/số entry nhiều hơn giới hạn mặc định của công cụ Rust, thêm `--unlimited`.
-Golden fixture của workspace sinh từ
-Python SDK, nên Python vẫn là oracle cho đến khi có bằng chứng byte-equal.
-`cargo test --offline` có thể lỗi nếu cache registry thiếu crate đúng version
-trong `Cargo.lock`; dùng `--locked` hoặc `cargo fetch` rồi thử lại.
-Xem [crates/README.md](crates/README.md).
+`vqeaf package` packages an existing project whose `.qen` module is already at
+`manifest.json`'s `entry` into `build/releases/<name>.vqg` (`--config debug` →
+`build/debug/`); it does not compile C/Rust and does not replace `qeaf.py build`
+when sources changed. Add `--unlimited` for large packages or many entries.
+Golden fixtures are generated by the Python SDK, so Python remains the oracle
+until byte-equal parity is proven. `cargo test --offline` may fail if the
+registry cache lacks a locked crate version; use `--locked` or `cargo fetch`
+first. See [crates/README.md](crates/README.md).
 
-## Máy ảo VQEAF
+## VQEAF Virtual Machine
 
-**Run Máy ảo VQEAF** build `.vqg` bản release rồi mở simulator `qeaf-sim`
-trong khung **Redmi Note 7 Pro** (profile `violet`, canvas 720×1560). Cửa sổ
-không viền, không bezel: framebuffer của simulator được nhúng vào khung thiết bị
-và chạm/kéo trên đó được chuyển thành chuột trái cho ứng dụng đang chạy. Thanh
-công cụ bên phải cho chạy/dừng, nạp `.vqg` khác, chụp màn hình, quay video
-(10 FPS, cần ffmpeg) và toàn màn hình; ảnh/video lưu ở
-`Pictures\Máy ảo VQEAF`. Trước khi framebuffer sẵn sàng, khung hiển thị shell
-QEAF OS (boot → khoá → home/apps/control/settings) và chạy được các `.vqg`
-mẫu đi kèm. Xem [docs/VM.md](docs/VM.md).
+**Run QEAPP VM** builds a release `.vqg` and opens the `qeaf-sim` simulator in a
+**Redmi Note 7 Pro** frame (profile `violet`, 720×1560 canvas). The device
+frame is borderless and has no bezel: the simulator framebuffer is embedded in
+the device frame and touches/drags are forwarded as left-mouse input to the
+running app. The right toolbar starts/stops the app, loads another `.vqg`,
+captures screenshots, records video (10 FPS, requires ffmpeg) and toggles
+fullscreen; images and videos are saved under `Pictures\Máy ảo VQEAF`. Before a
+framebuffer is available, the window shows the QEAF OS shell screens (boot →
+lock → home/apps/control/settings) and can run bundled sample `.vqg` files.
+See [docs/VM.md](docs/VM.md).
 
-## Thiết kế giao diện
+## UI Designer
 
-Mỗi dự án QEAPP có tab **Thiết kế UI** (`Ctrl+Shift+D`): kéo-thả thành phần,
-đổi tỉ lệ màn hình theo preset (9:19.5, 9:16, 3:4, 16:9, 1:1, iPad 5:3…),
-co giãn bố cục theo tỉ lệ mới và sinh `design/ui.json` + `src/ui_design.c/h`.
-Bảng thành phần có nhóm **DI ĐỘNG** (Status Bar, Nav Bar, Search, Section, List Row,
-Tab Bar, Home Bar) cùng nút **Mẫu di động** tạo nhanh màn hình Settings; thiết kế
-được thu phóng đồng nhất, căn giữa trên canvas runtime 720×1560 nên không bị
-méo khi tỉ lệ khác. IDE chỉ dùng dark theme thống nhất; màu app trong canvas và
-runtime preview vẫn theo `design/ui.json` của nhà phát triển. Đây chỉ là bộ
-giao diện, không thay đổi core/API/SDK QEAF.
-Xem [docs/UI_DESIGNER.md](docs/UI_DESIGNER.md).
+Every QEAPP project has a **UI Designer** tab (`Ctrl+Shift+D`): drag-and-drop
+components, change the screen ratio with presets (9:19.5, 9:16, 3:4, 16:9, 1:1,
+iPad 5:3, …), scale the layout to the new ratio, and generate `design/ui.json`
+plus `src/ui_design.c/h`. The component palette includes a **MOBILE** group
+(Status Bar, Nav Bar, Search, Section, List Row, Tab Bar, Home Bar) and a
+**Mobile template** button that creates a Settings screen quickly. Designs are
+zoomed uniformly and centred on the 720×1560 runtime canvas so other ratios do
+not distort them. The IDE uses a single dark theme; app colours in the canvas
+and runtime preview follow the developer's `design/ui.json`. This is a UI
+layer only and does not change the QEAF core/API/SDK. See
+[docs/UI_DESIGNER.md](docs/UI_DESIGNER.md).
 
-## Engine game — `qeaf_game.h`
+## Graphics and game engines
 
-Một lớp engine 2D **header-only** nằm cạnh `qeaf_material.h` trong
-`framework/application_api/`. Không thêm ABI mới, không sửa OS: game build ra
-là `.vqg` bình thường (bản `x86_64` chạy trên `qeaf-sim`, bản `arm64` cài trên máy thật).
+- **2D game layer** — header-only `framework/application_api/qeaf_game.h`:
+  Q16.16 fixed point, rect/circle collision, tile maps and pixel movement,
+  sprite atlases and flipping, `dt_ms` animation, entities/scenes, clamped
+  cameras, virtual D-pad and deterministic RNG.
 
-Có sẵn: fixed-point Q16.16, va chạm rect/circle, tile map + di chuyển từng
-pixel, sprite atlas và lật hình, animation theo `dt_ms`, entity/scene, camera
-có kẹp biên, D-pad ảo, RNG tất định.
+  ```c
+  qeaf_g_begin(&game, api, 720, 1560);
+  qeaf_g_set_viewport(&game, qeaf_g_rect(0, 140, 720, 1160));
+  qeaf_g_tick(&game, 16);          /* 16 ms per input step */
+  ```
 
-```c
-qeaf_g_begin(&game, api, 720, 1560);
-qeaf_g_set_viewport(&game, qeaf_g_rect(0, 140, 720, 1160));
-qeaf_g_tick(&game, 16);          /* 16 ms mỗi lần có input */
-```
+  > **Runtime constraint:** ABI v6 has no clock and no per-frame callback —
+  > only `on_input` — so the engine advances by a `dt_ms` value counted by the
+  > app. **ABI v7** adds `now_ms` and an `on_tick` export (LinuxViolet calls it
+  > at roughly 60 Hz; `qeaf-sim.exe` remains v6). Games that must animate on
+  > the v6 simulator still need periodic input events; see
+  > [docs/ABI_V7.md](docs/ABI_V7.md).
 
-> **Ràng buộc thật:** ABI v6 không có đồng hồ và không có callback mỗi frame —
-> chỉ có `on_input`, nên engine chạy theo `dt_ms` do app tự đếm. **ABI v7** thêm
-> `now_ms` và export `on_tick`; LinuxViolet gọi nó khoảng 60 Hz, còn
-> `qeaf-sim.exe` vẫn là v6. Game cần tự chuyển động trên simulator v6 vẫn phải
-> gửi sự kiện định kỳ; xem [docs/ABI_V7.md](docs/ABI_V7.md).
+- **2.5D/3D layer** — `qeaf_game3d.h`: camera, depth buffer, meshes,
+  billboards, isometric helpers, SFX hooks; see
+  [docs/GAME_3D.md](docs/GAME_3D.md) and [docs/GRAPHICS_LIBRARY.md](docs/GRAPHICS_LIBRARY.md).
+- **VQG3D** — Rust and C ports of core algorithms from three.js, PlayCanvas,
+  Babylon.js, LittleJS, q1k3 and WaveFunctionCollapse in `crates/vqg3d` and
+  `framework/application_api/qeaf_gfx.h`; see [docs/VQG3D.md](docs/VQG3D.md).
+- **Gamepad UI** — `qeaf_gamepad_ui.h`: polished multi-touch joystick and
+  A/B/X/Y pad with glow/ripple effects; used by the DOOM port and gamepad samples.
+- **Other graphics helpers** — `qeaf_aa.h` (anti-aliased RGB565 primitives),
+  `qeaf_render.h` + software/GPU render backends, `qeaf_fps.h` (frame-time
+  metrics) and `qeaf_sfx.h` (visual/audio-effect synthesis model). See
+  [docs/AA_GRAPHICS.md](docs/AA_GRAPHICS.md), [docs/RENDER_BACKEND.md](docs/RENDER_BACKEND.md),
+  [docs/FPS.md](docs/FPS.md) and [docs/SFX.md](docs/SFX.md).
+- **Samples** — `examples/` includes `game-qeapp-native`,
+  `game3d-qeapp-native`, `fps-shooter-qeapp-native`, `flappy-bird-qeapp-native`,
+  `gamepad-*`, `doom-qeapp-native`, `multitouch-qeapp-native`,
+  `vqg-forge-game`, `vqg-city-drive`, `design-materials` demos, ABI probes and
+  many library showcases. See [docs/README.md](docs/README.md) for the full index.
 
-Dự án mẫu chạy được: [examples/game-qeapp-native](examples/game-qeapp-native) —
-platformer 48×24 tile, trọng lực, nhảy, coin, D-pad ảo, vẽ toàn bộ sprite bằng
-code (không cần file ảnh). Lớp 2.5D/3D nằm trong `qeaf_game3d.h` với camera,
-depth buffer, mesh và billboard; xem
-[docs/GAME_3D.md](docs/GAME_3D.md) và
-[examples/game3d-qeapp-native](examples/game3d-qeapp-native).
-Xem [docs/GAME_ENGINE.md](docs/GAME_ENGINE.md).
+## Runtime libraries (`.vqe`)
 
-## Hộp VQEAF Container Format v1.0
-
-Ngoài gói ZIP `.vqg`, SDK còn ghi được **hộp nhị phân v1.0** cho `.vqg`/`.vqe`:
-header 64 B + manifest JSON/CBOR + payload + trailer 64 B chứa `archive_sha256`,
-kèm chữ ký **Ed25519** trên digest đó, **delta patch** `copy-range/1` dựng bản mới
-từ base đã xác thực, và asset theo `profile`/`stream`.
+`.vqe` is the standard library package format for the QEAF family (VQE format
+1, defined by VQGraphies) — the equivalent of Android's `.aar`/`.jar`. A
+package carries its manifest, public headers, optional prebuilt static archive,
+source, assets and documentation. `dist/vqe/` is generated by `vqe.py pack`
+(do not edit or commit generated files there):
 
 ```powershell
-# Ghi hộp v1.0 từ package đã build (kèm chữ ký publisher)
-python sdk\cli\qeaf.py container build\releases\demo.vqg --sign-key keys\dev.json -o demo-vqg1.vqg
-# Delta từ bản trước (4 KB thay vì gửi lại cả gói)
+python sdk\tools\vqe.py pack
+python sdk\cli\qeaf.py vqe list    dist\vqe\vqeafengine-libraries-0.1.0.vqe
+python sdk\cli\qeaf.py vqe verify  dist\vqe\vqeafengine-libraries-0.1.0.vqe
+python sdk\cli\qeaf.py vqe resolve dist\vqe\vqeafengine-libraries-0.1.0.vqe build\libs --repo dist\vqe
+```
+
+Library groups:
+
+- **VQGraphies 0.2.0** — `org.vqgraphies.{engine,vqg,qeaf,amber,vqeabi}`:
+  engine `libvqe.a`, UI toolkit, QEAF bridge, Amber widgets and the VQEABI
+  application runtime.
+- **Framework header libraries** — `org.vqeafengine.*` (C11 header-only +
+  Rust `no_std` sources), including `qeaf` ABI, `material`, `button-effects`,
+  `box-shadow`, `popup-notify`, `radio`, `design-materials`, `responsive`,
+  `floating-view`, `plyr`, `flubber`, `http`, `dynamic-components`, `game2d`,
+  `game3d`, `render`, `gamepad-ui`, `media`, `audiofy`, `cellular`, `net`,
+  `os-services`, `permissions`, `json`, `volume`, `fonts`, `visual-feedback`,
+  `haptic`, `download-pill`, `moments`, `motion`, `date-picker`, `time-picker`,
+  `menus`, `shore-ui`, `sfx`, `fps`, `anti-aliasing` and others registered in
+  `sdk/tools/vqe.py`.
+- **NovaLinux OS components** — `org.novalinux.{home-indicator,clipboard,gesture,volume,alert,media-volume,ui,statusbar,keyboard,scrolling,flashlight}`
+  with arm64 static archives, sources, headers and the `org.novalinux.osui`
+  bundle.
+- **Bundle** — `vqeafengine-libraries-0.1.0.vqe` carries every framework layer
+  and library as `payload/*.vqe`, plus `examples/smoke.c`, `README.md` and
+  `docs/VQE.md`.
+
+See [docs/VQE.md](docs/VQE.md) for VQE format details, commands and verification
+rules. `docs/RUST_LIBRARIES.md` documents how to add or update a library.
+
+## VQEAF Container Format v1.0
+
+In addition to the ZIP `.vqg` package, the SDK can write a **binary v1.0
+container** for `.vqg`/`.vqe`: a 64-byte header, JSON/CBOR manifest, payload and
+a 64-byte trailer holding `archive_sha256`, plus an **Ed25519** signature over
+that digest, `copy-range/1` delta patches built from a verified base, and
+`profile`/`stream` assets.
+
+```powershell
+# Write a v1.0 container from a built package (with a publisher signature)
+python sdk\cli\qeaf.py container build\releases\demo.vqg --sign-key keys\dev.json -o demo-vq1.vqg
+# Delta from a previous build (4 KB instead of sending the whole package)
 python sdk\cli\qeaf.py container build\releases\demo.vqg --delta-from old\demo.vqg --sign-key keys\dev.json -o demo-delta.vqg
-python sdk\cli\qeaf.py inspect demo-vqg1.vqg
+python sdk\cli\qeaf.py inspect demo-vq1.vqg
 ```
 
 - Rust: `crates/qeaf-format` (`Container::parse`, `signature()`, `delta()`,
   `apply_delta()`), `crates/qeaf-sign` (`sha256`, `hmac_sha256`, `ed25519`).
-- Python: `sdk/qeapp/container.py` (writer/reader/validator, patch builder),
-  `sdk/qeapp/publisher.py` (Ed25519 + key store).
-- Hằng số layout dùng chung với thiết bị:
-  [framework/application_api/qeaf_container.h](framework/application_api/qeaf_container.h),
-  mirror byte-identical ở LinuxViolet `tools/qeaf/include/`; test
-  `cargo test -p qeaf-format --test header_parity` giữ hai bản khớp nhau.
-- Writer vẫn **opt-in** (`--container v1`, `qeaf container`): mặc định đóng gói
-  ZIP như cũ để máy chưa cập nhật loader vẫn cài được.
+- Python: `sdk/qeapp/container.py` (writer/reader/validator and patch builder),
+  `sdk/qeapp/publisher.py` (Ed25519 and key store).
+- Shared layout constants: `framework/application_api/qeaf_container.h`,
+  byte-identical mirror in LinuxViolet `tools/qeaf/include/`; the
+  `cargo test -p qeaf-format --test header_parity` test keeps both copies in
+  sync.
+- The writer remains **opt-in** (`--container v1`, `qeaf container`): ZIP
+  packaging stays the default for devices without an updated loader.
 
-## Định dạng gói `.vqg`
+## Fonts and typography
 
-`.vqg` là định dạng gói **duy nhất** của VQEAFEngine/QEAF OS; `.qeapp` và
-`.vqea` đã bị loại bỏ. Gói là ZIP đã ký với các entry:
+The IDE bundles 15 outline font families in `fonts/font_catalog.json`:
+Google Sans Flex, Roboto, Ubuntu, Kanit, Prompt, Bitcount Single, Montserrat,
+TikTok Sans, Noto Sans Cuneiform, Be Vietnam Pro, Inter, Open Sans, Noto Sans,
+Oswald and Playfair Display. The project default is Ubuntu with Roboto as the
+full Vietnamese fallback; `manifest.font` selects the design/IDE preview
+family and is validated by the SDK.
 
-- `manifest.json` — `format: "qeapp"`, `format_version: 2`, `runtime: "native"`,
-  `abi_version` trong khoảng 2..11;
-- `native/<arch>/app.qen` — module QEN1 cho `arm64` (điện thoại) hoặc
-  `x86_64` (simulator host);
-- `assets/icon.rgba` — biểu tượng 64×64 BGRA;
-- `SIGNATURE` — HMAC-SHA256 phát hiện sửa gói;
-- `PUBLISHER.SIG` (tùy chọn) — chữ ký Ed25519 của nhà phát hành.
+> **Font rule:** UI designs must use **outline/TrueType fonts** (Roboto,
+> Be Vietnam Pro, Inter, Ubuntu, Google Sans Flex, …). Do not design with
+> pixel/bitmap/dot-matrix/8×8/8×16 fonts (including `bitcount-single` and the
+> runtime's 8×8 fallback) unless the developer explicitly requests it.
+> `manifest.font` is design/SDK metadata only: both `qeaf-sim` and LinuxViolet
+> ignore it at runtime, so an app that needs real text must ship/render an
+> outline font itself via `org.vqeafengine.fonts` (`qeaf_fonts.h`) or
+> VQGraphies. On LinuxViolet, UI text must also follow the OS font settings;
+> QEAF apps receive the OS font scale through `qeaf_font_scale_percent()`
+> (ABI v8, 85–150%).
 
-```powershell
-python sdk\cli\qeaf.py build "D:\Projects\Demo" --config release
-python sdk\cli\qeaf.py validate "D:\Projects\Demo\build\releases\demo.vqg" --device violet
-python sdk\cli\qeaf.py inspect "D:\Projects\Demo\build\releases\demo.vqg"
-```
+See [docs/FONTS.md](docs/FONTS.md),
+[docs/FONTS_LIBRARY.md](docs/FONTS_LIBRARY.md) and
+[ai/prompts/font-no-pixel-prompt.md](ai/prompts/font-no-pixel-prompt.md).
 
-Bộ cài `nova-package` trên QEAF OS và `qeaf-verify` kiểm chữ ký, kiến trúc và
-module trước khi cài. Chi tiết bố cục ZIP, manifest, giới hạn và chữ ký ở
-[docs/VQG_FORMAT.md](docs/VQG_FORMAT.md).
-
-## Font giao diện
-
-IDE đóng gói sẵn sáu family từ `fonts/`: Google Sans Flex, Roboto, Ubuntu,
-Kanit, Prompt và Bitcount Single. Font ứng dụng mặc định là **Roboto**; font
-giao diện IDE mặc định là font hệ thống, chọn tại **Cài đặt → Font giao diện**
-và lưu trong `QSettings` khóa `ui/font_family`.
-
-`app/font_manager.py` đăng ký font bằng Qt; `product/vqeafengine/prepare_app.py`
-chép 17 mặt chữ + 6 giấy phép vào `resources/fonts` khi đóng gói. Xem
-[docs/FONTS.md](docs/FONTS.md).
-
-> **Giới hạn host + thiết bị:** cả `qeaf-sim` và LinuxViolet hiện không đọc
-> `manifest.font`; runtime vẽ face 8×8 ASCII. Đổi font app chỉ có tác dụng
-> trong IDE/designer hoặc khi app tự mang TTF và tự render (VQGraphies). Python
-> SDK vẫn validate id và từ chối font lạ. Xem
-> [docs/OS_ALIGNMENT.md](docs/OS_ALIGNMENT.md).
-
-## Bố cục kho
+## Repository layout
 
 ```text
-sdk/cli/                     qeaf.py (create/build/validate/preview/simulate/sign), vqea.py (gói cũ, tương thích)
+sdk/cli/                     qeaf.py (create/build/validate/preview/simulate/sign, vqe, container)
 sdk/compiler/                qecompile.py, qen.py, qenlink.py, qenrust.py, toolchain.py
-sdk/qeapp/                   đọc/kiểm gói .vqg, chữ ký HMAC, publisher
-sdk/simulator/, sdk/rust/, sdk/templates/   scanout, API Rust no_std, scaffold
-sdk/toolchain/               zig (tải bằng `qeaf toolchain install`, KHÔNG commit)
-crates/                      Rust tooling: qeaf-format/zip/sign/pack/vqea/cli
-framework/application_api/   header ABI v2–v8 + qeaf_material.h + qeaf_game*.h
-build/qeapp-simulator/       qeaf-sim.exe đóng sẵn (runtime host)
-app/                         IDE PySide6, font manager, runner
-template_qeapp_native/       scaffold QEAPP C ABI v6
-template_qeapp_rust/         scaffold QEAPP Rust no_std
-examples/game-qeapp-native/  game mẫu dùng qeaf_game.h
-examples/gamepad-qeapp-native/ game mẫu full-screen, joystick analog, không HUD
-examples/gamepad-landscape-qeapp-native/ game mẫu landscape 1560x720, joystick, visual SFX
-examples/flappy-bird-qeapp-native/ Flappy Bird 720x1560: flap, pipe, score, retry
-examples/abi7-timer-storage-qeapp-native/ ABI v7 on_tick + app-private storage probe
-examples/abi8-os-services-qeapp-native/  ABI v8 clipboard/IME/font-scale probe
-examples/codeeditor-qeapp/   CodeEditor ABI v8: OS keyboard, shared clipboard, long-press handles
-examples/notifications-qeapp-native/ notification manager + badges, filter, mark/clear
-examples/furry-guardian-qeapp-native/ native 3D vertical slice port (qeaf_game3d)
-examples/game3d-qeapp-native/ game mẫu 2.5D/3D/FPS dùng qeaf_game3d.h
-examples/fps-shooter-qeapp-native/ FPS ABI v8: joystick, bắn, map streaming 360x780
-examples/terminal-qeapp-native/ terminal mẫu: nhập lệnh, bàn phím ảo, lệnh nội bộ
-product/vqeafengine/         overlay, build MSI, verify
-product/vqeafengine/api/     qeaf_game*.h (nguồn gốc; copy sang framework khi build)
-fonts/                       nguồn font và giấy phép
-docs/                        tài liệu kỹ thuật
-dist-vqeafengine/            MSI và checksum đã phát hành
+sdk/qeapp/                   .vqg reader/validator, HMAC, publisher/container helpers
+sdk/simulator/, sdk/rust/    Windows host simulator sources, no_std Rust SDK
+sdk/tools/                   vqe.py (.vqe pack/list/verify/extract/resolve) and smoke
+sdk/toolchain/               zig 0.13.0 (downloaded by `qeaf toolchain install`; not committed)
+crates/                      Rust tooling: qeaf-format/zip/sign/pack/vqea/cli + vqg3d
+framework/application_api/   ABI headers and header-only libraries (game/graphics/UI/net/OS services)
+framework/render/            render backend headers
+libs/                        library sources (VQGraphies, fonts, UI libraries, vqg3d, webgl in progress)
+app/                         upstream PySide6 shell and font manager
+product/vqeafengine/         branded overlay, MSI build/verify scripts, probes
+template_qeapp_native/       native C QEAPP scaffold (ABI v6)
+template_qeapp_rust/         native Rust no_std QEAPP scaffold
+examples/                    native/QEAPP examples, ABI probes, game and library showcases
+simulator/                   standalone frame simulator
+fonts/                       font families and licenses
+docs/                        technical documentation (see docs/README.md)
+dist-vqeafengine/            released MSI, checksum and build receipt
+dist/vqe/                    generated .vqe packages and SHA256SUMS.txt
+ai/, .agents/                AI agent instructions, prompts and skills
 ```
 
-## Kiểm tra và đóng gói
+## Tests and packaging
 
 ```powershell
-# Toàn bộ kiểm tra như lệnh `run_windows.bat test` chạy:
-# vqea, sdk, ui_design, net, label_fit, game, game3d, sim_arena,
-# examples/game3d, codeeditor, template C/Rust và project_create
+# Run the full test suite used by `run_windows.bat test`
 & ".\run_windows.bat" test
 
-# Rust app API (no_std) và Rust tooling workspace
+# Rust app API (no_std) and Rust tooling workspace
 cargo test --manifest-path sdk\rust\Cargo.toml
 cargo test --locked
 
-# Riêng hợp đồng SDK: sdk/ + framework/ là hạng nhất, không còn đường dẫn chết,
-# build C native chạy end-to-end trên cả x86_64 và arm64,
-# biến toàn cục xuyên translation unit không sinh GOT,
-# và mọi suite đều được nối vào lệnh test ở trên
+# SDK contract suite
 & ".venv\Scripts\python.exe" -m unittest -v product\vqeafengine\test_sdk.py
 
-# VQEAF Container Format v1.0: reader Rust, hằng số header, writer golden
+# .vqe package suite (bundle smoke included)
+& ".venv\Scripts\python.exe" product\vqeafengine\test_vqe_packages.py
+
+# Responsive, multi-touch and game engine suites
+& ".venv\Scripts\python.exe" product\vqeafengine\test_responsive.py
+& ".venv\Scripts\python.exe" product\vqeafengine\test_multitouch.py
+& ".venv\Scripts\python.exe" -m unittest -v product\vqeafengine\test_game.py
+
+# Container Format v1.0
 cargo test -p qeaf-format && cargo test -p qeaf-sign
 python crates/qeaf-format/tests/test_container_writer.py
 
-# Kiểm thử engine game (biên dịch header + 260 assertion trên host)
-& ".venv\Scripts\python.exe" -m unittest -v product\vqeafengine\test_game.py
-
-# Kiểm tra overlay (font, branding, mục tiêu build)
+# Overlay preparation (branding, fonts, build targets)
 & ".venv\Scripts\python.exe" product\vqeafengine\prepare_app.py
 
-# Đóng gói MSI (cần WiX 3.14, SDK QEAF và Zig)
-& product\vqeafengine\build_release.ps1
+# MSI packaging (requires WiX 3.14, QEAF SDK and Zig)
+powershell -ExecutionPolicy Bypass -File product\vqeafengine\build_release.ps1
 ```
 
-## Tài liệu
+## Documentation
 
-- [Máy ảo VQEAF](docs/VM.md)
-- [ABI v8: dịch vụ hệ thống dùng chung](docs/ABI_V8.md) — clipboard 4 loại, bàn phím hệ thống, cỡ chữ 85–150%
-- [ABI v7: timer + storage](docs/ABI_V7.md)
-- [Bàn phím hệ thống](docs/KEYBOARD.md) — `qeaf_ime_*`, không tự vẽ bàn phím, chọn văn bản + handle
-- [Dịch vụ OS](docs/OS_SERVICES.md) — shared clipboard, font scale, menu nhấn giữ
-- [Ví dụ CodeEditor ABI v8](examples/codeeditor-qeapp/README.md)
-- [Đối chiếu với LinuxViolet](docs/OS_ALIGNMENT.md)
-- [Thiết kế giao diện QEAPP](docs/UI_DESIGNER.md)
-- [Engine game `qeaf_game.h`](docs/GAME_ENGINE.md)
-- [Thư viện đồ họa 2D / 3D](docs/GRAPHICS_LIBRARY.md)
-- [Engine game 2.5D/3D `qeaf_game3d.h`](docs/GAME_3D.md)
-- [Terminal QEAPP mẫu](examples/terminal-qeapp-native/README.md)
-- [Công cụ Rust `crates/`](crates/README.md)
-- [Mục tiêu build arm64 và ràng buộc GOT](docs/ARM64.md)
-- [Định dạng `.vqg`](docs/VQG_FORMAT.md)
-- [Font giao diện](docs/FONTS.md)
-- [Scaffold QEAPP native](template_qeapp_native/README.md)
-- [Audit chuyển đổi Rust](docs/RUST_MIGRATION_AUDIT.md)
+- [Change log](CHANGELOG.md) — ABI/SDK history and recent releases.
+- [Documentation index](docs/README.md) — complete list of guides.
+- [VQEAF Virtual Machine](docs/VM.md).
+- [Multi-touch API](docs/MULTITOUCH.md) — `qeaf_multitouch.h`: pan, pinch,
+  rotation and multi-finger tap.
+- [Responsive UI](docs/RESPONSIVE.md) — `qeaf_responsive.h` and `responsive.rs`.
+- [Design Materials](docs/DESIGN_MATERIALS.md) — tokens, components and
+  responsive policy from the UI reference sheets.
+- [ABI v8: shared OS services](docs/ABI_V8.md) — clipboard, system keyboard,
+  font scale.
+- [ABI v7: timer + storage](docs/ABI_V7.md).
+- [ABI v13: HTTP/HTTPS, REST, gRPC](docs/ABI_V13.md) and
+  [ABI v14: Bluetooth](docs/ABI_V14.md).
+- [System overlay ABI v10](docs/OVERLAY.md).
+- [System keyboard](docs/KEYBOARD.md) and [OS services](docs/OS_SERVICES.md).
+- [QEAPP UI Designer](docs/UI_DESIGNER.md).
+- [2D game engine](docs/GAME_ENGINE.md), [2.5D/3D engine](docs/GAME_3D.md),
+  [graphics library](docs/GRAPHICS_LIBRARY.md) and [VQG3D](docs/VQG3D.md).
+- [`.vqg` format](docs/VQG_FORMAT.md), [`.vqe` format](docs/VQE.md) and
+  [Rust libraries](docs/RUST_LIBRARIES.md).
+- [Fonts](docs/FONTS.md) and [font library](docs/FONTS_LIBRARY.md).
+- [Rust tooling `crates/`](crates/README.md) and [Python SDK](sdk/cli/README.md).
+- [LinuxViolet alignment](docs/OS_ALIGNMENT.md) and
+  [arm64 build constraints](docs/ARM64.md).
+- [Native QEAPP template](template_qeapp_native/README.md) and
+  [Rust QEAPP template](template_qeapp_rust/README.md).
 
-Kho mã không còn `engine/coremre`, `template_blank`, `third_party`, gói core
-VXP, công cụ `.vxp` hay tài liệu VXP. Chỉ các tệp trong danh sách trên là đặc
-tả hiện hành của VQEAFEngine.
+This repository no longer contains `engine/coremre`, `template_blank`,
+`third_party`, VXP core packages, `.vxp` tools or VXP documentation. Only the
+components and documents linked above are current VQEAFEngine specifications.
