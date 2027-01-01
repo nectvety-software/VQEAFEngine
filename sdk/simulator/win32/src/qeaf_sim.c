@@ -5,7 +5,7 @@
  *
  *   qeaf-sim.exe package.qeapp [--device id] [--fb out.raw] [--panel-fb out.raw]
  *                 [--scope prefix] [--mem-bytes N] [--call-ms N]
- *                 [--keys code[,code...]] [--touches x,y,pressed;...]
+ *                 [--keys code[,code...]] [--touches x,y,pressed[,pointer];...]
  *                 [--list-devices] [--ui]
  *
  * The module runs through the NovaLinux QEAF host runtime (qeaf_host.c) with
@@ -209,7 +209,7 @@ static void usage(const char *argv0)
             "usage: %s package.vqg [--device id] [--fb out.raw] "
             "[--panel-fb out.raw] [--scope prefix] [--mem-bytes N] "
             "[--call-ms N] [--keys code[,code...]] "
-            "[--touches x,y,pressed;...] [--list-devices]\n",
+            "[--touches x,y,pressed[,pointer];...] [--list-devices]\n",
             argv0 ? argv0 : "qeaf-sim.exe");
 }
 
@@ -244,20 +244,29 @@ static int parse_touches(const char *value, sim_opts_t *opts)
         char *end = NULL;
         long x = strtol(p, &end, 10);
         if (end == p || *end != ',') {
-            fprintf(stderr, "ERROR: --touches expects x,y,pressed;... events\n");
+            fprintf(stderr, "ERROR: --touches expects x,y,pressed[,pointer];... events\n");
             return 2;
         }
         p = end + 1;
         long y = strtol(p, &end, 10);
         if (end == p || *end != ',') {
-            fprintf(stderr, "ERROR: --touches expects x,y,pressed;... events\n");
+            fprintf(stderr, "ERROR: --touches expects x,y,pressed[,pointer];... events\n");
             return 2;
         }
         p = end + 1;
         long pr = strtol(p, &end, 10);
         if (end == p) {
-            fprintf(stderr, "ERROR: --touches expects x,y,pressed;... events\n");
+            fprintf(stderr, "ERROR: --touches expects x,y,pressed[,pointer];... events\n");
             return 2;
+        }
+        long pointer = 0;
+        if (*end == ',') {
+            p = end + 1;
+            pointer = strtol(p, &end, 10);
+            if (end == p || pointer < 0 || pointer > 255) {
+                fprintf(stderr, "ERROR: --touches pointer id must be 0..255\n");
+                return 2;
+            }
         }
         if (*end == ';') {
             if (end[1] == 0) {
@@ -268,18 +277,18 @@ static int parse_touches(const char *value, sim_opts_t *opts)
         } else if (*end == 0) {
             p = end;
         } else {
-            fprintf(stderr, "ERROR: --touches expects x,y,pressed;... events\n");
+            fprintf(stderr, "ERROR: --touches expects x,y,pressed[,pointer];... events\n");
             return 2;
         }
         sim_input_t *in = &opts->inputs[opts->ninputs++];
         in->type = QEAF_INPUT_TOUCH;
-        in->code = 0;
+        in->code = (uint32_t)pointer;
         in->x = (int)x;
         in->y = (int)y;
         in->pressed = pr != 0 ? 1u : 0u;
     }
     if (opts->ninputs == 0 && value != NULL && value[0] == 0) {
-        fprintf(stderr, "ERROR: --touches expects x,y,pressed;... events\n");
+        fprintf(stderr, "ERROR: --touches expects x,y,pressed[,pointer];... events\n");
         return 2;
     }
     return 0;
@@ -517,7 +526,8 @@ typedef struct {
 static sim_run_t *g_run;
 static volatile int g_ui_exit;
 
-static int deliver_touch(sim_run_t *run, int panel_x, int panel_y, uint32_t pressed)
+static int deliver_touch(sim_run_t *run, int panel_x, int panel_y, uint32_t pressed,
+                         uint32_t pointer)
 {
     if (qeaf_host_ime_active() && qeaf_host_ime_touch(panel_x, panel_y))
         return 0;   /* consumed by the shared system keyboard */
@@ -531,7 +541,7 @@ static int deliver_touch(sim_run_t *run, int panel_x, int panel_y, uint32_t pres
     if (run->on_input == NULL || !run->input_allowed) return 0;
     qeaf_input_event_t ev;
     ev.type = QEAF_INPUT_TOUCH;
-    ev.code = 0;
+    ev.code = pointer;
     ev.x = cx;
     ev.y = cy;
     ev.pressed = pressed;
@@ -643,7 +653,7 @@ static LRESULT CALLBACK ui_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         ui_client_to_panel(x, y, &px, &py);
         int pressed = (msg == WM_LBUTTONDOWN) ? 1 : 0;
         if (g_run != NULL) {
-            (void)deliver_touch(g_run, px, py, (uint32_t)pressed);
+            (void)deliver_touch(g_run, px, py, (uint32_t)pressed, 0);
             qeaf_host_present();
             InvalidateRect(hwnd, NULL, FALSE);
             UpdateWindow(hwnd);
@@ -982,7 +992,7 @@ static int run_simulation(sim_opts_t *opts)
         if (in->type == QEAF_INPUT_KEY)
             deliver_key(&run, in->code);
         else
-            (void)deliver_touch(&run, in->x, in->y, in->pressed);
+            (void)deliver_touch(&run, in->x, in->y, in->pressed, in->code);
     }
 
     if (pause_fn != NULL) {

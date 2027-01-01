@@ -968,9 +968,10 @@ static void handle_events(struct input_ctx *ctx, int fd)
     }
 }
 
-/* Test-only input injection: `QEAF_TEST_TOUCHES=x,y,down;...` sends canvas
- * touch events after start(), before the snapshot. It lets the host/device
- * tests exercise joystick movement without a physical finger or uinput. */
+/* Test-only input injection: `QEAF_TEST_TOUCHES=x,y,down[,pointer];...` sends
+ * canvas touch events after start(), before the snapshot. It lets the
+ * host/device tests exercise joystick movement and multi-touch gestures
+ * without a physical finger or uinput. */
 static void inject_test_touches(void *handle, input_cb_fn on_input)
 {
     const char *script = getenv("QEAF_TEST_TOUCHES");
@@ -978,9 +979,15 @@ static void inject_test_touches(void *handle, input_cb_fn on_input)
     struct input_ctx ctx = { handle, on_input, 0 };
     const char *p = script;
     while (*p != 0) {
-        int x = 0, y = 0, down = 0, used = 0;
-        if (sscanf(p, "%d,%d,%d%n", &x, &y, &down, &used) != 3) break;
-        emit_event(&ctx, QEAF_INPUT_TOUCH, 0, x, y, down ? 1u : 0u);
+        int x = 0, y = 0, down = 0, pointer = 0, used = 0;
+        int n = sscanf(p, "%d,%d,%d,%d%n", &x, &y, &down, &pointer, &used);
+        if (n < 3) break;
+        if (n == 3) {
+            pointer = 0;
+            if (sscanf(p, "%d,%d,%d%n", &x, &y, &down, &used) != 3) break;
+        }
+        if (pointer < 0 || pointer > 255) pointer = 0;
+        emit_event(&ctx, QEAF_INPUT_TOUCH, (unsigned)pointer, x, y, down ? 1u : 0u);
         p += used;
         while (*p == ';' || *p == ' ' || *p == '\t') p++;
     }

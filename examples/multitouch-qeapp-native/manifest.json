@@ -1,0 +1,26 @@
+{
+  "format": "qeapp",
+  "format_version": 2,
+  "abi_version": 6,
+  "runtime": "native",
+  "id": "org.vqeaf.multitouch",
+  "name": "Multi-touch Demo",
+  "version": "1.0.0",
+  "description": "Multi-touch tracker and pan/pinch/rotate gestures (qeaf_multitouch.h)",
+  "publisher": "Qeafivels Software",
+  "author": "VQEAF SDK",
+  "entry": "native/arm64/app.qen",
+  "icon": "assets/icon.rgba",
+  "font": "roboto",
+  "orientation": "portrait",
+  "min_os": "0.2.0",
+  "architecture": [
+    "arm64"
+  ],
+  "permissions": [
+    "ui.display",
+    "input.receive"
+  ],
+  "dependencies": [],
+  "signature": null
+}

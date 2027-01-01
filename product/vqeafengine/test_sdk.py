@@ -1854,3 +1854,37 @@ echo "QSEAL_RUNTIME_OK"
             self.assertEqual(proc.returncode, 0, out)
             self.assertIn("QSEAL_RUNTIME_OK", out, out)
             self.assertIn("tampered rc=5", out, out)
+
+
+class PixelFxLibraryTests(unittest.TestCase):
+    """libs/vqeaf-pixelfx must be mirrored into the ABI headers and wired into SDK."""
+
+    LIB = REPO / "libs" / "vqeaf-pixelfx"
+    API = REPO / "framework" / "application_api"
+
+    def test_abi_headers_are_byte_identical(self) -> None:
+        for name in ("qeaf_pixelfx.h", "qeaf_pixelfx_player.h"):
+            src = (self.LIB / "framework" / "application_api" / name).read_bytes()
+            dst = (self.API / name).read_bytes()
+            self.assertEqual(src, dst, "%s mirror drifted" % name)
+
+    def test_sdk_registers_library_and_bake(self) -> None:
+        compiler = (REPO / "sdk" / "compiler" / "qecompile.py").read_text(encoding="utf-8")
+        cli = (REPO / "sdk" / "cli" / "qeaf.py").read_text(encoding="utf-8")
+        self.assertIn('"vqeaf-pixelfx"', compiler)
+        self.assertIn("find_pixelfx", compiler)
+        self.assertIn("def run_pixelfx", cli)
+        self.assertTrue((self.LIB / "tools" / "pixelfx" / "bake.mjs").is_file())
+
+    def test_packaging_accepts_pixelfx_library(self) -> None:
+        spec = importlib.util.spec_from_file_location("qecompile_pixelfx", SDK / "compiler" / "qecompile.py")
+        compiler = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(compiler)
+        name = compiler.validate_packaging({
+            "format": "qeapp-packaging", "format_version": 1,
+            "name": "pixelfx-probe", "libraries": ["vqeaf-pixelfx"],
+        })
+        self.assertEqual(name, "pixelfx-probe")
+        root = compiler.find_pixelfx()
+        self.assertEqual(root, self.LIB.resolve())
+        self.assertIn("PFX1", (self.API / "qeaf_pixelfx_player.h").read_text(encoding="utf-8"))

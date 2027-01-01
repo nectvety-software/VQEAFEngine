@@ -171,6 +171,9 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
 - [Thư viện videoplayer & musicplayer](MEDIA_LIBRARIES.md) — QEAF
   `qeaf_videoplayer.h` (QVF, không tiếng) và `qeaf_musicplayer.h` (model/UI,
   ABI v7 không có audio); thư viện OS native phát MP3/WAV và video Chromium.
+- [Multi-touch API](MULTITOUCH.md) — `qeaf_multitouch.h`: theo dõi tối đa 10
+  pointer (event `code` = pointer id), pan một ngón, pinch scale, xoay hai ngón,
+  tap; demo [`examples/multitouch-qeapp-native`](../examples/multitouch-qeapp-native/README.md).
 - [Gamepad UI](../examples/gamepad-ui-qeapp-native/README.md) —
   `qeaf_gamepad_ui.h`: joystick analog đa chạm, nút A/B/X/Y có glow, ripple,
   elevation; demo landscape và tích hợp DOOM.
@@ -230,6 +233,8 @@ dịch vụ OS, test bắt buộc và định dạng báo cáo.
 - [Font giao diện](FONTS.md) — quy tắc font outline/không pixel, cài đặt font
   OS LinuxViolet (family/scale/weight/italic), catalog, đăng ký Qt, menu và đóng gói.
 - [Engine game 2D](GAME_ENGINE.md) — `qeaf_game.h` header-only trên ABI v6–v8.
+- [Thư viện PixelFX](PIXELFX.md) — `libs/vqeaf-pixelfx` nối vào ABI (`qeaf_pixelfx.h`, `qeaf_pixelfx_player.h`) và SDK (`"libraries": ["vqeaf-pixelfx"]`, `qeaf pixelfx bake`).
+- [Thư viện VQG3D](VQG3D.md) — `crates/vqg3d` + `qeaf_gfx.h` (2D/3D).
 - [Engine game 2.5D / 3D](GAME_3D.md) — `qeaf_game3d.h`: camera, depth buffer, billboards, iso, SFX.
 - [Render backend](RENDER_BACKEND.md) — `qeaf_render.h`, `backend_soft.h` (bọc rasterizer RGB565) và `backend_gpu.h` (stub lỗi sạch khi thiếu `qeaf_gpu_api`).
 - [Game performance](PERFORMANCE.md) — trạng thái 10 mục tiêu: backend, ES3/Vulkan, sprite batch/atlas, tilemap, depth 3D, culling/viewport/pool, cache, fixed timestep, dynamic resolution, CPU fallback.

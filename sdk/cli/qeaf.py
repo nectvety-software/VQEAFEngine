@@ -257,6 +257,22 @@ def run_container(args):
     return 0
 
 
+def run_pixelfx(args):
+    """Forward `qeaf pixelfx ...` to the bundled pixelfx bake tool (Node.js)."""
+    try:
+        compiler = load_compiler()
+        pfx_root = compiler.find_pixelfx()
+        script = compiler.pixelfx_bake_script()
+    except (OSError, ValueError) as exc:
+        print("ERROR: %s" % exc, file=sys.stderr)
+        return 1
+    node = shutil.which("node")
+    if not node:
+        print("ERROR: Node.js is required for `qeaf pixelfx bake`", file=sys.stderr)
+        return 1
+    return subprocess.run([node, str(script), *args], cwd=str(pfx_root)).returncode
+
+
 def run_vqg(args):
     """Repackage a signed .qeapp (or .vqg) as a .vqg with identical contents.
 
@@ -900,6 +916,9 @@ def main():
             return load_vqe_tool().main(argv[1:])
         except SystemExit as exc:
             return exc.code if isinstance(exc.code, int) else 1
+    # `qeaf pixelfx ...` forwards to the bundled libs/vqeaf-pixelfx bake tool.
+    if argv and argv[0] == "pixelfx":
+        return run_pixelfx(argv[1:])
     parser = argparse.ArgumentParser(prog="qeaf", description="VQEAF OS native QEAPP SDK")
     sub = parser.add_subparsers(dest="command", required=True)
     create = sub.add_parser("create"); create.add_argument("name")
@@ -1051,6 +1070,13 @@ def main():
                   (vqg.version_string(root), root))
         except ValueError as exc:
             print("VQGraphies: unavailable (%s)" % exc)
+        try:
+            pfx = load_compiler().find_pixelfx()
+            print("PixelFX: %s (bake: %s, node: %s)" %
+                  (pfx, load_compiler().pixelfx_bake_script().name,
+                   shutil.which("node") or "missing"))
+        except ValueError as exc:
+            print("PixelFX: unavailable (%s)" % exc)
         tools = load_toolchain()
         zig = tools.find_zig(required=False)
         if zig is None:

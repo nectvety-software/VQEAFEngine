@@ -111,6 +111,9 @@ for VQEAFEngine-specific behaviour.
 - `docs/GAME_ENGINE.md` — `qeaf_game.h` 2D layer.
 - `docs/GAME_3D.md` — `qeaf_game3d.h` 2.5D/3D layer.
 - `docs/VQGRAPHIES.md` — bundled VQGraphies/VQEABI, `libraries: ["vqgraphies"]`, ABI v9 net helpers.
+- `docs/PIXELFX.md` — bundled `libs/vqeaf-pixelfx` (port pixelfx MIT): ABI headers
+  `qeaf_pixelfx.h` / `qeaf_pixelfx_player.h`, `"libraries": ["vqeaf-pixelfx"]`,
+  `qeaf pixelfx bake` (.pfx clips); `docs/VQG3D.md` — `crates/vqg3d` + `qeaf_gfx.h`.
 - `docs/VQG_FORMAT.md` — `.vqg` package format (ZIP đã ký, manifest, module `.qen`, HMAC, publisher Ed25519).
 - `docs/RUST_LIBRARIES.md` — writing/updating a Rust library under
   `libs/<name>/rust/` and auto-packaging it as `.vqe` (VQGraphies mechanism,

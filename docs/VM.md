@@ -90,11 +90,16 @@ ghi scanout panel 1080×2340. Không dùng `--screenshot` để kiểm kênh mà
 `--touches` của `qeaf-sim` nhận **toạ độ panel 1080×2340**, rồi tự quy về canvas
 qua `panel_scale.c`. App `on_input()` chỉ thấy **canvas 720×1560**. Panel của
 profile `violet` là 1.5× canvas, nên một điểm canvas `(560, 1300)` tương ứng
-panel `(840, 1950)`:
+panel `(840, 1950)`. Trường thứ tư tuỳ chọn là pointer id (0..255, mặc định 0)
+để script nhiều ngón cùng lúc; `code` của sự kiện touch chính là pointer id:
 
 ```powershell
 & "...\qeaf-sim.exe" "...\demo.vqg" --device violet --touches "840,1950,1"
+& "...\qeaf-sim.exe" "...\demo.vqg" --device violet `
+  --touches "300,900,1,1;780,900,1,2;900,900,1,2;900,900,0,2;300,900,0,1"
 ```
+
+Xem [MULTITOUCH.md](MULTITOUCH.md) cho thư viện nhận diện đa chạm.
 
 Hai toạ độ này không thay thế nhau được. Nếu chạm bằng số canvas cho `qeaf-sim`,
 điểm rơi vào nửa trên màn hình và `on_input` không bao giờ thấy vùng chuyển trang.

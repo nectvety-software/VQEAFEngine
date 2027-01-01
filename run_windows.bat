@@ -203,6 +203,9 @@ if errorlevel 1 goto :failed
 echo [TEST] test_vqe_packages.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_vqe_packages.py"
 if errorlevel 1 goto :failed
+echo [TEST] test_multitouch.py
+"%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_multitouch.py"
+if errorlevel 1 goto :failed
 echo [TEST] test_volume.py
 "%VENV_PY%" -m unittest -v "%ROOT_DIR%product/vqeafengine/test_volume.py"
 if errorlevel 1 goto :failed

@@ -21,6 +21,15 @@ QEAF OS's `nova-package` installer accepts. Explicit flags:
 - `--rust`: freestanding Rust `no_std` native scaffold (needs `rustup target add
   aarch64-unknown-none x86_64-unknown-none`, **no Zig**).
 - `--vqgraphies`: native VQGraphies/VQEABI scaffold on ABI v9.
+
+Bundled libraries are enabled in `packaging/package.json`:
+`"libraries": ["vqgraphies"]` or `"libraries": ["vqeaf-pixelfx"]` (or both).
+`vqeaf-pixelfx` mirrors its ABI headers into
+`framework/application_api/qeaf_pixelfx.h` and `qeaf_pixelfx_player.h`, and
+`qeaf doctor` reports its location. Bake `.pfx` clips from an upstream pixelfx
+checkout with `python sdk/cli/qeaf.py pixelfx bake --src <pixelfx> --c --fps 15
+--out src/fx impacts/hit-spark` (forwards to `libs/vqeaf-pixelfx/tools/pixelfx/bake.mjs`;
+requires Node.js). See `docs/PIXELFX.md`.
 - `--script`: legacy `format_version: 1` declarative `.qe` script scaffold.
   Builds `<name>.qeapp` (with a note that it is **not** installable on QEAF OS
   `nova-package`), for legacy host tooling only.

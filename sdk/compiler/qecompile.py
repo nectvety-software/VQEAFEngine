@@ -94,7 +94,7 @@ def project_file(project, name):
     return file
 
 
-KNOWN_LIBRARIES = ("vqgraphies",)
+KNOWN_LIBRARIES = ("vqgraphies", "vqeaf-pixelfx")
 
 
 def validate_packaging(config):
@@ -177,6 +177,26 @@ def load_vqg():
     return module
 
 
+def find_pixelfx():
+    """Resolve the bundled `libs/vqeaf-pixelfx` library (or VQEAF_PIXELFX root)."""
+    env = os.environ.get("VQEAF_PIXELFX", "").strip()
+    candidates = [Path(env)] if env else []
+    candidates += [Path(__file__).resolve().parents[2] / "libs" / "vqeaf-pixelfx"]
+    required = ("framework/application_api/qeaf_pixelfx.h",
+                "framework/application_api/qeaf_pixelfx_player.h")
+    for root in candidates:
+        if all((root / rel).is_file() for rel in required):
+            return root.resolve()
+    raise ValueError("vqeaf-pixelfx not found (set VQEAF_PIXELFX or keep libs/vqeaf-pixelfx)")
+
+
+def pixelfx_bake_script():
+    script = find_pixelfx() / "tools" / "pixelfx" / "bake.mjs"
+    if not script.is_file():
+        raise ValueError("pixelfx bake script missing: %s" % script)
+    return script
+
+
 def find_zig():
     """Delegate to the shared resolver so every entry point agrees on the toolchain."""
     return load_toolchain().find_zig(
@@ -244,12 +264,14 @@ def compile_native(qen, project, arch, c_sources, entry, abi_version=6,
     """Compile freestanding PIC C sources into a real .qen module.
 
     @p libraries lists bundled libraries from packaging/package.json
-    (`libraries`: ["vqgraphies"]). With "vqgraphies" the module also links
-    the VQGraphies engine, QEAF components, VQEABI bridge, default lifecycle,
-    freestanding libc and the embedded Montserrat font; app sources get the
-    library include paths. When @p protect is true, code/rodata/data of the
-    application are encrypted in-module (see qenseal.py) behind a standard
-    QEN1 header with `qseal_wrap_*` lifecycle entry points.
+    (`libraries`: ["vqgraphies", "vqeaf-pixelfx"]). With "vqgraphies" the
+    module also links the VQGraphies engine, QEAF components, VQEABI bridge,
+    default lifecycle, freestanding libc and the embedded Montserrat font;
+    with "vqeaf-pixelfx" the header-only PixelFX core + `.pfx` player are on
+    the include path (ABI headers mirrored in framework/application_api).
+    When @p protect is true, code/rodata/data of the application are encrypted
+    in-module (see qenseal.py) behind a standard QEN1 header with
+    `qseal_wrap_*` lifecycle entry points.
     """
     if arch not in NATIVE_TARGETS:
         raise ValueError("unsupported native architecture: %s" % arch)
@@ -286,6 +308,11 @@ def compile_native(qen, project, arch, c_sources, entry, abi_version=6,
                 zig, arch, NATIVE_TARGETS[arch], vqg_root, font_dir,
                 base_flags=["-fPIC", "-ffreestanding", "-fno-stack-protector",
                             "-fno-jump-tables", "-O2", "-std=c11"]))
+        if "vqeaf-pixelfx" in libraries:
+            # Header-only freestanding C library; ABI headers are also mirrored
+            # to framework/application_api so apps can #include them directly.
+            pfx = find_pixelfx()
+            extra_includes += ["-I", str(pfx / "framework" / "application_api")]
         for source in c_sources:
             obj = temp_path / (source.stem + ".o")
             cmd = native_compile_command(zig, arch, source, obj, project,

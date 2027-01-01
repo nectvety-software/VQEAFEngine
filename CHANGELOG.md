@@ -3,6 +3,24 @@
 Phiên bản SDK hiện tại: **VQEAF SDK 0.1.0** (`qeaf version`). Nhật ký ghi theo
 phiên bản ABI native và các đợt cập nhật SDK/engine.
 
+## API multi-touch `qeaf_multitouch.h` (2026-12-31)
+
+- **Thư viện header-only mới** `framework/application_api/qeaf_multitouch.h`:
+  theo dõi tối đa 10 pointer id từ `qeaf_input_event_t` (`QEAF_INPUT_TOUCH`,
+  `code` = pointer id), tính trọng tâm, pan một ngón, tỉ lệ pinch, góc xoay hai
+  ngón (millidegree, số nguyên Q16.16/atan2 nội bộ) và nhận diện tap một ngón;
+  freestanding, không libc/heap/syscall, dùng từ ABI v6.
+- **Simulator:** `--touches x,y,pressed[,pointer];...` nhận pointer id tuỳ chọn
+  (0..255; mặc định 0) và `deliver_touch` đưa `code` = pointer id;
+  `qeaf-run-host` `QEAF_TEST_TOUCHES` cũng nhận pointer id thứ tư.
+- **Mẫu & tài liệu:** `examples/multitouch-qeapp-native` (hiển thị pointer,
+  pan, scale %, góc xoay, vẽ vị trí ngón), `docs/MULTITOUCH.md`, cập nhật
+  `docs/VM.md`, `docs/README.md`.
+- **Kiểm thử:** `product/vqeafengine/test_multitouch.py` (hook vào
+  `run_windows.bat test`) — build x86_64 + arm64, package arm64 qua
+  `validate --device violet`, chạy thật trên `qeaf-sim` với hai pointer: pinch
+  scale tăng, xoay khác 0, pan một ngón và tap đúng một lần.
+
 ## Chỉ dùng `.vqg`: gỡ nốt đường script `.qeapp`/`.vqea` khỏi sản phẩm (2026-12-30)
 
 - **IDE/overlay:** `product/vqeafengine/prepare_app.py` bỏ target `Build .vqea`

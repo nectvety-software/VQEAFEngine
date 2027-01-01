@@ -117,6 +117,8 @@ foreach ($rel in @('include\vqeabi\vqeabi.h', 'engine\vqe_font.c', 'src\vqeabi_r
     if (-not (Test-Path -LiteralPath (Join-Path $vqg $rel))) { throw "VQGraphies source incomplete: $vqg\$rel" }
 }
 Copy-Tree $vqg (Join-Path $Stage 'libs\vqgraphies') @('/XD', '__pycache__')
+# Header-only PixelFX core + .pfx player and bake tool (MIT).
+Copy-Tree (Join-Path $Root 'libs\vqeaf-pixelfx') (Join-Path $Stage 'libs\vqeaf-pixelfx') @('/XD', 'build', '__pycache__')
 $stagedVqg = Join-Path $Stage 'libs\vqgraphies'
 foreach ($rel in @('include\vqeabi\vqeabi.h', 'engine\vqe_font.c', 'src\vqeabi_rt.c', 'include\vqg\vqg.h')) {
     if (-not (Test-Path -LiteralPath (Join-Path $stagedVqg $rel))) { throw "Staged VQGraphies is missing $rel" }
